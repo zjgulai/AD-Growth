@@ -1,8 +1,8 @@
-# AD-Growth v3.0: Dual-Brain Maternal Ad Intelligence & Media-Buying Engine
+# AD-Growth v3.1: Meta CSV-Driven Dual-Brain Maternal Media Engine
 
 > Built for Momcozy growth and creative teams. Benchmark matrix: Momcozy vs Eufy, Elvie, Medela, and Spectra.
 
-AD-Growth combines market-facing maternal ad intelligence with AD-Agent-style operating discipline: longevity-weighted 16-dimension creative analysis, FFmpeg multimodal enrichment, landing-page leak auditing, SKU margin and inventory gates, C1-C23 dual-caliber economics, G0-G8 diagnostics, TCPL 80/20 testing slots, eight-gate five-part action tickets, knowledge staging, real-time SSE category streaming, Feishu/DingTalk alerts, a local FastAPI war-room, and FastMCP tools.
+AD-Growth combines market-facing maternal ad intelligence with AD-Agent-style operating discipline: bilingual Meta Ads Manager CSV ingestion, currency and summary-row reconciliation, By-Day aggregation with peak CTR recovery, longevity-weighted 16-dimension creative analysis, FFmpeg multimodal enrichment, landing-page leak auditing, SKU margin and inventory gates, C1-C23 dual-caliber economics, G0-G8 diagnostics, TCPL 80/20 testing slots, eight-gate five-part action tickets, knowledge staging, real-time SSE category streaming, Feishu/DingTalk alerts, a local FastAPI war-room, and 11 FastMCP tools.
 
 ## Quickstart
 
@@ -26,7 +26,7 @@ mcp_server.py              FastMCP server
 static/index.html          local web war-room
 data/maternal_5brands_seed.csv
 docs/                      spec, tickets, ADRs, executive deck
-tests/                     regression and v3 dual-brain contract tests
+tests/                     regression, v3 dual-brain and Meta CSV contract tests
 ```
 
 ## MCP configuration

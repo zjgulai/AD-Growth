@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AD-Growth v3.0 · Steal the Whole Category + AD-Agent 双脑作战室</title>
+  <title>AD-Growth v3.1 · Steal the Whole Category + Meta Ads Manager G0-G8 作战室</title>
   <style>
     :root {
       --bg: #07090e;
@@ -25,7 +25,6 @@
     body { background: var(--bg); color: var(--text); font-family: var(--sans); padding: 18px 22px; line-height: 1.5; }
     .wrap { max-width: 1480px; margin: 0 auto; }
 
-    /* Top Header */
     .topbar {
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
       padding: 16px 22px; border-radius: 14px; border: 1px solid var(--border);
@@ -39,87 +38,47 @@
     .topbar h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
     .topbar p { font-size: 12.5px; color: var(--muted); }
     .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    button, .file-label, select, input[type="number"] {
+    button, .file-label, select, input[type="number"], a.dl-link {
       cursor: pointer; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-      padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: 0.15s;
+      padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
     }
-    button.primary { background: linear-gradient(90deg, #ff5d8f, #fb7185); border-color: #ff5d8f; color: #fff; }
-    button.cyan { border-color: rgba(56, 189, 248, 0.5); color: var(--cyan); }
-    button.active-toggle { background: rgba(56, 189, 248, 0.18); border-color: var(--cyan); color: #fff; }
-    button:hover, .file-label:hover { opacity: 0.92; transform: translateY(-1px); }
+    button.primary, .file-label.primary { background: linear-gradient(90deg, #ff5d8f, #fb7185); border-color: #ff5d8f; color: #fff; }
+    button.cyan, .file-label.cyan { border-color: rgba(56, 189, 248, 0.55); color: var(--cyan); background: rgba(56, 189, 248, 0.1); }
+    button.active-toggle { background: rgba(239, 68, 68, 0.2); border-color: var(--red); color: #fca5a5; }
+    button:hover, .file-label:hover, a.dl-link:hover { opacity: 0.92; transform: translateY(-1px); }
 
-    /* Dual-Brain Hero Split: Left = Steal the Whole Category | Right = AD-Agent Decision Cockpit */
-    .hero-split {
-      display: grid; grid-template-columns: 1.18fr 1fr; gap: 16px; margin-bottom: 18px;
-    }
-    .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 18px;
-    }
-    .steal-panel {
-      background: radial-gradient(circle at top left, #162038 0%, #0d111a 70%);
-      border: 1px solid #2e3d5e; position: relative; overflow: hidden;
-    }
+    .hero-split { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 13px; padding: 18px; }
+    .steal-panel { background: radial-gradient(circle at top left, #162038 0%, #0d111a 70%); border: 1px solid #2e3d5e; }
     .live-dot {
       width: 9px; height: 9px; border-radius: 50%; background: var(--green);
-      display: inline-block; box-shadow: 0 0 10px var(--green);
-      animation: pulseDot 1.2s infinite ease-in-out;
+      display: inline-block; box-shadow: 0 0 10px var(--green); animation: pulseDot 1.2s infinite ease-in-out;
     }
     .live-dot.streaming { background: var(--cyan); box-shadow: 0 0 14px var(--cyan); }
     @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.55; } }
 
-    .steal-header {
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; flex-wrap: wrap;
-    }
-    .steal-title { font-family: var(--mono); font-size: 17px; font-weight: 800; letter-spacing: 0.5px; color: #fff; }
+    .steal-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .steal-title { font-family: var(--mono); font-size: 17px; font-weight: 800; color: #fff; }
     .steal-sub { font-size: 12px; color: var(--muted); }
 
-    /* Progress Rail */
     .prog-rail { height: 6px; background: #1a2235; border-radius: 99px; overflow: hidden; margin-bottom: 12px; }
-    .prog-bar {
-      height: 100%; width: 0%; border-radius: 99px;
-      background: linear-gradient(90deg, var(--cyan), var(--brand), var(--amber));
-      transition: width 0.12s linear;
-    }
+    .prog-bar { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--cyan), var(--brand), var(--amber)); transition: width 0.12s linear; }
 
-    /* 6 Mini HUD Counters inside Steal Panel */
     .hud-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 14px; }
     .hud-box { background: rgba(16, 20, 31, 0.85); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
     .hud-k { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; }
     .hud-v { font-family: var(--mono); font-size: 17px; font-weight: 800; margin-top: 2px; }
 
-    /* 18x8 Glowing Ad Tile Matrix */
-    .matrix-wrap {
-      background: #080b11; border: 1px solid #1f2940; border-radius: 10px; padding: 12px; margin-bottom: 12px;
-    }
-    .matrix-legend {
-      display: flex; justify-content: space-between; align-items: center; font-size: 11px;
-      color: var(--muted); font-family: var(--mono); margin-bottom: 8px; flex-wrap: wrap; gap: 8px;
-    }
-    .tile-grid {
-      display: grid; grid-template-columns: repeat(18, 1fr); gap: 4px;
-    }
-    .ad-tile {
-      height: 15px; border-radius: 3px; background: #161d2e; border: 1px solid #222c44;
-      cursor: pointer; transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
-    }
-    .ad-tile.scanning {
-      background: rgba(56, 189, 248, 0.35); border-color: var(--cyan);
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
-    }
+    .matrix-wrap { background: #080b11; border: 1px solid #1f2940; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .matrix-legend { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); font-family: var(--mono); margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+    .tile-grid { display: grid; grid-template-columns: repeat(18, 1fr); gap: 4px; }
+    .ad-tile { height: 15px; border-radius: 3px; background: #161d2e; border: 1px solid #222c44; cursor: pointer; transition: transform 0.15s, background 0.2s; }
+    .ad-tile.scanning { background: rgba(56, 189, 248, 0.35); border-color: var(--cyan); box-shadow: 0 0 8px rgba(56, 189, 248, 0.7); }
     .ad-tile.clean { background: rgba(16, 185, 129, 0.65); border-color: #34d399; }
-    .ad-tile.evergreen {
-      background: linear-gradient(135deg, #f59e0b, #fbbf24); border-color: #fde68a;
-      box-shadow: 0 0 7px rgba(245, 158, 11, 0.55);
-    }
-    .ad-tile.leak {
-      background: #ef4444; border-color: #fca5a5;
-      box-shadow: 0 0 9px rgba(239, 68, 68, 0.8);
-      animation: flashRed 0.5s ease-out;
-    }
+    .ad-tile.evergreen { background: linear-gradient(135deg, #f59e0b, #fbbf24); border-color: #fde68a; box-shadow: 0 0 7px rgba(245, 158, 11, 0.55); }
+    .ad-tile.leak { background: #ef4444; border-color: #fca5a5; box-shadow: 0 0 9px rgba(239, 68, 68, 0.8); }
     .ad-tile:hover { transform: scale(1.35); z-index: 5; }
-    @keyframes flashRed { 0% { transform: scale(1.5); } 100% { transform: scale(1); } }
 
-    /* Live Morphing Bars + Rolling Stream Tape */
     .stream-bottom { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; }
     .mini-card { background: rgba(13, 17, 26, 0.9); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
     .mini-hd { font-family: var(--mono); font-size: 11px; color: var(--cyan); text-transform: uppercase; margin-bottom: 8px; }
@@ -129,42 +88,40 @@
     .bar-fl { height: 100%; background: linear-gradient(90deg, var(--brand), var(--amber)); border-radius: 99px; transition: width 0.2s ease; }
 
     .tape-list { font-family: var(--mono); font-size: 11px; display: flex; flex-direction: column; gap: 5px; max-height: 150px; overflow: hidden; }
-    .tape-item {
-      padding: 4px 7px; border-radius: 5px; background: #111726; border-left: 3px solid var(--cyan);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: slideIn 0.18s ease-out;
-    }
+    .tape-item { padding: 4px 7px; border-radius: 5px; background: #111726; border-left: 3px solid var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tape-item.leak { border-left-color: var(--red); background: rgba(239, 68, 68, 0.1); }
     .tape-item.evergreen { border-left-color: var(--amber); }
-    @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
 
-    /* Right Panel: AD-Agent Left-Brain Cockpit */
-    .card-hd {
-      display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border);
-      padding-bottom: 10px; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;
-    }
+    .card-hd { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
     .card-hd h2 { font-size: 15px; font-weight: 700; }
     .tag { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--panel-2); color: var(--cyan); }
 
-    .caliber-strip {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px;
-    }
+    .caliber-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
     .cal-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
     .cal-box .k { font-size: 11px; color: var(--muted); font-family: var(--mono); }
     .cal-box .v { font-size: 19px; font-weight: 800; font-family: var(--mono); margin-top: 3px; }
 
     .control-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
-    .gate-banner {
-      padding: 10px 12px; border-radius: 8px; font-size: 12.5px; margin-bottom: 12px;
-      border-left: 4px solid var(--green); background: rgba(16, 185, 129, 0.1);
-    }
+    .gate-banner { padding: 10px 12px; border-radius: 8px; font-size: 12.5px; margin-bottom: 12px; border-left: 4px solid var(--green); background: rgba(16, 185, 129, 0.1); }
     .gate-banner.blocked { border-left-color: var(--red); background: rgba(239, 68, 68, 0.13); }
+
+    .meta-audit-strip {
+      background: linear-gradient(90deg, rgba(56,189,248,0.12), rgba(16,185,129,0.08));
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 11px 14px;
+      margin-bottom: 14px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .funnel-chain {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; font-family: var(--mono); font-size: 10.5px;
+    }
+    .f-chip { padding: 1px 6px; border-radius: 4px; background: #151c2c; border: 1px solid var(--border); }
+    .f-chip.bad { border-color: rgba(239,68,68,0.5); color: #fca5a5; background: rgba(239,68,68,0.12); }
+    .f-chip.good { border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
 
     .slot-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
     .slot-stat { background: #0c101a; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
     .slot-stat .k { font-size: 10px; font-family: var(--mono); color: var(--muted); }
     .slot-stat .v { font-size: 16px; font-family: var(--mono); font-weight: 700; color: var(--cyan); margin-top: 2px; }
 
-    /* Tables & Five-Part Tickets */
     .section-card { margin-bottom: 18px; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th { text-align: left; padding: 9px 10px; color: var(--muted); font-family: var(--mono); font-size: 11px; border-bottom: 1px solid var(--border); }
@@ -189,15 +146,22 @@
   <!-- Top Command Bar -->
   <div class="topbar">
     <div>
-      <span class="pill">AD-GROWTH v3.0 · RIGHT-BRAIN LIVE STREAM × LEFT-BRAIN AD-AGENT RULES</span>
-      <h1>Momcozy 跨境母婴全品类实时窃取与量化投放决策中枢</h1>
-      <p>遵循 <strong>AD-Agent</strong> 宪法：ROAS 先加总后相除 · C1-C23 双口径隔离 · G0-G8 漏斗诊断 · TCPL 80/20 槽位制 · 8 道安全闸五段式工单</p>
+      <span class="pill">AD-GROWTH v3.1 · META ADS MANAGER BILINGUAL CSV ENGINE × G0-G8 8-GATE</span>
+      <h1>Momcozy 跨境母婴全品类实时窃取与 Meta 报表 G0–G8 五段式工单中枢</h1>
+      <p>支持直接拖入 <strong>Meta Ads Manager 中/英文导出 CSV</strong>（自动识别币种、剥离汇总行、聚合按天细分峰值 CTR）直驱 8 道安全闸</p>
     </div>
     <div class="actions">
       <button id="btn-caliber" class="cyan" onclick="toggleCaliber()">🏛️ 当前：CEO 驾驶舱 RMB 全口径 (点击切 USD 执行口径)</button>
-      <label class="file-label">📂 上传 CSV<input type="file" accept=".csv" style="display:none" onchange="uploadCSV(event)" /></label>
-      <button onclick="proposeKBCard('Eufy')">📚 沉淀 9 字段经验卡至 AD-Agent staging/</button>
-      <button onclick="triggerWebhookAlert()">📨 飞书·钉钉战报</button>
+      <label class="file-label primary">
+        📊 上传 Meta Ads Manager 表现 CSV (中/英)
+        <input type="file" accept=".csv" style="display:none" onchange="uploadMetaPerformanceCSV(event)" />
+      </label>
+      <label class="file-label">
+        📂 上传竞品情报 CSV
+        <input type="file" accept=".csv" style="display:none" onchange="uploadCompetitorCSV(event)" />
+      </label>
+      <button onclick="proposeKBCard('Eufy')">📚 沉淀 9 字段卡至 staging/</button>
+      <button onclick="triggerWebhookAlert()">📨 飞书战报</button>
     </div>
   </div>
 
@@ -234,7 +198,7 @@
 
       <div class="matrix-wrap">
         <div class="matrix-legend">
-          <span>LIVE CATEGORY AD MATRIX (悬停/点击任意方块透视单条 16 维结果)</span>
+          <span>LIVE CATEGORY AD MATRIX (点击任意方块透视单条 16 维结果)</span>
           <span>🟨 常青赢家(&ge;45d) &nbsp; 🟩 首屏闭环 &nbsp; 🟥 落地页断层/FDA红警 &nbsp; 🟦 并发推理中</span>
         </div>
         <div class="tile-grid" id="tile-grid"></div>
@@ -259,15 +223,13 @@
         <button id="btn-p0" onclick="toggleP0Simulation()" style="font-size:11px;padding:5px 10px;">🛡️ 模拟 L0 追踪故障 (P0-HALT)</button>
       </div>
 
-      <!-- Dual Caliber KPI Strip -->
       <div class="caliber-strip" id="caliber-strip"></div>
 
-      <!-- SKU & Channel Selector -->
       <div class="control-row">
         <select id="sel-sku" onchange="refreshLeftBrain()">
           <option value="M9">M9 旗舰穿戴泵 ($269.99 · 库存94.2%)</option>
           <option value="M5" selected>M5 走量穿戴泵 ($199.99 · TikTok净毛利16.7%)</option>
-          <option value="S12_PRO">S12 Pro 双杯主力 ($139.99 · 库存87.5% &lt;90%红线!)</option>
+          <option value="S12_PRO">S12 Pro 双杯主力 ($139.99 · 库存87.5% 红线!)</option>
           <option value="AIR_1">Air 1 职场超薄静音 ($249.99 · 截胡Elvie)</option>
           <option value="V2">V2 医院级口袋机 ($179.99 · 截胡Spectra)</option>
           <option value="JELLY_BRA">Jelly Strip 孕期引流文胸 ($54.99 · LTV蓄水款)</option>
@@ -277,49 +239,57 @@
           <option value="tiktok_shop" selected>TikTok Shop 整改渠道 (ROAS &ge; 8.0 &amp; 毛利 &ge; 20%)</option>
           <option value="amazon_halo">Amazon 站外引流 (库存红线 90%-95%)</option>
         </select>
-        <label style="font-size:12px;color:var(--muted);">账户总日预算($):
-          <input type="number" id="inp-budget" value="1500" step="100" min="300" style="width:86px;" onchange="refreshLeftBrain()" />
+        <label style="font-size:12px;color:var(--muted);">总日预算($):
+          <input type="number" id="inp-budget" value="1500" step="100" min="300" style="width:84px;" onchange="refreshLeftBrain()" />
         </label>
       </div>
 
-      <!-- Profit & Inventory Gate Verdict Banner -->
       <div class="gate-banner" id="econ-gate-banner">加载风控闸门中...</div>
-
-      <!-- 80/20 Slot Math -->
       <div class="slot-grid" id="slot-math-grid"></div>
 
-      <!-- Slot-Capped Counter-Creative Queue -->
-      <div class="mini-hd">🎯 按空余 Testing 槽位严选的本周反击排期单 (自动附带 Day 7 止损 & Day 14 毕业刻度)</div>
+      <div class="mini-hd">🎯 按空余 Testing 槽位严选的本周反击排期单 (Day 7 Fair Share &amp; Day 14 毕业刻度)</div>
       <div id="slot-queue-box" style="display:flex;flex-direction:column;gap:8px;max-height:215px;overflow-y:auto;"></div>
     </div>
 
   </div>
 
-  <!-- 8-Gate Five-Part Tickets Table -->
+  <!-- 8-Gate Five-Part Tickets Table Driven by Real Meta Ads Manager CSV -->
   <div class="card section-card">
     <div class="card-hd">
-      <h2>🛡️ AD-Agent 8 道安全闸校验 &amp; 五段式标准作战工单 (G0–G8 漏斗顺序诊断)</h2>
-      <span class="tag">严禁改在跑素材 · 未满50转化锁死学习期 · 4h/24h/72h 回滚线(CPA+20% / ROAS-20%)</span>
+      <h2>🛡️ Meta Ads Manager 真实报表 &rarr; G0–G8 八道安全闸 &amp; 五段式标准作战工单</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <label class="file-label cyan">
+          📊 选择 Meta 导出 CSV 立即诊断
+          <input type="file" accept=".csv" style="display:none" onchange="uploadMetaPerformanceCSV(event)" />
+        </label>
+        <a class="dl-link" href="/api/sample-meta-csv?lang=zh" download>⬇ 下载中文 Meta 报表样本(CNY按天)</a>
+        <a class="dl-link" href="/api/sample-meta-csv?lang=en" download>⬇ 下载英文 Meta 报表样本(USD)</a>
+        <button onclick="resetMetaSnapshot()">↺ 恢复默认快照</button>
+      </div>
     </div>
+
+    <!-- Real-Time Numerator/Denominator & Header Mapping Reconciliation Banner -->
+    <div class="meta-audit-strip" id="meta-audit-strip"></div>
+
     <table>
       <thead>
         <tr>
-          <th style="width:13%;">广告 / 产线 / 池子</th>
-          <th style="width:15%;">安全闸与自动化等级</th>
-          <th style="width:24%;">① 异常症状 &amp; ② 双口径证据</th>
-          <th style="width:22%;">③ G0-G8 漏斗根因</th>
-          <th style="width:26%;">④ 单变量最小动作 &amp; ⑤ 72h回滚线</th>
+          <th style="width:16%;">广告 / 产线 / 80-20池</th>
+          <th style="width:15%;">8道安全闸 &amp; 自动化等级</th>
+          <th style="width:25%;">① 异常症状 &amp; ② G5-G6 漏斗链路证据</th>
+          <th style="width:20%;">③ G0-G8 漏斗根因层</th>
+          <th style="width:24%;">④ 单变量最小动作 &amp; ⑤ 72h回滚线</th>
         </tr>
       </thead>
       <tbody id="five-part-tbody"></tbody>
     </table>
   </div>
 
-  <!-- Competitor Whitespace & Counter Briefs -->
+  <!-- Right-Brain Competitor Mismatch Table -->
   <div class="card section-card">
     <div class="card-hd">
-      <h2>🔥 五大品牌落地页断层审计 &amp; 一键反击脚本库</h2>
-      <span class="tag">点击任意竞品一键生成符合 FDA 护栏的拍摄脚本</span>
+      <h2>🔥 右脑联动：五大品牌落地页断层审计 &amp; 一键反击脚本库</h2>
+      <span class="tag">已与上方左脑 Meta 报表自动关联 ad_id / 标题继承 BREAKS_INSURANCE_PATH 状态</span>
     </div>
     <table>
       <thead>
@@ -337,7 +307,6 @@
 
 </div>
 
-<!-- Detail / Staging Card Modal -->
 <div class="modal-bg" id="brief-modal" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -349,12 +318,18 @@
 </div>
 
 <script>
-  let caliberMode = "ceo_rmb"; // ceo_rmb | exec_usd
+  let caliberMode = "ceo_rmb";
   let simulateP0 = false;
   let activeEventSource = null;
   let tileCache = {};
   let latestDiag = null;
   let latestSlotPlan = null;
+
+  function esc(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
 
   function initMatrixTiles(count) {
     const grid = document.getElementById("tile-grid");
@@ -375,10 +350,7 @@
   }
 
   function startCategoryStream(mode) {
-    if (activeEventSource) {
-      activeEventSource.close();
-      activeEventSource = null;
-    }
+    if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
     const dot = document.getElementById("stream-dot");
     const badge = document.getElementById("stream-badge");
     dot.classList.add("streaming");
@@ -417,15 +389,13 @@
         const nextScan = document.getElementById(`tile-${pkt.slot + 18}`);
         if (nextScan && nextScan.className === "ad-tile") nextScan.classList.add("scanning");
 
-        // Render live morphing bars
         document.getElementById("live-pain-bars").innerHTML = pkt.live_bars.pain_points.map(b => `
           <div class="bar-row">
-            <div class="bar-lbl"><span>${b.label}</span><strong style="font-family:var(--mono)">${b.pct}%</strong></div>
+            <div class="bar-lbl"><span>${esc(b.label)}</span><strong style="font-family:var(--mono)">${b.pct}%</strong></div>
             <div class="bar-trk"><div class="bar-fl" style="width:${Math.min(100, b.pct)}%"></div></div>
           </div>
         `).join("");
 
-        // Prepend rolling tape line
         const tape = document.getElementById("live-tape");
         const line = document.createElement("div");
         line.className = `tape-item ${pkt.ad.tile_state}`;
@@ -436,21 +406,15 @@
       } else if (pkt.type === "complete") {
         dot.classList.remove("streaming");
         badge.textContent = `COMPLETE · ${pkt.brands_count} BRANDS · ${pkt.evergreen_count} WINNERS`;
-        es.close();
-        activeEventSource = null;
+        es.close(); activeEventSource = null;
       }
     };
-    es.onerror = () => {
-      dot.classList.remove("streaming");
-      es.close();
-      activeEventSource = null;
-    };
+    es.onerror = () => { dot.classList.remove("streaming"); es.close(); activeEventSource = null; };
   }
 
   function toggleCaliber() {
     caliberMode = caliberMode === "ceo_rmb" ? "exec_usd" : "ceo_rmb";
-    const btn = document.getElementById("btn-caliber");
-    btn.textContent = caliberMode === "ceo_rmb"
+    document.getElementById("btn-caliber").textContent = caliberMode === "ceo_rmb"
       ? "🏛️ 当前：CEO 驾驶舱 RMB 全口径 (点击切 USD 执行口径)"
       : "🎯 当前：投手执行 USD 纯媒体口径 (点击切 CEO RMB 全口径)";
     renderCaliberStrip();
@@ -460,7 +424,7 @@
     simulateP0 = !simulateP0;
     const btn = document.getElementById("btn-p0");
     btn.classList.toggle("active-toggle", simulateP0);
-    btn.textContent = simulateP0 ? "🚨 P0-HALT 熔断已激活 (点击恢复正常)" : "🛡️ 模拟 L0 追踪故障 (P0-HALT)";
+    btn.textContent = simulateP0 ? "🚨 P0-HALT 熔断已激活 (点击恢复)" : "🛡️ 模拟 L0 追踪故障 (P0-HALT)";
     refreshLeftBrain();
   }
 
@@ -474,17 +438,53 @@
       const c = econ.caliber_ceo_rmb;
       strip.innerHTML = `
         <div class="cal-box"><div class="k">全域 Halo MER (SUM铁律)</div><div class="v" style="color:var(--green)">${acc.ceo_halo_mer}x</div><div style="font-size:11px;color:var(--muted)">${acc.ceo_roas_band}</div></div>
-        <div class="cal-box"><div class="k">全口径新客 CAC (RMB)</div><div class="v" style="color:${acc.ceo_full_cac_rmb <= 150 ? 'var(--green)' : 'var(--amber)'}">¥${acc.ceo_full_cac_rmb}</div><div style="font-size:11px;color:var(--muted)">CEO红线 &le; ¥150 | LTV ¥${c.expected_180d_ltv_rmb}</div></div>
-        <div class="cal-box"><div class="k">LTV / CAC 倍数</div><div class="v" style="color:var(--cyan)">${c.ltv_to_cac_ratio}x</div><div style="font-size:11px;color:var(--muted)">考核基准 &ge; 3.0x (外溢系数 ${c.amazon_halo_multiplier}x)</div></div>
+        <div class="cal-box"><div class="k">全口径新客 CAC (RMB)</div><div class="v" style="color:${acc.ceo_full_cac_rmb <= 150 ? 'var(--green)' : 'var(--amber)'}">¥${acc.ceo_full_cac_rmb}</div><div style="font-size:11px;color:var(--muted)">CEO红线 &le; ¥150 | 总转化 ${acc.total_conversions || '-'}</div></div>
+        <div class="cal-box"><div class="k">LTV / CAC 倍数</div><div class="v" style="color:var(--cyan)">${c.ltv_to_cac_ratio}x</div><div style="font-size:11px;color:var(--muted)">基准 &ge; 3.0x (外溢系数 ${c.amazon_halo_multiplier}x)</div></div>
       `;
     } else {
       const u = econ.caliber_exec_usd;
       strip.innerHTML = `
-        <div class="cal-box"><div class="k">账户直接归因 ROAS (USD)</div><div class="v" style="color:var(--cyan)">${acc.exec_aggregate_roas}x</div><div style="font-size:11px;color:var(--muted)">单广告2天止血线 &lt; ${u.ad_stop_loss_roas_2d}x</div></div>
-        <div class="cal-box"><div class="k">当前产线考核锚点 TCPL</div><div class="v" style="color:var(--green)">$${u.tcpl_anchor_usd}</div><div style="font-size:11px;color:var(--muted)">保本 CPA $${u.breakeven_cpa_usd} (保本ROAS ${u.breakeven_roas}x)</div></div>
+        <div class="cal-box"><div class="k">账户直接归因 ROAS (USD)</div><div class="v" style="color:var(--cyan)">${acc.exec_aggregate_roas}x</div><div style="font-size:11px;color:var(--muted)">总花费 $${acc.total_spend_usd || '-'} / 营收 $${acc.total_revenue_usd || '-'}</div></div>
+        <div class="cal-box"><div class="k">当前产线考核锚点 TCPL</div><div class="v" style="color:var(--green)">$${u.tcpl_anchor_usd}</div><div style="font-size:11px;color:var(--muted)">保本 CPA $${u.breakeven_cpa_usd} (止血线 &lt;${u.ad_stop_loss_roas_2d}x)</div></div>
         <div class="cal-box"><div class="k">扣佣后净毛利率</div><div class="v" style="color:${econ.margin_locked ? 'var(--red)' : 'var(--green)'}">${u.effective_margin_pct}%</div><div style="font-size:11px;color:var(--muted)">渠道目标 ROAS &ge; ${u.target_roas}x</div></div>
       `;
     }
+  }
+
+  function renderMetaAuditBanner(ds, acc) {
+    const strip = document.getElementById("meta-audit-strip");
+    if (!ds || ds.mode === "default_momcozy_snapshot") {
+      strip.innerHTML = `
+        <div>
+          <strong>📌 当前诊断数据源：内置 Momcozy 5 条基准快照</strong>
+          <span style="color:var(--muted);margin-left:8px;">可点击右上角下载中/英文 Meta 样本 CSV，或直接上传你从 Meta Ads Manager 导出的真实报表。</span>
+        </div>
+        <span class="tag">评估广告: ${esc(acc.ads_evaluated)} 条 | 汇总花费: $${esc(acc.total_spend_usd)}</span>
+      `;
+      return;
+    }
+    const colPairs = Object.entries(ds.matched_columns || {}).slice(0, 9).map(([k, v]) => `${esc(v)}&rarr;${esc(k)}`).join(" · ");
+    const warnHtml = (ds.warnings && ds.warnings.length)
+      ? `<div style="color:var(--amber);margin-top:4px;">⚠️ ${ds.warnings.map(esc).join(" | ")}</div>`
+      : "";
+    strip.innerHTML = `
+      <div style="max-width:78%;">
+        <strong>✅ 已挂载真实 Meta 报表：<code>${esc(ds.source_filename)}</code></strong>
+        <span class="badge b-green" style="margin-left:6px;">币种 ${esc(ds.detected_currency)} (FX ${esc(ds.fx_rate_to_usd)})</span>
+        <span class="badge b-cyan" style="margin-left:4px;">编码 ${esc(ds.encoding_used)}</span>
+        <span style="color:var(--muted);margin-left:8px;">读取 ${esc(ds.raw_rows_read)} 行 · 剔除汇总/空行 ${esc(ds.summary_or_empty_rows_skipped)} 行 · 合并按天细分 ${esc(ds.daily_breakdown_rows_merged)} 行 &rarr; <strong>净入库 ${esc(ds.unique_ads_loaded)} 条广告</strong></span>
+        <div style="color:var(--cyan);font-family:var(--mono);font-size:11px;margin-top:3px;">字段对账 (${Object.keys(ds.matched_columns || {}).length}列): ${colPairs}</div>
+        ${warnHtml}
+      </div>
+      <button onclick="inspectImportReport()">🔍 查看完整字段对账单</button>
+    `;
+  }
+
+  function inspectImportReport() {
+    if (!latestDiag) return;
+    document.getElementById("modal-title").textContent = "📋 Meta Ads Manager CSV 口径与分子/分母对账报告";
+    document.getElementById("brief-content").textContent = JSON.stringify(latestDiag.data_source, null, 2);
+    document.getElementById("brief-modal").classList.add("open");
   }
 
   async function refreshLeftBrain() {
@@ -509,16 +509,15 @@
     latestSlotPlan = slotRes;
     latestDiag = diagRes;
     renderCaliberStrip();
+    renderMetaAuditBanner(diagRes.data_source, diagRes.account_summary);
 
-    // Economics Gate Banner
     const econ = slotRes.economics_gate;
     const banner = document.getElementById("econ-gate-banner");
     banner.className = `gate-banner ${econ.gate_passed ? '' : 'blocked'}`;
     banner.innerHTML = econ.gate_passed
-      ? `<strong>✅ 货盘毛利与库存闸门放行 (${econ.sku.sku_code} · 库存 ${econ.sku.inventory_rate_pct}%)</strong>：${econ.prescribed_pivot}`
-      : `<strong>🚨 货盘风控硬拦截 (${econ.block_reasons.join(" | ")})</strong><br/>👉 <strong>专家强制纠偏</strong>：${econ.prescribed_pivot}`;
+      ? `<strong>✅ 货盘毛利与库存闸门放行 (${esc(econ.sku.sku_code)} · 库存 ${esc(econ.sku.inventory_rate_pct)}%)</strong>：${esc(econ.prescribed_pivot)}`
+      : `<strong>🚨 货盘风控硬拦截 (${econ.block_reasons.map(esc).join(" | ")})</strong><br/>👉 <strong>专家强制纠偏</strong>：${esc(econ.prescribed_pivot)}`;
 
-    // 80/20 Slot Grid
     const sm = slotRes.slot_math;
     const bs = slotRes.budget_split;
     document.getElementById("slot-math-grid").innerHTML = `
@@ -528,57 +527,105 @@
       <div class="slot-stat"><div class="k">5天 +20% 安全放量上限</div><div class="v" style="color:var(--green)">$${bs.safe_5d_scaling_plus20_usd}</div></div>
     `;
 
-    // Slot Queue
     const qBox = document.getElementById("slot-queue-box");
     if (slotRes.recommended_slot_queue.length === 0) {
-      qBox.innerHTML = `<div class="mini-card" style="color:var(--red);">🔒 当前无可用上新槽位（库存低于 90% 冻结或 Testing 槽位已满，禁止超发稀释预算！）</div>`;
+      qBox.innerHTML = `<div class="mini-card" style="color:var(--red);">🔒 当前无可用上新槽位（库存低于 90% 冻结，或当前活跃 Testing 广告数 ${sm.active_testing_ads} 已达槽位上限 ${sm.max_testing_slots}，严禁超发稀释预算！）</div>`;
     } else {
       qBox.innerHTML = slotRes.recommended_slot_queue.map(q => `
         <div class="mini-card" style="border-left:3px solid var(--brand);">
           <div style="display:flex;justify-content:space-between;font-size:12px;">
-            <strong>槽位 #${q.slot_index}：${q.pain_point_cluster} × ${q.maternal_persona}</strong>
+            <strong>槽位 #${esc(q.slot_index)}：${esc(q.pain_point_cluster)} × ${esc(q.maternal_persona)}</strong>
             <span class="badge b-cyan">Opp ${q.opportunity_score}</span>
           </div>
           <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">
-            迎战产线: <strong>${q.assigned_sku}</strong> | 优惠策略: <span style="color:var(--amber)">${q.offer_guardrail}</span><br/>
-            刻度: ${q.day7_kill_rule}
+            迎战产线: <strong>${esc(q.assigned_sku)}</strong> | 优惠护栏: <span style="color:var(--amber)">${esc(q.offer_guardrail)}</span><br/>
+            刻度: ${esc(q.day7_kill_rule)}
           </div>
         </div>
       `).join("");
     }
 
-    // Five-Part Tickets Table
     document.getElementById("five-part-tbody").innerHTML = diagRes.tickets.map(t => {
       const fp = t.five_part_contract;
-      const bCls = t.priority.includes("P0") ? "b-red" : (t.priority.includes("LOCKED") ? "b-amber" : (t.priority.includes("GRADUATE") ? "b-green" : "b-cyan"));
-      const lockHtml = t.gates_locked.length
-        ? t.gates_locked.map(g => `<div style="color:#fbbf24;font-size:11px;margin-top:3px;">🔒 ${g}</div>`).join("")
+      const fn = t.funnel_snapshot || {};
+      const bCls = t.priority.includes("P0") ? "b-red" : (t.priority.includes("LOCKED") ? "b-amber" : (t.priority.includes("GRADUATE") || t.priority.includes("HEALTHY") ? "b-green" : "b-cyan"));
+      const lockHtml = (t.gates_locked && t.gates_locked.length)
+        ? t.gates_locked.map(g => `<div style="color:#fbbf24;font-size:11px;margin-top:3px;">🔒 ${esc(g)}</div>`).join("")
         : `<div style="color:#34d399;font-size:11px;margin-top:3px;">✅ 8 道安全闸全通</div>`;
+
+      const chainHtml = fn.spend_usd !== undefined ? `
+        <div class="funnel-chain">
+          <span class="f-chip ${fn.hook_3s_pct < 25 ? 'bad' : 'good'}">3s:${fn.hook_3s_pct}%</span>
+          <span class="f-chip ${fn.link_ctr_pct < 0.8 ? 'bad' : 'good'}">CTR:${fn.link_ctr_pct}%</span>
+          <span class="f-chip ${fn.freq > 5 ? 'bad' : ''}">Freq:${fn.freq}</span>
+          <span class="f-chip ${fn.lpv_pct < 70 ? 'bad' : 'good'}">LPV:${fn.lpv_pct}%</span>
+          <span class="f-chip ${fn.atc_pct < 3 ? 'bad' : 'good'}">ATC:${fn.atc_pct}%</span>
+          <span class="f-chip ${fn.ic_atc_pct < 60 ? 'bad' : 'good'}">IC/ATC:${fn.ic_atc_pct}%</span>
+          <span class="f-chip ${fn.roas < 3.0 ? 'bad' : 'good'}">ROAS:${fn.roas}x</span>
+        </div>
+      ` : "";
+
       return `<tr>
-        <td><strong>${t.ad_id}</strong><br/><span class="tag">${t.sku_code} · ${t.channel}</span><br/><small style="color:var(--muted)">${t.campaign_role}</small></td>
-        <td><span class="badge ${bCls}">${t.priority}</span><br/><small style="font-family:var(--mono)">${t.automation_level}</small>${lockHtml}</td>
-        <td><strong>${fp["1_anomaly"]}</strong><br/><small style="color:var(--muted)">${fp["2_evidence"]}</small></td>
-        <td>${fp["3_root_cause"]}</td>
-        <td><strong style="color:#fff;">${fp["4_smallest_action"]}</strong><br/><small style="color:var(--cyan)">复核与回滚: ${fp["5_impact_and_review"]}</small></td>
+        <td>
+          <strong>${esc(t.ad_id)}</strong><br/>
+          <small style="color:#cbd5e1">${esc((t.headline || '').slice(0, 38))}</small><br/>
+          <span class="tag">${esc(t.sku_code)} · ${esc(t.channel)}</span>
+          <small style="color:var(--muted);display:block;">${esc(t.campaign_role)}</small>
+        </td>
+        <td><span class="badge ${bCls}">${esc(t.priority)}</span><br/><small style="font-family:var(--mono)">${esc(t.automation_level)}</small>${lockHtml}</td>
+        <td><strong>${esc(fp["1_anomaly"])}</strong>${chainHtml}<div style="color:var(--muted);font-size:11px;margin-top:4px;">${esc(fp["2_evidence"])}</div></td>
+        <td>${esc(fp["3_root_cause"])}</td>
+        <td><strong style="color:#fff;">${esc(fp["4_smallest_action"])}</strong><br/><small style="color:var(--cyan)">复核与回滚: ${esc(fp["5_impact_and_review"])}</small></td>
       </tr>`;
     }).join("");
 
-    // Mismatch Table
     document.getElementById("mismatch-tbody").innerHTML = mmRes.map(r => `
       <tr>
-        <td><strong>${r.brand}</strong><br/><small style="color:var(--muted)">${r.ad_id} · ${r.days_active}d</small></td>
-        <td><strong>${r.headline}</strong><br/><small style="color:var(--muted)">${r.body_copy.slice(0, 85)}...</small></td>
-        <td><small style="color:var(--cyan)">${r.landing_page_url}</small><br/>${r.lp_hero_text}</td>
+        <td><strong>${esc(r.brand)}</strong><br/><small style="color:var(--muted)">${esc(r.ad_id)} · ${esc(r.days_active)}d</small></td>
+        <td><strong>${esc(r.headline)}</strong><br/><small style="color:var(--muted)">${esc(r.body_copy.slice(0, 85))}...</small></td>
+        <td><small style="color:var(--cyan)">${esc(r.landing_page_url)}</small><br/>${esc(r.lp_hero_text)}</td>
         <td>
-          ${r.message_match !== 'MATCHES' ? `<span class="badge b-red">${r.message_match}</span><br/>` : ''}
+          ${r.message_match !== 'MATCHES' ? `<span class="badge b-red">${esc(r.message_match)}</span><br/>` : ''}
           ${r.claim_risk === 'high_fda_medical_risk' ? `<span class="badge b-red">HIGH_FDA_RISK</span>` : ''}
         </td>
         <td>
-          <strong>${r.action_recommendation}</strong>
-          ${r.brand !== 'Momcozy' ? `<br/><button style="margin-top:5px;padding:4px 9px;" onclick="openBrief('${r.brand}')">🎬 生成反制脚本</button>` : ''}
+          <strong>${esc(r.action_recommendation)}</strong>
+          ${r.brand !== 'Momcozy' ? `<br/><button style="margin-top:5px;padding:4px 9px;" data-brand="${esc(r.brand)}" onclick="openBrief(this.dataset.brand)">🎬 生成反制脚本</button>` : ''}
         </td>
       </tr>
     `).join("");
+  }
+
+  async function uploadMetaPerformanceCSV(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const budget = parseFloat(document.getElementById("inp-budget").value || "1500");
+    const fd = new FormData();
+    fd.append("file", file);
+    const resp = await fetch(`/api/upload-meta-csv?daily_budget_usd=${budget}`, { method: "POST", body: fd });
+    const data = await resp.json();
+    ev.target.value = "";
+    if (!resp.ok) {
+      alert("Meta CSV 解析拦截: " + (data.error || "格式错误"));
+      return;
+    }
+    await refreshLeftBrain();
+  }
+
+  async function resetMetaSnapshot() {
+    await fetch("/api/reset-meta-performance", { method: "POST" });
+    await refreshLeftBrain();
+  }
+
+  async function uploadCompetitorCSV(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    await fetch("/api/upload-csv", { method: "POST", body: fd });
+    ev.target.value = "";
+    startCategoryStream("seed");
+    await refreshLeftBrain();
   }
 
   async function openBrief(competitor) {
@@ -602,17 +649,6 @@
     document.getElementById("brief-modal").classList.add("open");
   }
 
-  async function uploadCSV(ev) {
-    const file = ev.target.files[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    await fetch("/api/upload-csv", { method: "POST", body: fd });
-    startCategoryStream("seed");
-    await refreshLeftBrain();
-  }
-
-  // Auto-boot both brains on page load!
   initMatrixTiles(144);
   refreshLeftBrain();
   setTimeout(() => startCategoryStream("whole_category"), 350);

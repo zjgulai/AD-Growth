@@ -28,3 +28,8 @@ source: human+ai
 | AG-303 | P0 | `ad_growth/category_streamer.py` | SSE real-time category streaming engine | Done |
 | AG-304 | P0 | `static/index.html` | Dual-brain war-room UI and live category matrix | Done |
 | AG-305 | P1 | `ad_growth/kb_bridge.py`, `mcp_server.py` | Nine-field staging bridge and 10 MCP tools | Done |
+| AG-401 | P0 | `ad_growth/meta_csv_parser.py` | Bilingual Meta CSV parser, currency/mixed-currency gate, summary stripping, By-Day aggregation, unknown-metric preservation | Done |
+| AG-402 | P0 | `ad_growth/storage.py` | Meta performance persistence and historical peak CTR | Done |
+| AG-403 | P0 | `ad_growth/decision_engine.py` | Complete G5-G6 branches including stop-loss, LPV drop, and weak 3s hook | Done |
+| AG-404 | P0 | `app.py`, `static/index.html` | Meta CSV upload, mapping audit banner, samples, funnel pills | Done |
+| AG-405 | P1 | `mcp_server.py`, `tests/test_step5_meta_csv_ingestor.py` | Eleventh MCP tool and bilingual CSV regression tests | Done |

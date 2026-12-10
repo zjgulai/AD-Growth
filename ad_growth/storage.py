@@ -1,8 +1,10 @@
+import json
 from pathlib import Path
 from typing import Any
 import duckdb
 from ad_growth.classifier import BatchTelemetry, ClassifiedAdRow
 from ad_growth.config import settings
+from ad_growth.decision_engine import LiveAdPerformance
 
 
 class AdGrowthStore:
@@ -65,8 +67,108 @@ class AdGrowthStore:
                     total_cost_usd DOUBLE,
                     engine_mode VARCHAR
                 );
+                CREATE TABLE IF NOT EXISTS meta_performance_ads (
+                    ad_id VARCHAR PRIMARY KEY,
+                    sku_code VARCHAR,
+                    channel VARCHAR,
+                    campaign_role VARCHAR,
+                    days_running INTEGER,
+                    spend_usd DOUBLE,
+                    conversions INTEGER,
+                    qualified_conversions INTEGER,
+                    revenue_usd DOUBLE,
+                    gtm_fee_usd DOUBLE,
+                    hook_3s_rate_pct DOUBLE,
+                    thruplay_rate_pct DOUBLE,
+                    link_ctr_pct DOUBLE,
+                    peak_link_ctr_pct DOUBLE,
+                    cpm_usd DOUBLE,
+                    frequency DOUBLE,
+                    lpv_rate_pct DOUBLE,
+                    lcp_sec DOUBLE,
+                    atc_rate_pct DOUBLE,
+                    ic_to_atc_rate_pct DOUBLE,
+                    pur_to_ic_rate_pct DOUBLE,
+                    hours_since_last_change INTEGER,
+                    message_match VARCHAR,
+                    headline VARCHAR
+                );
+                CREATE TABLE IF NOT EXISTS meta_import_audit (
+                    audit_id INTEGER PRIMARY KEY,
+                    report_json VARCHAR
+                );
                 """
             )
+
+    def lookup_message_match_map(self) -> dict[str, str]:
+        with self._conn() as con:
+            rows = con.execute("SELECT ad_id, headline, message_match FROM analyzed_ads").fetchall()
+        out: dict[str, str] = {}
+        for ad_id, headline, mm in rows:
+            if ad_id:
+                out[str(ad_id).lower()] = mm
+            if headline:
+                out[str(headline).lower()] = mm
+        return out
+
+    def lookup_historical_peak_ctr_map(self) -> dict[str, float]:
+        with self._conn() as con:
+            rows = con.execute("SELECT ad_id, peak_link_ctr_pct FROM meta_performance_ads").fetchall()
+        return {str(r[0]).lower(): float(r[1] or 0.0) for r in rows if r[0]}
+
+    def save_meta_performance_ads(self, rows: list[LiveAdPerformance], report_dict: dict[str, Any]) -> None:
+        hist = self.lookup_historical_peak_ctr_map()
+        with self._conn() as con:
+            con.execute("DELETE FROM meta_performance_ads;")
+            for a in rows:
+                best_peak = max(a.peak_link_ctr_pct, a.link_ctr_pct, hist.get(a.ad_id.lower(), 0.0))
+                vals = [
+                    a.ad_id,
+                    a.sku_code,
+                    a.channel,
+                    a.campaign_role,
+                    a.days_running,
+                    a.spend_usd,
+                    a.conversions,
+                    a.qualified_conversions,
+                    a.revenue_usd,
+                    a.gtm_fee_usd,
+                    a.hook_3s_rate_pct,
+                    a.thruplay_rate_pct,
+                    a.link_ctr_pct,
+                    best_peak,
+                    a.cpm_usd,
+                    a.frequency,
+                    a.lpv_rate_pct,
+                    a.lcp_sec,
+                    a.atc_rate_pct,
+                    a.ic_to_atc_rate_pct,
+                    a.pur_to_ic_rate_pct,
+                    a.hours_since_last_change,
+                    a.message_match,
+                    a.headline,
+                ]
+                placeholders = ", ".join(["?"] * len(vals))
+                con.execute(f"INSERT OR REPLACE INTO meta_performance_ads VALUES ({placeholders})", vals)
+            con.execute("DELETE FROM meta_import_audit;")
+            con.execute("INSERT INTO meta_import_audit VALUES (1, ?)", [json.dumps(report_dict, ensure_ascii=False)])
+
+    def load_meta_performance_ads(self) -> tuple[list[LiveAdPerformance] | None, dict[str, Any] | None]:
+        with self._conn() as con:
+            cur = con.execute("SELECT * FROM meta_performance_ads ORDER BY spend_usd DESC")
+            cols = [d[0] for d in cur.description]
+            raw_rows = cur.fetchall()
+            audit_row = con.execute("SELECT report_json FROM meta_import_audit WHERE audit_id = 1").fetchone()
+        if not raw_rows:
+            return None, None
+        perf = [LiveAdPerformance(**dict(zip(cols, r))) for r in raw_rows]
+        audit = json.loads(audit_row[0]) if audit_row and audit_row[0] else {"mode": "uploaded_meta_csv"}
+        return perf, audit
+
+    def clear_meta_performance_ads(self) -> None:
+        with self._conn() as con:
+            con.execute("DELETE FROM meta_performance_ads;")
+            con.execute("DELETE FROM meta_import_audit;")
 
     def save_batch(self, rows: list[ClassifiedAdRow], telemetry: BatchTelemetry, replace: bool = True) -> None:
         with self._conn() as con:

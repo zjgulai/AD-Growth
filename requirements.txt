@@ -8,5 +8,5 @@ duckdb>=1.1.0
 python-dotenv>=1.0.1
 python-multipart>=0.0.9
 tenacity>=9.0.0
-mcp>=1.2.0
+mcp>=1.2.0,<2.0
 pytest>=8.2.0

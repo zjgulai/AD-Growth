@@ -1,7 +1,8 @@
+from dataclasses import asdict
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, File, Query, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ad_growth.category_streamer import stream_category_steal_events
@@ -15,6 +16,7 @@ from ad_growth.decision_engine import (
 from ad_growth.economics import evaluate_sku_economics_gate, list_all_sku_profiles
 from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_content
 from ad_growth.kb_bridge import propose_knowledge_card_to_staging
+from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.notifier import GrowthAlertNotifier
 from ad_growth.storage import AdGrowthStore
@@ -43,8 +45,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v3.0: Momcozy Dual-Brain Maternal War-Room",
-    version="3.0.0",
+    title="AD-Growth v3.1: Momcozy Dual-Brain & Meta Ads Manager CSV Engine",
+    version="3.1.0",
     lifespan=lifespan,
 )
 
@@ -73,6 +75,9 @@ class SlotPlanRequest(BaseModel):
 class DiagnosisRequest(BaseModel):
     daily_budget_usd: float = 1500.0
     simulate_p0_halt: bool = False
+    purchase_eq: float | None = None
+    report_delay_hours: float | None = None
+    order_discrepancy_pct: float | None = None
 
 
 @app.get("/")
@@ -93,6 +98,59 @@ async def api_stream_category(
     )
 
 
+@app.post("/api/upload-meta-csv")
+async def api_upload_meta_csv(
+    file: UploadFile = File(...),
+    daily_budget_usd: float = Query(1500.0),
+):
+    """Uploads real Meta Ads Manager export CSV (EN/ZH/TW), reconciles calibers & emits G0-G8 8-Gate tickets."""
+    # Check the spooled upload size before materializing it in memory.
+    file.file.seek(0, 2)
+    upload_size = file.file.tell()
+    file.file.seek(0)
+    if upload_size > MAX_META_CSV_BYTES:
+        return JSONResponse({"error": "Meta CSV 文件超过 10MB 安全上限，请拆分时间范围后重新导出"}, status_code=400)
+    raw_bytes = await file.read()
+    try:
+        perf_rows, report = parse_meta_ads_manager_csv(
+            raw_bytes_or_text=raw_bytes,
+            filename=file.filename or "meta_ads_export.csv",
+            existing_message_match_map=store.lookup_message_match_map(),
+            historical_peak_ctr_map=store.lookup_historical_peak_ctr_map(),
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+    if not perf_rows:
+        return JSONResponse({"error": "CSV 中未找到有效在投广告行（已自动跳过空白汇总行）"}, status_code=400)
+
+    report_dict = {"mode": "uploaded_meta_csv", **asdict(report)}
+    store.save_meta_performance_ads(perf_rows, report_dict)
+    diagnosis = generate_8gate_five_part_tickets(
+        ads=perf_rows,
+        daily_budget_usd=daily_budget_usd,
+        data_source_meta=report_dict,
+    )
+    return {"status": "ok", "import_report": report_dict, "diagnosis": diagnosis}
+
+
+@app.post("/api/reset-meta-performance")
+async def api_reset_meta_performance():
+    store.clear_meta_performance_ads()
+    return {"status": "reset_to_default_snapshot"}
+
+
+@app.get("/api/sample-meta-csv")
+async def api_sample_meta_csv(lang: str = Query("zh", description="zh | en")):
+    fname = "sample_meta_ads_manager_zh.csv" if lang.lower() == "zh" else "sample_meta_ads_manager_en.csv"
+    target = BASE_DIR / "data" / fname
+    return PlainTextResponse(
+        target.read_text(encoding="utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
 @app.get("/api/skus")
 async def api_skus():
     return list_all_sku_profiles()
@@ -110,24 +168,39 @@ async def api_economics_gate(
 @app.post("/api/slot-scheduler")
 async def api_slot_scheduler(req: SlotPlanRequest):
     ws = store.discover_whitespace()
+    persisted_ads, _ = store.load_meta_performance_ads()
+    active_testing = (
+        sum(1 for a in persisted_ads if a.campaign_role == "testing_20")
+        if persisted_ads is not None
+        else req.active_testing_ads
+    )
     return schedule_80_20_testing_slots(
         total_daily_budget_usd=req.total_daily_budget_usd,
         sku_code=req.sku_code,
         channel=req.channel,
         proposed_discount_pct=req.proposed_discount_pct,
-        active_testing_ads=req.active_testing_ads,
+        active_testing_ads=active_testing,
         whitespace_opportunities=ws,
     )
 
 
 @app.post("/api/v3-diagnose")
 async def api_v3_diagnose(req: DiagnosisRequest):
-    health = (
-        TrackingHealthL0(report_delay_hours=7.5, purchase_eq=3.1, order_discrepancy_pct=36.0)
-        if req.simulate_p0_halt
-        else TrackingHealthL0()
+    if req.simulate_p0_halt:
+        health = TrackingHealthL0(report_delay_hours=7.5, purchase_eq=3.1, order_discrepancy_pct=36.0)
+    else:
+        health = TrackingHealthL0(
+            purchase_eq=req.purchase_eq if req.purchase_eq is not None else 8.4,
+            report_delay_hours=req.report_delay_hours if req.report_delay_hours is not None else 1.1,
+            order_discrepancy_pct=req.order_discrepancy_pct if req.order_discrepancy_pct is not None else 7.5,
+        )
+    persisted_ads, audit_meta = store.load_meta_performance_ads()
+    return generate_8gate_five_part_tickets(
+        ads=persisted_ads,
+        l0_health=health,
+        daily_budget_usd=req.daily_budget_usd,
+        data_source_meta=audit_meta,
     )
-    return generate_8gate_five_part_tickets(l0_health=health, daily_budget_usd=req.daily_budget_usd)
 
 
 @app.post("/api/propose-kb-card")
@@ -201,5 +274,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v3.0 Dual-Brain War-Room running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v3.1 Dual-Brain War-Room running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

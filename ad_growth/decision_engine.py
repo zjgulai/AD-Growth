@@ -1,9 +1,16 @@
 """
-AD-Agent Left-Brain Module 2:
+AD-Agent Left-Brain Module 2 (v3.1 Complete G0-G8 Edition):
 - G0-G2 (L0) Tracking Health & P0-HALT Circuit Breaker
 - Meta Quantified Decision Engine (TCPL Anchor, 80/20 Scaling-Testing Split, Slot Cap, Day 7 Fair Share, Day 14 Graduation)
-- G5-G6 (L3 Creative & L4 Landing Page) Maternal Funnel Diagnostics
-- 8 Write-Safety Gates & Five-Part Output Contract (Anomaly -> Evidence -> Root Cause -> Smallest Action -> Impact/Rollback)
+- Full G5-G6 Funnel Tree:
+  * Learning/Cooldown Lock (<50 conv & <7d, or <24h edit)
+  * 2D ROAS Stop-Loss (<0.70x DTC / <1.20x TT past Day 7)
+  * L4 Insurance/Checkout Leak (BREAKS_* or ATC >=3% with IC/ATC <60%)
+  * L4 Landing Page Arrival Drop (Link CTR >=0.8% but LPV Rate <70% or LCP >3.0s)
+  * OGSM Margin Redline (TikTok Net Margin <20% or ROAS <8.0x)
+  * L3 Creative Fatigue (Frequency >5.0 & Current/Peak CTR <0.70 -> Forbid live edit, parallel sibling)
+  * L3 Weak 3s Video Hook (3s Hook Rate <25% & Link CTR <0.80% -> Swap 0-3s visual opener)
+  * Stage-2 Day 14 Graduation & Stage-1 Day 7 Fair Share Kill
 """
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -191,6 +198,7 @@ def generate_8gate_five_part_tickets(
     ads: list[LiveAdPerformance] | None = None,
     l0_health: TrackingHealthL0 | None = None,
     daily_budget_usd: float = 1500.0,
+    data_source_meta: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Executes G0-G8 Funnel Tree + 8 Write-Safety Gates and returns Five-Part Tickets
@@ -219,12 +227,16 @@ def generate_8gate_five_part_tickets(
         tickets.append(
             {
                 "ad_id": "ACCOUNT-WIDE",
+                "headline": "Global Meta Pixel / CAPI Circuit Breaker",
                 "sku_code": "ALL",
                 "channel": "meta_capi",
+                "campaign_role": "all_campaigns",
                 "priority": "P0_CIRCUIT_BREAKER",
                 "automation_level": "L1_FREEZE_ALL_WRITES",
                 "gates_passed": ["G1_Account"],
                 "gates_locked": ["G0_Tracking_P0_Halt", "G5_Write_Frozen"],
+                "safety_gate_passed": False,
+                "funnel_snapshot": {},
                 "five_part_contract": {
                     "1_anomaly": "L0 Tracking & Attribution Circuit Breaker Triggered (p0-halt).",
                     "2_evidence": " | ".join(l0_verdict["triggers"]),
@@ -235,12 +247,17 @@ def generate_8gate_five_part_tickets(
             }
         )
         return {
+            "data_source": data_source_meta or {"mode": "default_momcozy_snapshot"},
             "l0_gate": l0_verdict,
             "account_summary": {
                 "exec_aggregate_roas": exec_roas,
                 "ceo_halo_mer": ceo_halo_mer,
                 "ceo_roas_band": classify_ceo_roas_band(ceo_halo_mer),
                 "ceo_full_cac_rmb": ceo_cac_rmb,
+                "total_spend_usd": round(sum(a.spend_usd for a in perf_rows), 2),
+                "total_revenue_usd": round(sum(a.revenue_usd for a in perf_rows), 2),
+                "total_conversions": total_conv,
+                "ads_evaluated": len(perf_rows),
             },
             "tickets": tickets,
         }
@@ -248,8 +265,9 @@ def generate_8gate_five_part_tickets(
     for ad in perf_rows:
         econ = evaluate_sku_economics_gate(ad.sku_code, ad.channel)
         tcpl = econ["caliber_exec_usd"]["tcpl_anchor_usd"]
+        stop_loss_roas = econ["caliber_exec_usd"]["ad_stop_loss_roas_2d"]
         ad_roas = compute_aggregate_roas([ad.revenue_usd], [ad.spend_usd])
-        ad_cpa_usd = round(ad.spend_usd / max(ad.conversions, 1), 2)
+        ad_cpa_usd = round(ad.spend_usd / max(ad.conversions, 1), 2) if ad.conversions > 0 else round(ad.spend_usd, 2)
         ad_cac_rmb = round(((ad.spend_usd + ad.gtm_fee_usd) * USD_TO_RMB_FX) / max(ad.conversions, 1), 2)
         ctr_decay = round(ad.link_ctr_pct / max(ad.peak_link_ctr_pct, 0.01), 2)
 
@@ -269,26 +287,42 @@ def generate_8gate_five_part_tickets(
         if maturity_locked:
             gates_locked.append("Gate3_AttributionMaturity(<80%)")
 
-        # Diagnose strictly down G5 -> G6 -> Stage1/Stage2 -> Economics Gate
-        if sample_locked or cooldown_locked:
+        # Complete G5 -> G6 -> Stage1/Stage2 -> Economics Priority Ladder.
+        # L4 LP-only leaks outrank learning locks because their smallest action never edits the live ad;
+        # gates_locked still explicitly blocks any ad-account write.
+        if ad.message_match != "MATCHES" or (ad.atc_rate_pct >= 3.0 and 0.0 < ad.ic_to_atc_rate_pct < 60.0):
+            priority = "P0_L4_FUNNEL_LEAK"
+            level = "L2_CRO_LP_FIX (Zero Ad Reset)"
+            anomaly = f"High-intent maternal traffic leaking at L4 Landing Page/Checkout ({ad.message_match}, IC/ATC={ad.ic_to_atc_rate_pct}% < 60%)."
+            root = "Layer L4 (G6 Post-Click): Mom clicks $0 Insurance/FSA or promo hook but PDP/Checkout lacks Aeroflow widget & FSA badge above fold."
+            action = "One-Variable Fix on LP ONLY (do not edit live Meta Ad ID): Pin Aeroflow 60s Insurance Check + FSA/HSA badge above Buy Box."
+            impact = "Expected +22%~30% checkout completion without resetting ad learning; audit CVR at 4h/24h/72h."
+        elif sample_locked or cooldown_locked:
             priority = "LOCKED_LEARNING_GUARD"
             level = "L1_OBSERVE_ONLY"
             anomaly = f"Ad in active learning/cooldown window ({ad.days_running}d, {ad.conversions} conv, edited {ad.hours_since_last_change}h ago)."
             root = "AD-Agent Iron Rule [no-judge-learning & cooldown]: Modifying budget/creative under 50 conversions resets Meta delivery."
             action = "DO NOT TOUCH budget, bid, or creative. Wait until Day 7 Fair Share checkpoint & >=24h-72h cooldown."
-            impact = "Protects learning stability; review at Day 7 Fair Share ($" + str(fair_share_7d) + " spend gate)."
-        elif ad.message_match != "MATCHES" or (ad.atc_rate_pct >= 3.0 and ad.ic_to_atc_rate_pct < 60.0):
-            priority = "P0_L4_FUNNEL_LEAK"
-            level = "L2_CRO_LP_FIX (Zero Ad Reset)"
-            anomaly = f"High-intent maternal traffic leaking at L4 Landing Page/Checkout ({ad.message_match}, IC/ATC={ad.ic_to_atc_rate_pct}% < 60%)."
-            root = "Layer L4 (G6 Post-Click): Mom clicks $0 Insurance/FSA hook but PDP/Checkout lacks Aeroflow widget & FSA badge above fold."
-            action = "One-Variable Fix on LP ONLY (do not edit live Meta Ad ID): Pin Aeroflow 60s Insurance Check + FSA/HSA badge above Buy Box."
-            impact = "Expected +22%~30% checkout completion without resetting ad learning; audit CVR at 4h/24h/72h."
-        elif econ["margin_locked"] or ad_roas < econ["caliber_exec_usd"]["target_roas"] and ad.channel == "tiktok_shop":
+            impact = f"Protects learning stability; review at Day 7 Fair Share (${fair_share_7d} spend gate)."
+        elif ad.days_running >= 7 and ad.spend_usd >= 1.5 * tcpl and ad_roas < stop_loss_roas:
+            priority = "P0_2D_ROAS_STOPLOSS"
+            level = "L2_IMMEDIATE_PAUSE"
+            anomaly = f"Severe bleed: ROAS {ad_roas}x < {stop_loss_roas}x execution stop-loss line after ${ad.spend_usd} spend ({ad.conversions} conv)."
+            root = f"Layer L1/L3 Value Collapse: Spend exceeded 1.5x TCPL (${round(1.5*tcpl,1)}) without viable conversion efficiency."
+            action = f"Pause ad {ad.ad_id} immediately (One-Variable Stop-Loss) and reallocate slot to proven evergreen pain cluster."
+            impact = f"Stops ~${round(ad.spend_usd / max(ad.days_running, 1), 1)}/day cash bleed immediately; verify account pacing at 4h/24h."
+        elif ad.link_ctr_pct >= 0.80 and ((0 < ad.lpv_rate_pct < 70.0) or ad.lcp_sec > 3.0):
+            priority = "P1_L4_LPV_DROP"
+            level = "L2_TECH_SPEED_FIX"
+            anomaly = f"Strong ad click intent (Link CTR {ad.link_ctr_pct}% >= 0.8%), but LPV arrival rate dropped to {ad.lpv_rate_pct}% (< 70% G6 floor)."
+            root = f"Layer L4 (G6 Page Speed / Redirect): Mobile hero media or redirect chain stalling LCP ({ad.lcp_sec}s) before Pixel LPV fires."
+            action = "Compress mobile PDP hero video to WebP poster + strip redirect hops (DO NOT touch Meta ad creative or targeting)."
+            impact = f"Restoring LPV arrival from {ad.lpv_rate_pct}% -> 85% unlocks ~+{max(5, int(85 - ad.lpv_rate_pct))}% effective traffic for $0 extra spend."
+        elif econ["margin_locked"] or (ad.channel == "tiktok_shop" and ad_roas < econ["caliber_exec_usd"]["target_roas"]):
             priority = "P1_OGSM_MARGIN_GATE"
             level = "L2_HUMAN_APPROVAL"
             anomaly = f"TikTok channel ROAS {ad_roas}x < 8.0x OGSM target & net margin {econ['caliber_exec_usd']['effective_margin_pct']}% < 20% redline."
-            root = "Economics & Hook Mismatch: Low-margin discount hook + weak 3s play rate (" + f"{ad.hook_3s_rate_pct}% < 25%)."
+            root = f"Economics & Hook Mismatch: Low-margin discount hook + weak 3s play rate ({ad.hook_3s_rate_pct}% < 25%)."
             action = "Pause flash-discount variation; launch parallel new ad swapping 0-3s hook to '150ml Pour + Milk Bag Gift Bundle' (>=20% margin)."
             impact = "Lifts net margin above 20% OGSM floor; rollback if 72h CPA rises >=20%."
         elif ad.frequency > 5.0 and ctr_decay < 0.70:
@@ -296,8 +330,15 @@ def generate_8gate_five_part_tickets(
             level = "L2_PARALLEL_ITERATION"
             anomaly = f"Evergreen winner experiencing audience fatigue (Frequency {ad.frequency} > 5.0, CTR {ad.link_ctr_pct}% is {int(ctr_decay*100)}% of peak < 70%)."
             root = "Layer L3 (G5 Creative Fatigue): Core maternal audience saturated on original persona visual."
-            action = "FORBID editing live ad MC-001! Launch parallel sibling ad keeping DoubleFit pain core but swapping first-3s persona to Return-to-Work Mom; trim MC-001 budget -20% if CPA > TCPL."
-            impact = "Preserves historical social proof on MC-001 while restoring Link CTR >= 1.2%; check at 24h/72h."
+            action = f"FORBID editing live ad {ad.ad_id}! Launch parallel sibling ad keeping core pain point but swapping first-3s persona to Return-to-Work Mom; trim budget -20% if CPA > TCPL."
+            impact = "Preserves historical social proof while restoring Link CTR >= 1.2%; check at 24h/72h."
+        elif 0 < ad.hook_3s_rate_pct < 25.0 and ad.link_ctr_pct < 0.80:
+            priority = "P1_L3_WEAK_3S_HOOK"
+            level = "L2_HOOK_SWAP_ITERATION"
+            anomaly = f"Thumb-stop failure at Layer L3: 3s Hook Rate {ad.hook_3s_rate_pct}% (< 25% G5 floor) dragging Link CTR to {ad.link_ctr_pct}% (< 0.8%)."
+            root = "Layer L3 (G5 Opening 3s Visual): Slow/generic lifestyle intro fails to interrupt scrolling moms."
+            action = f"Launch parallel Hook-Swap variant for {ad.sku_code}: replace 0-3s with extreme visual proof (38dB meter / 150ml pour / bend-over zero-leak) while keeping body script."
+            impact = "Lifting 3s Hook >= 32% typically boosts Link CTR +45% and lowers CPM; evaluate at Day 7 Fair Share."
         elif (
             ad.campaign_role == "testing_20"
             and ad.days_running >= 14
@@ -308,7 +349,7 @@ def generate_8gate_five_part_tickets(
             priority = "P1_GRADUATE_WINNER"
             level = "L2_GRADUATE_80_SCALING"
             anomaly = f"Testing contender passed all Stage-2 14-Day Graduation Gates (CPA ${ad_cpa_usd} <= TCPL ${tcpl}, {ad.qualified_conversions} qual conv)."
-            root = "Layer L1/L3 Validated Winner: Strong 3s hook (" + f"{ad.hook_3s_rate_pct}%) + full LP alignment."
+            root = f"Layer L1/L3 Validated Winner: Strong 3s hook ({ad.hook_3s_rate_pct}%) + full LP alignment."
             action = "Duplicate ad into 80% Scaling Campaign; scale Scaling budget max +20% every 5 days (NEVER >= +30%). Free 1 Testing slot."
             impact = "Unlocks +20% compound scaling while keeping Testing slot pool clean; rollback -20% if 72h ROAS drops >=20%."
         elif ad.campaign_role == "testing_20" and ad.days_running >= 7 and ad.spend_usd < fair_share_7d:
@@ -321,7 +362,7 @@ def generate_8gate_five_part_tickets(
         else:
             priority = "HEALTHY_HOLD"
             level = "L1_KEEP_STEADY"
-            anomaly = "Funnel metrics within G5-G6 healthy bands."
+            anomaly = f"Funnel metrics within G5-G6 healthy bands (ROAS {ad_roas}x, CPA ${ad_cpa_usd})."
             root = "Balanced delivery across Hook, LPV, and Checkout."
             action = "Maintain single-variable discipline; next eligible +20% budget review after 5-day window."
             impact = "Sustains >= 4.0 MER target."
@@ -338,11 +379,26 @@ def generate_8gate_five_part_tickets(
                 "gates_locked": gates_locked,
                 "safety_gate_passed": len(gates_locked) == 0,
                 "review_checkpoints": ["4h_pacing_check", "24h_cpa_check", "72h_rollback_gate(CPA+20%_or_ROAS-20%)"],
+                "funnel_snapshot": {
+                    "spend_usd": ad.spend_usd,
+                    "roas": ad_roas,
+                    "cpa_usd": ad_cpa_usd,
+                    "tcpl_usd": tcpl,
+                    "hook_3s_pct": ad.hook_3s_rate_pct,
+                    "link_ctr_pct": ad.link_ctr_pct,
+                    "peak_ctr_pct": ad.peak_link_ctr_pct,
+                    "freq": ad.frequency,
+                    "lpv_pct": ad.lpv_rate_pct,
+                    "atc_pct": ad.atc_rate_pct,
+                    "ic_atc_pct": ad.ic_to_atc_rate_pct,
+                    "pur_ic_pct": ad.pur_to_ic_rate_pct,
+                },
                 "five_part_contract": {
                     "1_anomaly": anomaly,
                     "2_evidence": (
-                        f"[Exec USD]: Spend ${ad.spend_usd}, CPA ${ad_cpa_usd} (TCPL ${tcpl}), ROAS {ad_roas}x, "
-                        f"3sHook {ad.hook_3s_rate_pct}%, CTR {ad.link_ctr_pct}%, Freq {ad.frequency} | "
+                        f"[Exec USD]: Spend ${ad.spend_usd}, Conv {ad.conversions}, CPA ${ad_cpa_usd} (TCPL ${tcpl}), ROAS {ad_roas}x, "
+                        f"3sHook {ad.hook_3s_rate_pct}%, CTR {ad.link_ctr_pct}% (Peak {ad.peak_link_ctr_pct}%), Freq {ad.frequency}, "
+                        f"LPV {ad.lpv_rate_pct}%, ATC {ad.atc_rate_pct}%, IC/ATC {ad.ic_to_atc_rate_pct}% | "
                         f"[CEO RMB]: Full CAC ¥{ad_cac_rmb} (Target <=¥150)"
                     ),
                     "3_root_cause": root,
@@ -353,12 +409,16 @@ def generate_8gate_five_part_tickets(
         )
 
     return {
+        "data_source": data_source_meta or {"mode": "default_momcozy_snapshot"},
         "l0_gate": l0_verdict,
         "account_summary": {
             "exec_aggregate_roas": exec_roas,
             "ceo_halo_mer": ceo_halo_mer,
             "ceo_roas_band": classify_ceo_roas_band(ceo_halo_mer),
             "ceo_full_cac_rmb": ceo_cac_rmb,
+            "total_spend_usd": round(sum(a.spend_usd for a in perf_rows), 2),
+            "total_revenue_usd": round(sum(a.revenue_usd for a in perf_rows), 2),
+            "total_conversions": total_conv,
             "ads_evaluated": len(perf_rows),
         },
         "tickets": tickets,

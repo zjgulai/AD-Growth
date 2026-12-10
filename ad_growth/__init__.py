@@ -1,2 +1,2 @@
-"""AD-Growth v3.0: Dual-Brain Maternal Ad Intelligence & Quantified Media-Buying Engine."""
-__version__ = "3.0.0"
+"""AD-Growth v3.1: Dual-Brain Maternal Ad Intelligence & Meta Ads Manager CSV Diagnostics."""
+__version__ = "3.1.0"
