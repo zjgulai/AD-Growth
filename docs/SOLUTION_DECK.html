@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Momcozy 母婴广告情报与增长决策引擎 - 完整方案与原型预览</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #131722;
+      --panel-alt: #1a2030;
+      --border: #283044;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --brand: #ff6b8b; /* Momcozy Coral Pink */
+      --brand-soft: rgba(255, 107, 139, 0.14);
+      --accent: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      padding: 24px;
+    }
+
+    .container { max-width: 1320px; margin: 0 auto; }
+
+    /* Header */
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      padding: 24px 28px;
+      background: linear-gradient(135deg, #161b29 0%, #1d1626 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--brand-soft);
+      color: var(--brand);
+      border: 1px solid rgba(255, 107, 139, 0.35);
+      margin-bottom: 8px;
+    }
+    .hero h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 6px; }
+    .hero p { color: var(--muted); font-size: 14px; max-width: 780px; }
+    .hero-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .btn {
+      cursor: pointer;
+      background: var(--brand);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      cursor: pointer;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: var(--brand);
+      color: #fff;
+      border-color: var(--brand);
+    }
+
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    /* StealAds Style Live Telemetry Strip */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .stat-card.highlight { background: #191f2e; border-color: #3b4764; }
+    .stat-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+    .stat-val {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 4px;
+      color: var(--text);
+    }
+    .stat-sub { font-size: 11px; color: var(--green); margin-top: 2px; }
+
+    /* Dual Input Bar */
+    .dual-input-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    .input-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    /* Main Workspace Grid */
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; margin-bottom: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-size: 15px; font-weight: 700; }
+    .card-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--panel-alt);
+      color: var(--accent);
+    }
+
+    /* Brand Filter Buttons */
+    .brand-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .brand-chip {
+      cursor: pointer;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--muted);
+    }
+    .brand-chip.active {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: #fff;
+    }
+
+    /* Bar Chart Rows */
+    .bar-row { margin-bottom: 12px; }
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 8px;
+      background: #1e2638;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--brand), #fb923c);
+      transition: width 0.35s ease;
+    }
+    .bar-fill.blue { background: linear-gradient(90deg, #38bdf8, #818cf8); }
+
+    /* Mismatch Alert Table */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+    }
+    td { padding: 12px; border-bottom: 1px solid rgba(40, 48, 68, 0.6); vertical-align: top; }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill-red { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .pill-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .pill-amber { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+
+    .code-box {
+      background: #090b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #cbd5e1;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+
+    .upgrade-item h4 { color: var(--brand); font-size: 14px; margin-bottom: 6px; }
+    .upgrade-item p { color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 960px) {
+      .telemetry-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Top Hero -->
+  <div class="hero">
+    <div>
+      <span class="badge">MOMCOZY AD-INTEL ENGINE v2.0 · 超越原帖业务定制版</span>
+      <h1>母婴全品类竞品策略透视与投放止损引擎</h1>
+      <p>对标矩阵：<strong>Momcozy (本品)</strong> vs <strong>Eufy · Elvie · Medela · Spectra</strong> | 双入口接入（CSV测试优先 + 自动抓取预留）| Python + API 中转网关 + 本地 Web 看板 &rarr; MCP Server 平滑封装</p>
+    </div>
+    <div class="hero-actions">
+      <button class="btn" onclick="runSimulation()">⚡ 模拟极速拆解 640 条母婴广告</button>
+      <span style="font-size:11px; color:var(--muted); font-family:var(--mono);">Proxy: Gemini-2.5-Flash + Flash-Lite</span>
+    </div>
+  </div>
+
+  <!-- Navigation -->
+  <div class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('tab-dashboard', this)">1. 本地 Web 看板交互原型 (超越原帖视图)</button>
+    <button class="tab-btn" onclick="switchTab('tab-business', this)">2. 业务价值跃迁与 16 维母婴税目</button>
+    <button class="tab-btn" onclick="switchTab('tab-arch', this)">3. Python 技术架构与 MCP 演进路线</button>
+  </div>
+
+  <!-- TAB 1: Interactive Dashboard Prototype -->
+  <div id="tab-dashboard" class="tab-section active">
+
+    <!-- Dual Input Switcher -->
+    <div class="dual-input-bar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <strong>数据源双入口路由：</strong>
+        <button class="btn btn-outline active" id="entry-csv" onclick="toggleEntry('csv')">入口 A：CSV/JSON 导入 (当前测试默认)</button>
+        <button class="btn btn-outline" id="entry-api" onclick="toggleEntry('api')">入口 B：Apify Meta Ad Library + 落地页实时抓取</button>
+      </div>
+      <div id="entry-status" class="input-pill">已挂载: maternal_5brands_ads.csv (640 Ads · 常青加权已开启 >45d = 3x)</div>
+    </div>
+
+    <!-- Telemetry Strip (StealAds Inspired + Enhanced) -->
+    <div class="telemetry-grid">
+      <div class="stat-card highlight">
+        <div class="stat-label">ADS ANALYZED</div>
+        <div class="stat-val" id="st-ads">640</div>
+        <div class="stat-sub">去重合并 182 条重复变体</div>
+      </div>
+      <div class="stat-card highlight">
+        <div class="stat-label">TYPED JUDGEMENTS (16维)</div>
+        <div class="stat-val" id="st-judge">10,240</div>
+        <div class="stat-sub">Strict Enum Schema</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">BRANDS TRACKED</div>
+        <div class="stat-val">5</div>
+        <div class="stat-sub">Momcozy + 4 核心竞品</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">JUDGEMENTS / SEC</div>
+        <div class="stat-val" id="st-speed">284/s</div>
+        <div class="stat-sub">50 Async Semaphore</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">ELAPSED TIME</div>
+        <div class="stat-val" id="st-time">36.1s</div>
+        <div class="stat-sub">含落地页首屏比对</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">TOKEN COST (PROXY)</div>
+        <div class="stat-val" id="st-cost">$0.084</div>
+        <div class="stat-sub">Prefix Cache 命中 88%</div>
+      </div>
+    </div>
+
+    <!-- Brand Strategy Comparison + White Space -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">五大母婴品牌：常青爆款策略指纹 (>45天存活素材)</span>
+          <span class="card-tag">点击品牌切换透视</span>
+        </div>
+        <div class="brand-filters">
+          <button class="brand-chip active" onclick="selectBrand('Momcozy', this)">Momcozy (本品 · 185条)</button>
+          <button class="brand-chip" onclick="selectBrand('Eufy', this)">Eufy (热敷黑科技 · 128条)</button>
+          <button class="brand-chip" onclick="selectBrand('Elvie', this)">Elvie (高端静音隐形 · 96条)</button>
+          <button class="brand-chip" onclick="selectBrand('Medela', this)">Medela (临床权威 · 118条)</button>
+          <button class="brand-chip" onclick="selectBrand('Spectra', this)">Spectra (纯吸排空口碑 · 113条)</button>
+        </div>
+        <div id="brand-bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🎯 竞品攻防空白矩阵 & Momcozy 下周拍片机会</span>
+          <span class="card-tag">BEYOND STEALADS · AI 决策输出</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
+          <div style="padding:12px; background:var(--panel-alt); border-left:3px solid var(--brand); border-radius:6px;">
+            <strong>机会点 1：拦截 Eufy「热敷促乳」心智的高性价比防守战</strong>
+            <p style="color:var(--muted); margin-top:4px;">数据显示 Eufy 64% 的常青爆款集中在 <code>cold_shield_heating</code>（告别冰冷喇叭口），但其落地页高达 $349 的价格引发评论区犹豫。<strong>行动建议</strong>：针对 Momcozy M9/S12 Pro 推出「DoubleFit 软硅胶零痛感贴合 + 续航翻倍 + 医保直报省 $200」的分屏对比测试素材。</p>
+          </div>
+          <div style="padding:12px; background:var(--panel-alt); border-left:3px solid var(--accent); border-radius:6px;">
+            <strong>机会点 2：全品类高转化蓝海 ——「返岗职场妈妈 × 医保 0 元换购穿戴副机」</strong>
+            <p style="color:var(--muted); margin-top:4px;">Spectra 与 Medela 占据了 72% 的孕晚期医保首台机份额，但在 <code>return_to_work_mom</code>（产后3个月返岗背奶）人群中，五大品牌的 FSA/HSA 补贴提示率不足 11%。<strong>行动建议</strong>：上线“别把笨重台式机背去公司办公室”痛点钩子 + 落地页直跳 Aeroflow/FSA 资格自测。</p>
+          </div>
+          <div style="padding:12px; background:var(--panel-alt); border-left:3px solid var(--green); border-radius:6px;">
+            <strong>机会点 3：直接复用 Elvie 静音实验视觉模型，强化奶量可视化</strong>
+            <p style="color:var(--muted); margin-top:4px;">Elvie 在办公室开会隐形场景点击率极高，但高频被吐槽容量与防漏。建议用 <code>extreme_product_demo</code>（弯腰捡玩具不漏一滴 + 倒出 150ml 满杯特写）正面截胡。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Landing Page Mismatch Audit Table -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <span class="card-title">🚨 投手当周止损红榜：广告承诺 vs 落地页首屏断层诊断 (Landing Page Mismatch)</span>
+        <span class="card-tag">无需重拍素材 · 本周修复直接提升 CVR</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>品牌 / 在投天数</th>
+            <th>广告端核心承诺 (Hook + Offer)</th>
+            <th>落地页首屏实际提取 (H1 + Hero Price)</th>
+            <th>强类型断层判定</th>
+            <th>自动生成整改指令</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Momcozy</strong><br/><span style="color:var(--muted);font-size:11px;">Ad #MC-402 · 已投 26天</span></td>
+            <td>视频口播："Did you know your insurance covers the M5 wearable pump for $0?" (CTA: Check Eligibility)</td>
+            <td>直接跳转标准商详页 <code>/products/m5</code>，首屏仅显示 <strong>$199.99 Add to Cart</strong>，医保入口折叠在页面底部第4屏。</td>
+            <td><span class="status-pill pill-red">BREAKS_INSURANCE_PATH</span></td>
+            <td>在商详页 Buy Box 上方置顶「Check Insurance / FSA Eligibility ($0-$39)」快捷浮层，预计止损 25%+ 跳失率。</td>
+          </tr>
+          <tr>
+            <td><strong>Eufy</strong><br/><span style="color:var(--muted);font-size:11px;">Ad #EF-119 · 已投 51天</span></td>
+            <td>静态大字报："Spring Mom Sale: $70 OFF Eufy Heated Wearable S1 Pro"</td>
+            <td>跳转品类聚合页，首屏 Banner 仍为旧活动 "Bundle & Save 10%"，需手动点击进入单品才见 Coupon 勾选框。</td>
+            <td><span class="status-pill pill-amber">BREAKS_OFFER</span></td>
+            <td>竞品漏损洞察：Eufy 促销落地页承接摩擦大，Momcozy 大促期间务必采用 URL 自动带券直达单品页 (Auto-applied Discount)。</td>
+          </tr>
+          <tr>
+            <td><strong>Elvie</strong><br/><span style="color:var(--muted);font-size:11px;">Ad #EV-088 · 已投 64天</span></td>
+            <td>UGC 钩子："Pumping during a Zoom call and nobody heard a thing (Under 40dB)"</td>
+            <td>专用 LP 首屏 H1："Silent. Slim. Smart. Meet our quietest wearable pump" + 分贝对比动图。</td>
+            <td><span class="status-pill pill-green">MATCHES</span></td>
+            <td>行业标杆样本：广告前3秒钩子与落地页首屏 H1 高度闭环，值得纳入 Momcozy Air 1 专线落地页模板库。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: Business Value & 16D Taxonomy -->
+  <div id="tab-business" class="tab-section">
+    <div class="grid-3">
+      <div class="card upgrade-item">
+        <h4>跃迁 1：常青赢家加权 (防噪音污染)</h4>
+        <p>原帖将存活 1 天的废片与跑了 90 天的印钞机素材等权统计。本方案引入存活周期分层（&lt;14天测试期 / 14-45天放量期 / &gt;45天常青赢家），默认赋予常青素材 3 倍策略权重，直击竞品真正盈利的创意公式。</p>
+      </div>
+      <div class="card upgrade-item">
+        <h4>跃迁 2：母婴专属 16 维医疗+心智税目</h4>
+        <p>在原帖 12 维基础上，深植母婴吸奶器与孕产硬件核心变量：<strong>6大身体/场景痛点簇</strong>、<strong>5类孕产阶段画像</strong>、<strong>美国医保(Aeroflow/FSA/HSA)与泌乳顾问背书杠杆</strong>、<strong>本竞品型号自动映射</strong>及<strong>FDA医疗合规风险预警</strong>。</p>
+      </div>
+      <div class="card upgrade-item">
+        <h4>跃迁 3：从“看图表”到“出工单与脚本”</h4>
+        <p>针对投手输出《落地页断层当周止损工单》（区分折扣断层、医保路径断层、痛点断层）；针对编导输出《空白心智反超拍摄脚本》（含前3秒视觉防漏/静音实验设计、口播词与合规红线提示）。</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">强类型 Pydantic JSON Schema 示例（母婴 16 维受限枚举输出）</span>
+        <span class="card-tag">Temperature = 0.0 · 跨批次一致性 &gt; 97%</span>
+      </div>
+      <div class="code-box">{
+  "ad_id": "eufy_meta_9928371",
+  "brand": "Eufy",
+  "days_active": 68,
+  "longevity_tier": "evergreen_winner",
+  "hook_archetype": "problem_callout",
+  "creative_format": "extreme_product_demo",
+  "offer_type": "dollar_off",
+  "offer_strength": 2.2,
+  "cta_intent": "direct_purchase",
+  "awareness_stage": "solution_aware",
+  "funnel_layer": "tof_acquisition",
+  "hook_specificity": 3,
+  "credibility_score": 3,
+  "claim_risk": "none",
+  "message_match": "MATCHES",
+  "pain_point_cluster": "cold_shield_heating",
+  "maternal_persona": "exclusive_pumper",
+  "trust_insurance_lever": "hospital_grade_claim",
+  "competitor_product_line": "wearable_flagship",
+  "momcozy_counter_line": "Momcozy M9 / S12 Pro",
+  "action_recommendation": "竞品用热成像仪展示98°F恒温促乳跑出68天常青；建议Momcozy用M9 App智能变频促乳+双倍续航+软硅胶不磨痛做同屏实测反击。"
+}</div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Architecture & MCP Roadmap -->
+  <div id="tab-arch" class="tab-section">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Python 模块化工程目录（看板与 MCP 共享核心引擎）</span>
+          <span class="card-tag">零重构平滑演进</span>
+        </div>
+        <div class="code-box">momcozy_ad_intel/
+├── .env                        # 配置你的中转站 BASE_URL, API_KEY 及并发参数
+├── sample_maternal_ads.csv     # 内置 Momcozy/Eufy/Medela/Spectra/Elvie 测试种子集
+├── core/
+│   ├── schema.py               # 母婴 16 维 Pydantic Strict Schema 与枚举定义
+│   ├── ingestors.py            # 双入口：CSVIngestor (入口1) + ApifyLandingIngestor (入口2)
+│   ├── multimodal.py           # Gemini-2.5-Flash 海报/视频首帧视觉摘要 + Embedding 去重
+│   ├── classifier.py           # AsyncIO 50并发极速强类型推理引擎 + 实时美分计费器
+│   └── storage.py              # DuckDB 本地单文件分析库（毫秒级多维交叉聚合）
+├── app.py                      # 【阶段一交付】FastAPI 本地 Web 可视化看板后端
+├── static/
+│   └── index.html              # 本地高密度交互式看板前端（上传CSV/跑批/断层审计/出脚本）
+└── mcp_server.py               # 【阶段二交付】FastMCP 标准服务（直接挂载至 Claude/Cursor）</div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">第二阶段无缝封装的 5 个 MCP Tools 定义预览</span>
+          <span class="card-tag">Claude Desktop / Cursor 即插即用</span>
+        </div>
+        <div class="code-box"># 复用 core/ 同一套 DuckDB 与分析函数，30行代码即可暴露为 MCP 工具：
+
+1. ingest_and_analyze_ads(source="csv"|"apify", target="...")
+   -> 触发双入口广告拉取、落地页抓取与 16 维极速拆解
+
+2. audit_landing_page_mismatches(brand="Momcozy")
+   -> 一句话揪出本品当前所有广告承诺与落地页首屏断层的烧钱链接
+
+3. compare_maternal_brands(brand_a="Momcozy", brand_b="Eufy", winners_only=True)
+   -> 对比双方存活>45天常青素材在痛点簇、医保杠杆与钩子上的差异
+
+4. discover_category_whitespace()
+   -> 扫描5大品牌未饱和覆盖的「孕产阶段 × 核心痛点」高潜组合
+
+5. generate_momcozy_script(reference_brand="Elvie", pain_point="noise_discretion")
+   -> 提取竞品常青爆款骨架，自动生成符合 FDA 合规的 Momcozy 拍摄脚本</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const brandData = {
+    Momcozy: [
+      { label: "核心痛点簇: flange_pain_comfort (软硅胶舒适/无痛)", pct: 38 },
+      { label: "核心痛点簇: hands_free_mobility (解放双手多任务)", pct: 29 },
+      { label: "主推钩子: social_proof_lead (宝妈口碑与大奖起手)", pct: 34 },
+      { label: "信任杠杆: aeroflow_insurance_covered (医保报销提示)", pct: 22 },
+      { label: "落地页一致性: MESSAGE MATCH (首屏完全闭环率)", pct: 81 }
+    ],
+    Eufy: [
+      { label: "核心痛点簇: cold_shield_heating (HeatFlow恒温热敷促乳)", pct: 64 },
+      { label: "核心痛点簇: low_supply_suction (排空效率焦虑)", pct: 21 },
+      { label: "主推钩子: problem_callout (直击冰冷喇叭口痛点)", pct: 52 },
+      { label: "素材形式: extreme_product_demo (热成像与倒奶实测)", pct: 46 },
+      { label: "落地页一致性: MESSAGE MATCH (首屏完全闭环率)", pct: 76 }
+    ],
+    Elvie: [
+      { label: "核心痛点簇: noise_discretion (办公室静音/内衣隐形)", pct: 68 },
+      { label: "核心人群: return_to_work_mom (职场返岗背奶妈妈)", pct: 54 },
+      { label: "素材形式: lifestyle_aspiration (精致职场生活方式)", pct: 49 },
+      { label: "信任杠杆: aeroflow_insurance_covered (医保报销提示)", pct: 14 },
+      { label: "落地页一致性: MESSAGE MATCH (首屏完全闭环率)", pct: 89 }
+    ],
+    Medela: [
+      { label: "信任杠杆: ibclc_clinician & hospital_grade (医院临床权威)", pct: 71 },
+      { label: "核心人群: expecting_registry (孕晚期建档/待产清单)", pct: 48 },
+      { label: "信任杠杆: aeroflow_insurance_covered (医保免费领主推)", pct: 58 },
+      { label: "主推钩子: bold_claim (#1 Mom & Doctor Recommended)", pct: 44 },
+      { label: "落地页一致性: MESSAGE MATCH (首屏完全闭环率)", pct: 84 }
+    ],
+    Spectra: [
+      { label: "核心痛点簇: low_supply_suction (医院级大吸力稳产奶量)", pct: 66 },
+      { label: "核心人群: exclusive_pumper (纯吸奶重度高频妈妈)", pct: 57 },
+      { label: "信任杠杆: aeroflow_insurance_covered (医保主力机型)", pct: 63 },
+      { label: "素材形式: ugc_mom_testimonial (真实宝妈储奶袋晒单)", pct: 51 },
+      { label: "落地页一致性: MESSAGE MATCH (首屏完全闭环率)", pct: 79 }
+    ]
+  };
+
+  function renderBars(brand) {
+    const container = document.getElementById("brand-bars");
+    const items = brandData[brand];
+    container.innerHTML = items.map((item, idx) => `
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span>${item.label}</span>
+          <strong style="font-family:var(--mono);">${item.pct}%</strong>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill ${idx >= 3 ? 'blue' : ''}" style="width:${item.pct}%"></div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function selectBrand(brand, btn) {
+    document.querySelectorAll(".brand-chip").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderBars(brand);
+  }
+
+  function switchTab(tabId, btn) {
+    document.querySelectorAll(".tab-section").forEach(s => s.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(tabId).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  function toggleEntry(mode) {
+    document.getElementById("entry-csv").classList.toggle("active", mode === "csv");
+    document.getElementById("entry-api").classList.toggle("active", mode === "api");
+    const status = document.getElementById("entry-status");
+    if (mode === "csv") {
+      status.textContent = "已挂载: maternal_5brands_ads.csv (640 Ads · 常青加权已开启 >45d = 3x)";
+    } else {
+      status.textContent = "已就绪: Apify Meta Ad Library + Async Landing Page Scraper [Momcozy, Eufy, Elvie, Medela, Spectra]";
+    }
+  }
+
+  function runSimulation() {
+    let cur = 0;
+    const target = 640;
+    const adsEl = document.getElementById("st-ads");
+    const judgeEl = document.getElementById("st-judge");
+    const timeEl = document.getElementById("st-time");
+    const costEl = document.getElementById("st-cost");
+    const timer = setInterval(() => {
+      cur += 32;
+      if (cur >= target) {
+        cur = target;
+        clearInterval(timer);
+      }
+      adsEl.textContent = cur;
+      judgeEl.textContent = (cur * 16).toLocaleString();
+      timeEl.textContent = ((cur / target) * 36.1).toFixed(1) + "s";
+      costEl.textContent = "$" + ((cur / target) * 0.084).toFixed(3);
+    }, 60);
+  }
+
+  renderBars("Momcozy");
+</script>
+</body>
+</html>

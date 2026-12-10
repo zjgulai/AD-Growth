@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AD-Growth v2.1 · Momcozy 100x 母婴广告情报与增长作战室</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --panel: #121621;
+      --panel-2: #191f2e;
+      --border: #262f45;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --brand: #ff5d8f;
+      --brand-bg: rgba(255, 93, 143, 0.14);
+      --cyan: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --mono: "JetBrains Mono", Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--sans); padding: 20px 24px; line-height: 1.5; }
+    .wrap { max-width: 1400px; margin: 0 auto; }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+      padding: 18px 22px; border-radius: 14px; border: 1px solid var(--border);
+      background: linear-gradient(135deg, #151a28 0%, #1d1526 100%); margin-bottom: 16px;
+    }
+    .pill {
+      display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 700;
+      background: var(--brand-bg); color: var(--brand); border: 1px solid rgba(255, 93, 143, 0.35); margin-bottom: 6px;
+    }
+    .topbar h1 { font-size: 21px; font-weight: 700; }
+    .topbar p { font-size: 13px; color: var(--muted); }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    button, .file-label {
+      cursor: pointer; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 9px 15px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: 0.15s;
+    }
+    button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+    button:hover, .file-label:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    .telemetry { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 18px; }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
+    .stat .k { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .stat .v { font-family: var(--mono); font-size: 23px; font-weight: 700; margin-top: 4px; }
+    .stat .s { font-size: 11px; color: var(--green); margin-top: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+    .card-hd { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; flex-wrap: wrap; gap: 8px; }
+    .card-hd h2 { font-size: 15px; font-weight: 700; }
+    .tag { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--panel-2); color: var(--cyan); }
+
+    .chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chip { padding: 5px 12px; border-radius: 6px; font-size: 12px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); }
+    .chip.active { background: var(--brand-bg); border-color: var(--brand); color: #fff; }
+
+    .dim-group { margin-bottom: 14px; }
+    .dim-title { font-size: 11px; font-family: var(--mono); color: var(--cyan); text-transform: uppercase; margin-bottom: 6px; }
+    .bar-item { margin-bottom: 8px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+    .track { height: 7px; background: #1e2638; border-radius: 99px; overflow: hidden; }
+    .fill { height: 100%; background: linear-gradient(90deg, var(--brand), #fb923c); border-radius: 99px; }
+
+    .ws-item { background: var(--panel-2); border-left: 3px solid var(--brand); padding: 12px; border-radius: 7px; margin-bottom: 10px; font-size: 13px; }
+    .ws-meta { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--cyan); margin-bottom: 4px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; padding: 9px 10px; color: var(--muted); font-family: var(--mono); font-size: 11px; border-bottom: 1px solid var(--border); }
+    td { padding: 11px 10px; border-bottom: 1px solid rgba(38, 47, 69, 0.65); vertical-align: top; }
+    .badge-err { padding: 2px 7px; border-radius: 4px; font-family: var(--mono); font-size: 11px; font-weight: 700; background: rgba(239,68,68,0.16); color: #f87171; border: 1px solid rgba(239,68,68,0.35); }
+    .badge-ok { padding: 2px 7px; border-radius: 4px; font-family: var(--mono); font-size: 11px; font-weight: 700; background: rgba(16,185,129,0.16); color: #34d399; }
+
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72); align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--panel); border: 1px solid var(--brand); border-radius: 12px; max-width: 720px; width: 100%; padding: 22px; max-height: 85vh; overflow-y: auto; }
+    .modal pre { background: #080a0f; border: 1px solid var(--border); padding: 12px; border-radius: 8px; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; color: #e2e8f0; margin-top: 10px; }
+
+    @media (max-width: 980px) { .telemetry { grid-template-columns: repeat(2, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <span class="pill">AD-GROWTH v2.1 · MOMCOZY 100x INTELLIGENCE WAR-ROOM</span>
+      <h1>母婴全品类竞品透视 · 落地页止损 · 多模态与飞书战报引擎</h1>
+      <p>本品 <strong>Momcozy</strong> vs <strong>Eufy · Elvie · Medela · Spectra</strong> | 常青赢家非线性加权 + 16 维母婴强类型推理</p>
+    </div>
+    <div class="actions">
+      <button class="primary" onclick="runSeedBatch()">⚡ 入口A：重跑 5 大母婴品牌种子集</button>
+      <label class="file-label">
+        📂 入口A：上传自定义广告 CSV
+        <input type="file" accept=".csv" style="display:none" onchange="uploadCSV(event)" />
+      </label>
+      <button onclick="runEntryB()">🌐 入口B：触发品牌在线采集</button>
+      <button onclick="triggerWebhookAlert()" style="border-color:#38bdf8;color:#38bdf8;">📨 推送/预览飞书·钉钉战报</button>
+    </div>
+  </div>
+
+  <div class="telemetry">
+    <div class="stat"><div class="k">Unique Ads Analyzed</div><div class="v" id="t-ads">-</div><div class="s" id="t-dedup">-</div></div>
+    <div class="stat"><div class="k">Typed Judgements (16D)</div><div class="v" id="t-judge">-</div><div class="s">Strict Maternal Schema</div></div>
+    <div class="stat"><div class="k">Throughput</div><div class="v" id="t-speed">-</div><div class="s">Async 50x Semaphore</div></div>
+    <div class="stat"><div class="k">Elapsed Time</div><div class="v" id="t-time">-</div><div class="s">End-to-End Pipeline</div></div>
+    <div class="stat"><div class="k">Batch Token Cost</div><div class="v" id="t-cost">-</div><div class="s" id="t-mode">-</div></div>
+    <div class="stat"><div class="k">LP Leak & FDA Alerts</div><div class="v" id="t-leaks" style="color:#f87171;">-</div><div class="s">Immediate ROAS Fixes</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-hd">
+        <h2>五大品牌常青加权策略指纹 (Longevity-Weighted Fingerprint)</h2>
+        <span class="tag" id="lp-rate-tag">LP Match: -</span>
+      </div>
+      <div class="chips" id="brand-chips">
+        <button class="chip active" onclick="pickBrand('Momcozy', this)">Momcozy (本品)</button>
+        <button class="chip" onclick="pickBrand('Eufy', this)">Eufy</button>
+        <button class="chip" onclick="pickBrand('Elvie', this)">Elvie</button>
+        <button class="chip" onclick="pickBrand('Medela', this)">Medela</button>
+        <button class="chip" onclick="pickBrand('Spectra', this)">Spectra</button>
+      </div>
+      <div id="fingerprint-box"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-hd">
+        <h2>🎯 品类空白心智机会矩阵 & 一键反超脚本</h2>
+        <span class="tag">Opportunity = CompWeight × (1 - MomcozyShare)</span>
+      </div>
+      <div id="whitespace-box"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px;">
+    <div class="card-hd">
+      <h2>🚨 投手当周止损红榜：落地页首屏断层 & FDA 合规风险审计</h2>
+      <span class="tag">Momcozy 漏损置顶 · 无需重拍素材直接提 CVR</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>品牌 / 编号</th>
+          <th>广告端承诺 (Headline + Offer/CTA)</th>
+          <th>落地页首屏快照 (Hero H1 / Price / Insurance)</th>
+          <th>诊断标签</th>
+          <th>AI 止损与攻防工单</th>
+        </tr>
+      </thead>
+      <tbody id="mismatch-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <h2>📊 全量 16 维强类型拆解底表 (按常青权重 Signal Weight 排序)</h2>
+      <div style="display:flex; gap:8px;">
+        <button onclick="loadAdsTable(false)">显示全部素材</button>
+        <button onclick="loadAdsTable(true)">🔥 仅看常青爆款 (&ge;45天)</button>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>品牌 / 权重</th>
+          <th>广告标题 & 形式</th>
+          <th>母婴痛点簇 & 人群</th>
+          <th>钩子 / 认知阶段 / 医保杠杆</th>
+          <th>对标 Momcozy 产线 & 行动指令</th>
+        </tr>
+      </thead>
+      <tbody id="ads-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-bg" id="brief-modal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="color:var(--brand);">🎬 增长决策输出详情</h3>
+      <button onclick="document.getElementById('brief-modal').classList.remove('open')">关闭</button>
+    </div>
+    <pre id="brief-content"></pre>
+  </div>
+</div>
+
+<script>
+  let currentBrand = "Momcozy";
+
+  async function refreshAll() {
+    const tel = await (await fetch("/api/telemetry")).json();
+    if (tel.initialized) {
+      document.getElementById("t-ads").textContent = tel.unique_analyzed_ads;
+      document.getElementById("t-dedup").textContent = `输入 ${tel.total_input_ads} 条 · 去重省 ${tel.dedup_saved_ads} 条`;
+      document.getElementById("t-judge").textContent = tel.typed_judgements.toLocaleString();
+      document.getElementById("t-speed").textContent = `${tel.judgements_per_sec}/s`;
+      document.getElementById("t-time").textContent = `${tel.elapsed_sec}s`;
+      document.getElementById("t-cost").textContent = `$${tel.total_cost_usd.toFixed(4)}`;
+      document.getElementById("t-mode").textContent = tel.engine_mode;
+      document.getElementById("t-leaks").textContent = tel.mismatch_alerts;
+    }
+    await loadFingerprint(currentBrand);
+    await loadWhitespace();
+    await loadMismatches();
+    await loadAdsTable(false);
+  }
+
+  async function loadFingerprint(brand) {
+    const data = await (await fetch(`/api/fingerprint?brand=${encodeURIComponent(brand)}`)).json();
+    document.getElementById("lp-rate-tag").textContent = `${brand} (${data.ad_count} Ads) · LP Match: ${data.lp_match_rate}%`;
+    const titles = {
+      pain_point_cluster: "核心母婴痛点簇 (Pain Point Cluster)",
+      hook_archetype: "前 3 秒钩子原型 (Hook Archetype)",
+      trust_insurance_lever: "医疗信任与医保杠杆 (Trust & Insurance)"
+    };
+    let html = "";
+    for (const key of ["pain_point_cluster", "hook_archetype", "trust_insurance_lever"]) {
+      const rows = (data.distributions[key] || []).slice(0, 3);
+      html += `<div class="dim-group"><div class="dim-title">${titles[key]}</div>`;
+      for (const r of rows) {
+        html += `<div class="bar-item">
+          <div class="bar-head"><span>${r.label} <small style="color:var(--muted)">(${r.count})</small></span><strong>${r.pct}%</strong></div>
+          <div class="track"><div class="fill" style="width:${Math.min(100, r.pct)}%"></div></div>
+        </div>`;
+      }
+      html += `</div>`;
+    }
+    document.getElementById("fingerprint-box").innerHTML = html;
+  }
+
+  function pickBrand(brand, btn) {
+    currentBrand = brand;
+    document.querySelectorAll("#brand-chips .chip").forEach(c => c.classList.remove("active"));
+    btn.classList.add("active");
+    loadFingerprint(brand);
+  }
+
+  async function loadWhitespace() {
+    const items = await (await fetch("/api/whitespace")).json();
+    document.getElementById("whitespace-box").innerHTML = items.map(it => {
+      const comp = it.dominant_competitors[0] || "Eufy";
+      return `<div class="ws-item">
+        <div class="ws-meta">
+          <span>${it.pain_point_cluster} × ${it.maternal_persona}</span>
+          <span>Opp Score: ${it.opportunity_score} | Momcozy Share: ${it.momcozy_share_pct}%</span>
+        </div>
+        <div style="margin-bottom:8px; color:var(--muted);">${it.strategic_angle}</div>
+        <button onclick="openBrief('${comp}', '${it.pain_point_cluster}')">🎬 生成针对 ${comp} 的 Momcozy 反击脚本</button>
+      </div>`;
+    }).join("");
+  }
+
+  async function loadMismatches() {
+    const rows = await (await fetch("/api/mismatches")).json();
+    document.getElementById("mismatch-tbody").innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${r.brand}</strong><br/><span style="color:var(--muted);font-family:var(--mono);font-size:11px;">${r.ad_id} · ${r.days_active}d</span></td>
+        <td><strong>${r.headline}</strong><br/><span style="color:var(--muted)">${r.body_copy.slice(0, 95)}...</span></td>
+        <td><span style="color:var(--cyan);font-family:var(--mono);font-size:11px;">${r.landing_page_url}</span><br/>${r.lp_hero_text}</td>
+        <td>
+          ${r.message_match !== 'MATCHES' ? `<span class="badge-err">${r.message_match}</span><br/>` : ''}
+          ${r.claim_risk === 'high_fda_medical_risk' ? `<span class="badge-err">HIGH_FDA_RISK</span>` : ''}
+        </td>
+        <td><strong>${r.action_recommendation}</strong></td>
+      </tr>
+    `).join("");
+  }
+
+  async function loadAdsTable(winnersOnly) {
+    const rows = await (await fetch(`/api/ads?winners_only=${winnersOnly}`)).json();
+    document.getElementById("ads-tbody").innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${r.brand}</strong><br/><span style="font-family:var(--mono);font-size:11px;color:var(--green);">W=${r.signal_weight} (${r.days_active}d · ${r.variant_count}v)</span></td>
+        <td><strong>${r.headline}</strong><br/><span class="tag">${r.creative_format}</span></td>
+        <td><strong>${r.pain_point_cluster}</strong><br/><span style="color:var(--muted)">${r.maternal_persona}</span></td>
+        <td>${r.hook_archetype} · ${r.awareness_stage}<br/><span style="color:var(--cyan)">${r.trust_insurance_lever}</span></td>
+        <td>
+          <span class="${r.message_match === 'MATCHES' ? 'badge-ok' : 'badge-err'}">${r.message_match}</span>
+          <strong> ${r.momcozy_counter_line}</strong><br/>
+          <span style="color:var(--muted)">${r.action_recommendation}</span>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  async function openBrief(competitor, painPoint) {
+    const res = await (await fetch(`/api/generate-brief?competitor=${encodeURIComponent(competitor)}&pain_point=${encodeURIComponent(painPoint)}`)).json();
+    document.getElementById("brief-content").textContent = JSON.stringify(res, null, 2);
+    document.getElementById("brief-modal").classList.add("open");
+  }
+
+  async function triggerWebhookAlert() {
+    const res = await (await fetch("/api/push-alert", { method: "POST" })).json();
+    document.getElementById("brief-content").textContent = JSON.stringify(res, null, 2);
+    document.getElementById("brief-modal").classList.add("open");
+  }
+
+  async function runSeedBatch() {
+    await fetch("/api/run-seed", { method: "POST" });
+    await refreshAll();
+  }
+
+  async function runEntryB() {
+    await fetch("/api/run-entry-b", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brands: ["Momcozy", "Eufy", "Elvie", "Medela", "Spectra"], limit_per_brand: 25 })
+    });
+    await refreshAll();
+  }
+
+  async function uploadCSV(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    await fetch("/api/upload-csv", { method: "POST", body: fd });
+    await refreshAll();
+  }
+
+  refreshAll();
+</script>
+</body>
+</html>

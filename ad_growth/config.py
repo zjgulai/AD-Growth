@@ -1,0 +1,34 @@
+import os
+from dataclasses import dataclass
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+@dataclass
+class Settings:
+    proxy_base_url: str = os.getenv("PROXY_BASE_URL", "https://api.openai.com/v1")
+    proxy_api_key: str = os.getenv("PROXY_API_KEY", "").strip()
+    classifier_model: str = os.getenv("CLASSIFIER_MODEL", "gemini-2.5-flash-lite")
+    vision_model: str = os.getenv("VISION_MODEL", "gemini-2.5-flash")
+    audio_transcribe_model: str = os.getenv("AUDIO_TRANSCRIBE_MODEL", "whisper-1")
+    max_concurrency: int = int(os.getenv("MAX_CONCURRENCY", "50"))
+    input_cost_per_1m: float = float(os.getenv("INPUT_COST_PER_1M", "0.075"))
+    output_cost_per_1m: float = float(os.getenv("OUTPUT_COST_PER_1M", "0.30"))
+    apify_api_token: str = os.getenv("APIFY_API_TOKEN", "").strip()
+    live_lp_fetch: bool = os.getenv("LIVE_LP_FETCH", "false").lower() == "true"
+    duckdb_path: str = os.getenv("DUCKDB_PATH", "data/ad_growth.duckdb")
+    enable_multimodal_enrich: bool = os.getenv("ENABLE_MULTIMODAL_ENRICH", "true").lower() == "true"
+    multimodal_cache_dir: str = os.getenv("MULTIMODAL_CACHE_DIR", "data/mm_cache")
+    feishu_webhook_url: str = os.getenv("FEISHU_WEBHOOK_URL", "").strip()
+    feishu_secret: str = os.getenv("FEISHU_SECRET", "").strip()
+    dingtalk_webhook_url: str = os.getenv("DINGTALK_WEBHOOK_URL", "").strip()
+    dingtalk_secret: str = os.getenv("DINGTALK_SECRET", "").strip()
+    auto_notify_on_batch: bool = os.getenv("AUTO_NOTIFY_ON_BATCH", "false").lower() == "true"
+
+    @property
+    def has_live_llm(self) -> bool:
+        return bool(self.proxy_api_key and not self.proxy_api_key.startswith("your-"))
+
+
+settings = Settings()

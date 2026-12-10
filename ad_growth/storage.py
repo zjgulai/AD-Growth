@@ -1,0 +1,351 @@
+from pathlib import Path
+from typing import Any
+import duckdb
+from ad_growth.classifier import BatchTelemetry, ClassifiedAdRow
+from ad_growth.config import settings
+
+
+class AdGrowthStore:
+    def __init__(self, db_path: str | None = None) -> None:
+        self.db_path = db_path or settings.duckdb_path
+        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        self._init_db()
+
+    def _conn(self) -> duckdb.DuckDBPyConnection:
+        return duckdb.connect(self.db_path)
+
+    def _init_db(self) -> None:
+        with self._conn() as con:
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS analyzed_ads (
+                    ad_id VARCHAR PRIMARY KEY,
+                    brand VARCHAR,
+                    days_active INTEGER,
+                    variant_count INTEGER,
+                    longevity_tier VARCHAR,
+                    signal_weight DOUBLE,
+                    media_type VARCHAR,
+                    media_url VARCHAR,
+                    headline VARCHAR,
+                    body_copy VARCHAR,
+                    cta_text VARCHAR,
+                    visual_notes VARCHAR,
+                    landing_page_url VARCHAR,
+                    lp_hero_text VARCHAR,
+                    hook_archetype VARCHAR,
+                    creative_format VARCHAR,
+                    offer_type VARCHAR,
+                    offer_strength DOUBLE,
+                    cta_intent VARCHAR,
+                    awareness_stage VARCHAR,
+                    funnel_layer VARCHAR,
+                    hook_specificity INTEGER,
+                    credibility_score INTEGER,
+                    claim_risk VARCHAR,
+                    message_match VARCHAR,
+                    pain_point_cluster VARCHAR,
+                    maternal_persona VARCHAR,
+                    trust_insurance_lever VARCHAR,
+                    competitor_product_line VARCHAR,
+                    momcozy_counter_line VARCHAR,
+                    action_recommendation VARCHAR,
+                    latency_ms DOUBLE,
+                    cost_usd DOUBLE,
+                    engine_mode VARCHAR
+                );
+                CREATE TABLE IF NOT EXISTS telemetry_runs (
+                    run_id INTEGER,
+                    total_input_ads INTEGER,
+                    unique_analyzed_ads INTEGER,
+                    dedup_saved_ads INTEGER,
+                    typed_judgements INTEGER,
+                    elapsed_sec DOUBLE,
+                    judgements_per_sec DOUBLE,
+                    total_cost_usd DOUBLE,
+                    engine_mode VARCHAR
+                );
+                """
+            )
+
+    def save_batch(self, rows: list[ClassifiedAdRow], telemetry: BatchTelemetry, replace: bool = True) -> None:
+        with self._conn() as con:
+            if replace:
+                con.execute("DELETE FROM analyzed_ads;")
+            for r in rows:
+                j = r.judgement
+                raw = r.raw
+                vals = [
+                    raw.ad_id,
+                    raw.brand,
+                    raw.days_active,
+                    raw.variant_count,
+                    r.longevity_tier,
+                    r.signal_weight,
+                    raw.media_type,
+                    raw.media_url,
+                    raw.headline,
+                    raw.body_copy,
+                    raw.cta_text,
+                    raw.visual_notes,
+                    raw.landing_page_url,
+                    raw.lp_hero_text,
+                    j.hook_archetype,
+                    j.creative_format,
+                    j.offer_type,
+                    j.offer_strength,
+                    j.cta_intent,
+                    j.awareness_stage,
+                    j.funnel_layer,
+                    j.hook_specificity,
+                    j.credibility_score,
+                    j.claim_risk,
+                    j.message_match,
+                    j.pain_point_cluster,
+                    j.maternal_persona,
+                    j.trust_insurance_lever,
+                    j.competitor_product_line,
+                    r.momcozy_counter_line,
+                    j.action_recommendation,
+                    r.latency_ms,
+                    r.cost_usd,
+                    r.engine_mode,
+                ]
+                placeholders = ", ".join(["?"] * len(vals))
+                con.execute(f"INSERT OR REPLACE INTO analyzed_ads VALUES ({placeholders})", vals)
+            con.execute("DELETE FROM telemetry_runs;")
+            con.execute(
+                "INSERT INTO telemetry_runs VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    telemetry.total_input_ads,
+                    telemetry.unique_analyzed_ads,
+                    telemetry.dedup_saved_ads,
+                    telemetry.typed_judgements,
+                    telemetry.elapsed_sec,
+                    telemetry.judgements_per_sec,
+                    telemetry.total_cost_usd,
+                    telemetry.engine_mode,
+                ],
+            )
+
+    def count_ads(self) -> int:
+        with self._conn() as con:
+            row = con.execute("SELECT COUNT(*) FROM analyzed_ads").fetchone()
+            return int(row[0]) if row else 0
+
+    def get_telemetry(self) -> dict[str, Any]:
+        with self._conn() as con:
+            row = con.execute("SELECT * FROM telemetry_runs LIMIT 1").fetchone()
+            brand_cnt = con.execute("SELECT COUNT(DISTINCT brand) FROM analyzed_ads").fetchone()[0]
+            mismatch_cnt = con.execute(
+                "SELECT COUNT(*) FROM analyzed_ads WHERE message_match != 'MATCHES' OR claim_risk = 'high_fda_medical_risk'"
+            ).fetchone()[0]
+            if not row:
+                return {"initialized": False, "brands_tracked": 0}
+            return {
+                "initialized": True,
+                "total_input_ads": row[1],
+                "unique_analyzed_ads": row[2],
+                "dedup_saved_ads": row[3],
+                "typed_judgements": row[4],
+                "elapsed_sec": row[5],
+                "judgements_per_sec": row[6],
+                "total_cost_usd": row[7],
+                "engine_mode": row[8],
+                "brands_tracked": brand_cnt,
+                "mismatch_alerts": mismatch_cnt,
+            }
+
+    def list_ads(self, brand: str | None = None, winners_only: bool = False) -> list[dict[str, Any]]:
+        clauses = []
+        params: list[Any] = []
+        if brand and brand.lower() != "all":
+            clauses.append("LOWER(brand) = LOWER(?)")
+            params.append(brand)
+        if winners_only:
+            clauses.append("days_active >= 45")
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._conn() as con:
+            cur = con.execute(
+                f"SELECT * FROM analyzed_ads {where_sql} ORDER BY signal_weight DESC, days_active DESC",
+                params,
+            )
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def get_mismatches(self, brand: str | None = None) -> list[dict[str, Any]]:
+        params: list[Any] = []
+        brand_filter = ""
+        if brand and brand.lower() != "all":
+            brand_filter = "AND LOWER(brand) = LOWER(?)"
+            params.append(brand)
+        with self._conn() as con:
+            cur = con.execute(
+                f"""
+                SELECT ad_id, brand, days_active, headline, body_copy, cta_text,
+                       landing_page_url, lp_hero_text, message_match, offer_type,
+                       claim_risk, action_recommendation
+                FROM analyzed_ads
+                WHERE (message_match != 'MATCHES' OR claim_risk = 'high_fda_medical_risk')
+                {brand_filter}
+                ORDER BY CASE WHEN LOWER(brand) = 'momcozy' THEN 0 ELSE 1 END, days_active DESC
+                """,
+                params,
+            )
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def get_brand_fingerprint(self, brand: str = "Momcozy", weighted: bool = True) -> dict[str, Any]:
+        weight_expr = "SUM(signal_weight)" if weighted else "COUNT(*)"
+        dimensions = [
+            "pain_point_cluster",
+            "hook_archetype",
+            "creative_format",
+            "trust_insurance_lever",
+            "maternal_persona",
+        ]
+        result: dict[str, Any] = {"brand": brand, "weighted": weighted, "distributions": {}}
+        with self._conn() as con:
+            total_row = con.execute(
+                f"SELECT COUNT(*), COALESCE({weight_expr}, 0) FROM analyzed_ads WHERE LOWER(brand) = LOWER(?)",
+                [brand],
+            ).fetchone()
+            ad_count, total_w = int(total_row[0]), float(total_row[1] or 1.0)
+            mm_row = con.execute(
+                """
+                SELECT ROUND(100.0 * SUM(CASE WHEN message_match = 'MATCHES' THEN 1 ELSE 0 END) / GREATEST(COUNT(*), 1), 1)
+                FROM analyzed_ads WHERE LOWER(brand) = LOWER(?)
+                """,
+                [brand],
+            ).fetchone()
+            result["ad_count"] = ad_count
+            result["lp_match_rate"] = float(mm_row[0] or 0.0)
+
+            for dim in dimensions:
+                rows = con.execute(
+                    f"""
+                    SELECT {dim} AS label, COUNT(*) AS cnt, ROUND(100.0 * {weight_expr} / ?, 1) AS share_pct
+                    FROM analyzed_ads
+                    WHERE LOWER(brand) = LOWER(?)
+                    GROUP BY {dim}
+                    ORDER BY share_pct DESC
+                    """,
+                    [max(total_w, 0.001), brand],
+                ).fetchall()
+                result["distributions"][dim] = [
+                    {"label": r[0], "count": int(r[1]), "pct": float(r[2])} for r in rows
+                ]
+        return result
+
+    def discover_whitespace(self) -> list[dict[str, Any]]:
+        """Ranks high-longevity competitor PainPoint x Persona cells where Momcozy is under-indexed."""
+        with self._conn() as con:
+            rows = con.execute(
+                """
+                SELECT
+                    pain_point_cluster,
+                    maternal_persona,
+                    SUM(CASE WHEN LOWER(brand) != 'momcozy' THEN signal_weight ELSE 0 END) AS comp_weight,
+                    SUM(CASE WHEN LOWER(brand) = 'momcozy' THEN signal_weight ELSE 0 END) AS mc_weight,
+                    LIST(DISTINCT CASE WHEN LOWER(brand) != 'momcozy' THEN brand END) AS active_competitors,
+                    MAX(days_active) AS max_proven_days,
+                    ANY_VALUE(momcozy_counter_line) AS recommended_sku
+                FROM analyzed_ads
+                GROUP BY pain_point_cluster, maternal_persona
+                HAVING comp_weight > 0
+                ORDER BY (comp_weight * (1.0 - (mc_weight / (comp_weight + mc_weight + 0.01)))) DESC
+                LIMIT 5
+                """
+            ).fetchall()
+
+        opportunities: list[dict[str, Any]] = []
+        for pain, persona, comp_w, mc_w, comps, max_days, sku in rows:
+            total_w = comp_w + mc_w
+            mc_share = round(100.0 * mc_w / total_w, 1) if total_w else 0.0
+            opp_score = round(comp_w * (1.0 - mc_w / (total_w + 0.01)), 2)
+            clean_comps = [c for c in (comps or []) if c]
+            comp_str = "/".join(clean_comps) if clean_comps else "Competitors"
+            opportunities.append(
+                {
+                    "pain_point_cluster": pain,
+                    "maternal_persona": persona,
+                    "opportunity_score": opp_score,
+                    "momcozy_share_pct": mc_share,
+                    "max_proven_days": int(max_days),
+                    "dominant_competitors": clean_comps,
+                    "recommended_momcozy_sku": sku,
+                    "strategic_angle": (
+                        f"{comp_str} dominates '{pain}' for '{persona}'. Counter immediately with {sku} "
+                        f"pairing an extreme visual proof hook + above-the-fold $0 Insurance/FSA eligibility path."
+                    ),
+                }
+            )
+        return opportunities
+
+    def generate_counter_brief(self, competitor: str, pain_point: str | None = None) -> dict[str, Any]:
+        with self._conn() as con:
+            if pain_point:
+                row = con.execute(
+                    """
+                    SELECT brand, headline, body_copy, visual_notes, pain_point_cluster,
+                           maternal_persona, hook_archetype, creative_format, days_active, momcozy_counter_line
+                    FROM analyzed_ads
+                    WHERE LOWER(brand) = LOWER(?) AND pain_point_cluster = ?
+                    ORDER BY signal_weight DESC LIMIT 1
+                    """,
+                    [competitor, pain_point],
+                ).fetchone()
+            else:
+                row = con.execute(
+                    """
+                    SELECT brand, headline, body_copy, visual_notes, pain_point_cluster,
+                           maternal_persona, hook_archetype, creative_format, days_active, momcozy_counter_line
+                    FROM analyzed_ads
+                    WHERE LOWER(brand) = LOWER(?)
+                    ORDER BY signal_weight DESC LIMIT 1
+                    """,
+                    [competitor],
+                ).fetchone()
+
+        if not row:
+            return {"error": f"No reference ads found for {competitor}"}
+
+        brand, headline, _body, _visual, pain, persona, _hook, _fmt, days, counter_sku = row
+        scripts = {
+            "cold_shield_heating": {
+                "hook_0_3s": "Split-screen: $350 bulky heated pump receipt vs Momcozy M9 soft DoubleFit silicone + Milk-Boost app curve pouring 160ml.",
+                "voiceover": "Before dropping $350 on a heavy heated pump, watch how pillowy DoubleFit silicone seals naturally with body warmth—and your FSA/Insurance covers it!",
+                "lp_requirement": "Hero H1 must highlight 'DoubleFit Zero-Pinch Comfort + Check $0 Insurance Eligibility' above Add-to-Cart.",
+            },
+            "noise_discretion": {
+                "hook_0_3s": "Decibel meter at 39dB on an office desk during a live client call, followed by pouring a full 150ml collector cup (no overflow).",
+                "voiceover": "Whisper-quiet for back-to-work Zoom calls, WITHOUT sacrificing full 5oz capacity or leaking when you bend down for your laptop bag.",
+                "lp_requirement": "Dedicated Return-to-Work LP featuring 40dB acoustic proof + FSA/HSA instant reimbursement badge.",
+            },
+            "low_supply_suction": {
+                "hook_0_3s": "Mom cutting the cord—leaving heavy blue wall tubing on the counter while holding 0.27lb Momcozy V2 hitting 280mmHg hospital-grade suction.",
+                "voiceover": "Exclusive pumpers don't have to stay chained to an outlet to protect their supply. Same hospital-grade emptiness, 100% pocket-portable.",
+                "lp_requirement": "Include suction mmHg comparison chart + Aeroflow 60-second insurance verification button in hero.",
+            },
+        }
+        chosen = scripts.get(
+            pain,
+            {
+                "hook_0_3s": f"18-second extreme test comparing {brand}'s 9-piece wash/comfort hassle vs {counter_sku} effortless snap-and-pour.",
+                "voiceover": f"We took everything moms loved about {brand}'s '{pain}' angle—and removed the price shock and daily friction with {counter_sku}.",
+                "lp_requirement": "Ensure 1:1 message match between hook pain point, auto-applied promo code, and above-the-fold Insurance/FSA widget.",
+            },
+        )
+        return {
+            "target_competitor": brand,
+            "proven_days_active": days,
+            "competitor_reference_headline": headline,
+            "pain_point_cluster": pain,
+            "target_persona": persona,
+            "momcozy_hero_sku": counter_sku,
+            "recommended_format": "split_screen_comparison + extreme_product_demo",
+            "visual_hook_first_3s": chosen["hook_0_3s"],
+            "spoken_script_core": chosen["voiceover"],
+            "landing_page_match_checklist": chosen["lp_requirement"],
+            "fda_compliance_guardrail": "Avoid claiming treatment/prevention of mastitis or guaranteed medical milk volume increases; frame around comfort, natural letdown support, and verified suction specs.",
+        }
