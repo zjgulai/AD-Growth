@@ -27,3 +27,19 @@ Deliver a high-throughput maternal ad intelligence and ROAS leak remediation eng
 ## Compliance guardrail
 
 The engine must not generate claims that a product cures, prevents, or treats mastitis or other medical conditions. Counter-creative guidance must use comfort, convenience, verified suction specifications, and insurance eligibility language.
+
+## v3.0 dual-brain extension
+
+v3.0 combines the existing market-intelligence engine with AD-Agent-style operating rules.
+
+1. **SKU economics gate**: maintain a maternal SKU registry with AOV, gross margin, TikTok net margin, inventory rate, LTV, Amazon halo, and insurance eligibility. Block or reframe recommendations when TikTok margin falls below 20% or inventory falls below the Amazon safety threshold.
+2. **Dual-caliber lens**: isolate platform execution metrics in USD from CEO full-business metrics in RMB. ROAS must be computed as `SUM(revenue) / SUM(spend)`, never as an average of row-level ROAS values.
+3. **G0-G8 diagnostics and P0-HALT**: freeze write recommendations when tracking delay, event quality, offline order mismatch, duplication, or attribution maturity makes optimization evidence unreliable.
+4. **TCPL 80/20 scheduler**: separate Scaling and Testing budget slots, cap concurrent testing ads, compute Day-7 fair-share elimination lines, and prevent over-dilution of new creative tests.
+5. **Eight-gate five-part tickets**: express write recommendations as anomaly, evidence, root cause, single-variable action, and impact/rollback criteria after passing account, permission, sample, cooling, approval, execution, reconciliation, and rollback gates.
+6. **Knowledge staging bridge**: convert winning counter-creative patterns into auditable nine-field Markdown cards for an AD-Agent staging review flow. Generated cards remain drafts until human approval.
+7. **Real-time category stream**: stream category classification progress through Server-Sent Events so the war-room can render ad-level state, pain-point distribution, cost, latency, leak alerts, and evergreen winners incrementally.
+
+## v3.0 safety contract
+
+The v3.0 system produces decision support, not autonomous ad-account writes. Any actual campaign write operation requires explicit human approval and independent account-platform verification.
