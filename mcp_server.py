@@ -1,6 +1,6 @@
 """
-Momcozy AD-Growth v3.4 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
-Exposes 18 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Momcozy AD-Growth v3.5 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
+Exposes 19 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -19,7 +19,7 @@ from ad_growth.decision_engine import (
 )
 from ad_growth.economics import evaluate_sku_economics_gate
 from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_content
-from ad_growth.kb_bridge import propose_knowledge_card_to_staging
+from ad_growth.kb_bridge import check_ad_agent_bridge_status as bridge_status_lookup, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.notifier import GrowthAlertNotifier
@@ -27,7 +27,7 @@ from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v3.4")
+mcp = FastMCP("Momcozy-AD-Growth-v3.5")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
@@ -542,9 +542,40 @@ def run_g0_g8_eight_gate_diagnosis(daily_budget_usd: float = 1500.0, simulate_p0
 
 
 @mcp.tool()
-def propose_winning_card_to_ad_agent_staging(competitor: str = "Eufy") -> str:
-    """Distill verified maternal counter-strategy into a nine-field AD-Agent staging card."""
-    return _json(propose_knowledge_card_to_staging(store=store, competitor=competitor))
+def check_ad_agent_bridge_status(target_repo_path: str = "", staging_subdir: str = "") -> str:
+    """
+    [AD-Agent Cross-Repo Bridge] Verify local AD-Agent connectivity, resolved staging/ directory,
+    detected Python executable, src/kb_audit.py availability, and queued draft cards.
+    """
+    return _json(bridge_status_lookup(target_repo_path=target_repo_path, staging_subdir=staging_subdir))
+
+
+@mcp.tool()
+def propose_winning_card_to_ad_agent_staging(
+    competitor: str = "Eufy",
+    pain_point: str = "",
+    target_repo_path: str = "",
+    run_audit: bool = True,
+    dry_run: bool = False,
+) -> str:
+    """
+    [AD-Agent Cross-Repo Bridge] Generate a 9-field Frontmatter + 3-section maternal counter-strategy card,
+    ontology JSON and staging manifest; write only inside AD-Agent staging/ (never main cards/) and optionally
+    execute local AD-Agent/src/kb_audit.py. dry_run previews without writing files.
+    """
+    try:
+        return _json(
+            propose_knowledge_card_to_staging(
+                store=store,
+                competitor=competitor,
+                pain_point=pain_point or None,
+                target_repo_path=target_repo_path,
+                run_audit=run_audit,
+                dry_run=dry_run,
+            )
+        )
+    except ValueError as exc:
+        return _json({"status": "guardrail_blocked", "error": str(exc)})
 
 
 @mcp.tool()

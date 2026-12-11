@@ -47,3 +47,7 @@ source: human+ai
 | AG-802 | P0 | `app.py`, `mcp_server.py` | Weekly report preview/download API and 18-tool MCP export governance | Done |
 | AG-803 | P0 | `static/index.html`, `static/warroom.js` | Header report export, sidebar offline download, current SKU/channel/budget/P0 state propagation | Done |
 | AG-804 | P1 | `tests/test_step8_report_exporter.py` | Print-style, zero-CDN, file-export, suffix-validation, MCP, and unmeasured-funnel regression tests | Done |
+| AG-901 | P0 | `ad_growth/config.py`, `.env.example` | Cross-repo AD-Agent environment contract and local fallback configuration | Done |
+| AG-902 | P0 | `ad_growth/kb_bridge.py` | Staging-only hard guardrail, 9-field fail-closed precheck, idempotent card/ontology/manifest delivery, external kb_audit evidence | Done |
+| AG-903 | P0 | `app.py`, `mcp_server.py` | Bridge status API, dry-run/audit-aware proposal API, and 19-tool MCP governance surface | Done |
+| AG-904 | P1 | `tests/test_step9_cross_repo_kb_bridge.py` | Mock cross-repo audit success/failure, idempotency, cards/ traversal blocking, and MCP end-to-end regression tests | Done |

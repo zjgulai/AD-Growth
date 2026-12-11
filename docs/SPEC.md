@@ -104,6 +104,20 @@ v3.4 adds a zero-external-CDN executive report surface for weekly leadership rev
 
 The exported report is decision-support evidence for human review. It does not authorize autonomous ad-account writes.
 
+
+## v3.5 cross-repo AD-Agent staging bridge extension
+
+v3.5 turns AD-Growth knowledge-card staging into a local cross-repository governance workflow.
+
+1. **Environment-driven bridge resolution**: `.env.example` documents `AD_AGENT_REPO_PATH`, `AD_AGENT_AUTO_DISCOVER`, `AD_AGENT_STAGING_SUBDIR`, `AD_AGENT_PYTHON_BIN`, `AD_AGENT_RUN_KB_AUDIT`, `AD_AGENT_AUDIT_ARGS`, `AD_AGENT_AUDIT_TIMEOUT_SEC`, and `AD_AGENT_FALLBACK_STAGING_DIR`. Blank repository path plus auto-discovery searches the sibling `../AD-Agent`; invalid or missing repositories fall back to the local ignored staging directory.
+2. **Human-review boundary**: automated writes must remain inside AD-Agent `staging/`. `cards/`, traversal, and escaping the resolved repository root are hard-blocked. AD-Growth never promotes cards into the main AD-Agent knowledge base.
+3. **Fail-closed local contract**: generated cards must include the nine required frontmatter fields, `status: draft`, the three required H2 sections, and stay under the AD-Agent 50MB ingest ceiling before any disk write.
+4. **Idempotent evidence artifacts**: successful staging emits a Markdown card, ontology `.graph.json`, and `.manifest.json` receipt keyed by SHA-256 content hash. Repeated identical proposals return `idempotent_hit` instead of duplicating files.
+5. **External audit evidence**: when a local AD-Agent repository and `src/kb_audit.py` exist, AD-Growth executes it from the AD-Agent repository cwd, preferring that repository's virtualenv Python, with timeout and UTF-8 environment controls. Audit stdout/stderr and return code are recorded in the manifest.
+6. **Interfaces**: FastAPI exposes `/api/ad-agent-bridge/status` and upgrades `/api/propose-kb-card` with `pain_point`, `run_audit`, and `dry_run`; MCP expands to 19 tools through `check_ad_agent_bridge_status` and the upgraded `propose_winning_card_to_ad_agent_staging`.
+
+The bridge is a staging and evidence pipeline only. Human review remains the final AD-Agent promotion gate.
+
 ## v3.0 safety contract
 
 The v3.0 system produces decision support, not autonomous ad-account writes. Any actual campaign write operation requires explicit human approval and independent account-platform verification.

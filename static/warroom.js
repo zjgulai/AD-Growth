@@ -653,15 +653,27 @@ let caliberMode = "ceo_rmb";
   }
 
   async function proposeKBCard(competitor) {
-    const res = await (await fetch(`/api/propose-kb-card?competitor=${encodeURIComponent(competitor)}`, { method: "POST" })).json();
+    const res = await (await fetch(`/api/propose-kb-card?competitor=${encodeURIComponent(competitor)}&run_audit=true`, { method: "POST" })).json();
+    const ext = res.external_kb_audit || {};
+    const auditLabel = ext.executed
+      ? (ext.passed ? `✅ kb_audit.py 验收通过 (${ext.duration_ms || "?"}ms)` : `❌ kb_audit.py 报错 (code ${ext.returncode})`)
+      : `ℹ️ 本地 9 字段预检${res.kb_audit_passed ? "通过" : "失败"} (${ext.reason || "未配置本地 AD-Agent 路径"})`;
+    const bodyText =
+      (res.card_markdown_preview || "") +
+      "\n\n=== External AD-Agent kb_audit.py Output ===\n" +
+      JSON.stringify(ext, null, 2) +
+      "\n\n=== Ontology Graph ===\n" +
+      JSON.stringify(res.ontology_preview, null, 2);
     openDrawer(
-      "AD-Agent 9 字段经验卡已投递至 staging/",
-      `kb_audit 门禁: ${res.kb_audit_passed ? "100% 通过" : "失败"} · 状态: ${res.status}`,
+      res.ad_agent_connected ? "📚 已直投本地 AD-Agent/staging/ 并完成审计" : "📚 已投递至本地兜底 staging/ 目录",
+      `模式：${res.bridge_mode || "legacy"} · 状态：${res.status}`,
       [
-        ["投递路径 (Markdown)", res.staging_markdown_path],
-        ["本体图谱路径 (JSON)", res.staging_ontology_path],
+        ["跨仓直连状态", res.ad_agent_connected ? `已连接 (${res.ad_agent_repo_path})` : "未检测到本地 AD-Agent（使用兜底目录）"],
+        ["kb_audit.py 验收结果", auditLabel],
+        ["Markdown 卡片路径", res.staging_markdown_path || res.planned_markdown_path],
+        ["Staging 清单路径", res.staging_manifest_path || res.staging_ontology_path],
       ],
-      res.card_markdown_preview + "\n\n=== Ontology Graph ===\n" + JSON.stringify(res.ontology_preview, null, 2),
+      bodyText,
       true
     );
   }

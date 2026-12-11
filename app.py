@@ -16,7 +16,7 @@ from ad_growth.decision_engine import (
 )
 from ad_growth.economics import evaluate_sku_economics_gate, list_all_sku_profiles
 from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_content
-from ad_growth.kb_bridge import propose_knowledge_card_to_staging
+from ad_growth.kb_bridge import check_ad_agent_bridge_status, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.notifier import GrowthAlertNotifier
@@ -48,8 +48,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v3.4: Momcozy Executive War-Room & Weekly Snapshot Exporter",
-    version="3.4.0",
+    title="AD-Growth v3.5: Momcozy Cross-Repo AD-Agent Governance War-Room",
+    version="3.5.0",
     lifespan=lifespan,
 )
 
@@ -306,9 +306,29 @@ async def api_v3_diagnose(req: DiagnosisRequest):
     )
 
 
+@app.get("/api/ad-agent-bridge/status")
+async def api_ad_agent_bridge_status():
+    """Returns local AD-Agent repository connectivity, staging target and kb_audit availability."""
+    return check_ad_agent_bridge_status()
+
+
 @app.post("/api/propose-kb-card")
-async def api_propose_kb_card(competitor: str = Query("Eufy")):
-    return propose_knowledge_card_to_staging(store=store, competitor=competitor)
+async def api_propose_kb_card(
+    competitor: str = Query("Eufy"),
+    pain_point: str | None = Query(None),
+    run_audit: bool = Query(True),
+    dry_run: bool = Query(False),
+):
+    try:
+        return propose_knowledge_card_to_staging(
+            store=store,
+            competitor=competitor,
+            pain_point=pain_point,
+            run_audit=run_audit,
+            dry_run=dry_run,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
 
 @app.get("/api/telemetry")
@@ -377,5 +397,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v3.4 Executive Snapshot War-Room running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v3.5 Cross-Repo AD-Agent War-Room running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

@@ -26,6 +26,16 @@ class Settings:
     dingtalk_secret: str = os.getenv("DINGTALK_SECRET", "").strip()
     auto_notify_on_batch: bool = os.getenv("AUTO_NOTIFY_ON_BATCH", "false").lower() == "true"
 
+    # Cross-Repo AD-Agent Staging Bridge Settings
+    ad_agent_repo_path: str = os.getenv("AD_AGENT_REPO_PATH", "").strip()
+    ad_agent_auto_discover: bool = os.getenv("AD_AGENT_AUTO_DISCOVER", "true").lower() == "true"
+    ad_agent_staging_subdir: str = os.getenv("AD_AGENT_STAGING_SUBDIR", "staging/ad-growth").strip()
+    ad_agent_python_bin: str = os.getenv("AD_AGENT_PYTHON_BIN", "").strip()
+    ad_agent_run_kb_audit: bool = os.getenv("AD_AGENT_RUN_KB_AUDIT", "true").lower() == "true"
+    ad_agent_audit_args: str = os.getenv("AD_AGENT_AUDIT_ARGS", "").strip()
+    ad_agent_audit_timeout_sec: int = int(os.getenv("AD_AGENT_AUDIT_TIMEOUT_SEC", "30"))
+    ad_agent_fallback_staging_dir: str = os.getenv("AD_AGENT_FALLBACK_STAGING_DIR", "data/ad_agent_staging").strip()
+
     @property
     def has_live_llm(self) -> bool:
         return bool(self.proxy_api_key and not self.proxy_api_key.startswith("your-"))
