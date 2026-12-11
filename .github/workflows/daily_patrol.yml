@@ -1,0 +1,129 @@
+name: Momcozy Daily Ad-Growth Patrol
+
+on:
+  schedule:
+    # 01:00 UTC = 09:00 Beijing Time.
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Competitor data source"
+        required: false
+        default: "seed_csv"
+        type: choice
+        options:
+          - seed_csv
+          - apify_live
+      preset:
+        description: "Temporary scenario preset for this patrol"
+        required: false
+        default: "daily_steady"
+        type: choice
+        options:
+          - daily_steady
+          - peak_promo_scale
+          - tiktok_profit_defense
+      focus_sku:
+        description: "Focus Momcozy SKU"
+        required: false
+        default: "M5"
+        type: choice
+        options:
+          - M5
+          - M9
+          - S12_PRO
+          - AIR_1
+          - V2
+          - JELLY_BRA
+      focus_channel:
+        description: "Focus channel"
+        required: false
+        default: "tiktok_shop"
+        type: choice
+        options:
+          - shopify_dtc
+          - tiktok_shop
+          - amazon_halo
+      daily_budget:
+        description: "Total daily ad budget (USD)"
+        required: false
+        default: "1500"
+      dry_run:
+        description: "Preview cards without live Feishu/DingTalk push"
+        required: false
+        default: false
+        type: boolean
+      fail_on_p0_halt:
+        description: "Fail the workflow with exit code 2 when L0 P0-HALT is active"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: momcozy-daily-patrol
+  cancel-in-progress: false
+
+jobs:
+  daily-patrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PATROL_SOURCE: ${{ github.event.inputs.source || 'seed_csv' }}
+      PATROL_PRESET: ${{ github.event.inputs.preset || 'daily_steady' }}
+      PATROL_FOCUS_SKU: ${{ github.event.inputs.focus_sku || 'M5' }}
+      PATROL_FOCUS_CHANNEL: ${{ github.event.inputs.focus_channel || 'tiktok_shop' }}
+      PATROL_DAILY_BUDGET: ${{ github.event.inputs.daily_budget || '1500' }}
+      PATROL_DRY_RUN: ${{ github.event.inputs.dry_run || false }}
+      PATROL_FAIL_ON_P0_HALT: ${{ github.event.inputs.fail_on_p0_halt || false }}
+    steps:
+      - name: Checkout AD-Growth
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg (for Multimodal Video Keyframes)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Execute Daily Patrol (Batch + L0 G2 Gate + Executive Report + Feishu/DingTalk)
+        env:
+          PROXY_BASE_URL: ${{ secrets.PROXY_BASE_URL }}
+          PROXY_API_KEY: ${{ secrets.PROXY_API_KEY }}
+          APIFY_API_TOKEN: ${{ secrets.APIFY_API_TOKEN }}
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          FEISHU_SECRET: ${{ secrets.FEISHU_SECRET }}
+          DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+          DINGTALK_SECRET: ${{ secrets.DINGTALK_SECRET }}
+        run: |
+          args=(
+            --source "$PATROL_SOURCE"
+            --preset "$PATROL_PRESET"
+            --focus-sku "$PATROL_FOCUS_SKU"
+            --focus-channel "$PATROL_FOCUS_CHANNEL"
+            --daily-budget "$PATROL_DAILY_BUDGET"
+            --report-dir "data/reports"
+            --json-summary-out "data/reports/latest_patrol_summary.json"
+          )
+          if [ "$PATROL_DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          if [ "$PATROL_FAIL_ON_P0_HALT" = "true" ]; then
+            args+=(--fail-on-p0-halt)
+          fi
+          python daily_patrol.py "${args[@]}"
+
+      - name: Upload Executive HTML Snapshot & Patrol JSON as Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: momcozy-daily-patrol-report-${{ github.run_number }}
+          path: data/reports/
+          retention-days: 30

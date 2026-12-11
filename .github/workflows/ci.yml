@@ -28,7 +28,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Static Bytecode & Syntax Gate
-        run: python -m compileall -q ad_growth app.py mcp_server.py tests
+        run: python -m compileall -q ad_growth app.py mcp_server.py daily_patrol.py tests
 
       - name: Run Full Pytest Suite
         run: pytest

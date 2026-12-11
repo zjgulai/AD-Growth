@@ -359,6 +359,53 @@ class RuntimeConfigManager:
         with self._lock:
             return self._active_preset_id
 
+    def snapshot_state(self) -> dict[str, Any]:
+        """Capture the complete active scalar/SKU/preset state for short-lived temporary overrides."""
+        self._sync_if_db_changed()
+        with self._lock:
+            return {
+                "params": copy.deepcopy(self._params),
+                "skus": copy.deepcopy(self._skus),
+                "active_preset_id": self._active_preset_id,
+            }
+
+    def restore_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
+        """Restore a snapshot produced by snapshot_state(); intended for bounded CLI temporary preset scopes."""
+        if not isinstance(snapshot, dict):
+            raise ValueError("Runtime config snapshot must be a dict")
+        params_raw = snapshot.get("params")
+        skus_raw = snapshot.get("skus")
+        active_preset_id = str(snapshot.get("active_preset_id") or "daily_steady")
+        if not isinstance(params_raw, dict) or not isinstance(skus_raw, dict):
+            raise ValueError("Runtime config snapshot is missing params or skus")
+
+        self._sync_if_db_changed()
+        with self._lock:
+            validated_params = self._validated_scalar_patch(params_raw)
+            if set(validated_params) != set(DEFAULT_SCALAR_VALUES):
+                raise ValueError("Runtime config snapshot params must contain the complete scalar parameter set")
+            sku_rows = []
+            next_skus: dict[str, dict[str, Any]] = {}
+            for code, row in skus_raw.items():
+                if code not in DEFAULT_SKU_PROFILES or not isinstance(row, dict):
+                    raise ValueError(f"Runtime config snapshot contains unknown SKU '{code}'")
+                merged = copy.deepcopy(row)
+                merged["sku_code"] = code
+                sku_rows.append(merged)
+                next_skus[code] = merged
+            validated_skus = self._validated_sku_patch(sku_rows)
+            for code, patch in validated_skus.items():
+                next_skus[code].update(patch)
+            if set(next_skus) != set(DEFAULT_SKU_PROFILES):
+                raise ValueError("Runtime config snapshot must contain the complete SKU matrix")
+
+            self._active_preset_id = active_preset_id
+            self._persist_values(validated_params, next_skus)
+            self._params = validated_params
+            self._skus = copy.deepcopy(next_skus)
+            self._last_db_sig = self._db_signature()
+        return self.get_full_payload()
+
     def list_presets(self) -> list[dict[str, Any]]:
         self._sync_if_db_changed()
         with self._lock:

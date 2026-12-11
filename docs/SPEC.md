@@ -10,7 +10,7 @@ owner: self
 source: human+ai
 ---
 
-# AD-Growth v2.1 Technical Specification
+# AD-Growth Technical Specification
 
 ## Business objective
 
@@ -105,6 +105,20 @@ v3.4 adds a zero-external-CDN executive report surface for weekly leadership rev
 The exported report is decision-support evidence for human review. It does not authorize autonomous ad-account writes.
 
 
+
+
+## v3.7 automated daily patrol extension
+
+v3.7 turns the war-room into an unattended operating loop for Cron and GitHub Actions.
+
+1. **Five-stage patrol contract**: `daily_patrol.py` synchronizes runtime configuration, refreshes right-brain competitor intelligence, imports optional Meta performance CSVs, reconciles optional Shopify/Amazon order CSVs into the live L0 G2 gate, exports an executive HTML snapshot plus machine-readable JSON summary, and pushes or previews signed dual-brain Feishu/DingTalk cards.
+2. **Temporary preset boundary**: `--preset` is scoped to one patrol. AD-Growth snapshots the complete scalar/SKU/active-preset runtime state before applying it and restores that state in a `finally` path, so a scheduled patrol cannot silently overwrite the operator's active scenario.
+3. **Exit-code monitoring contract**: exit code `0` means normal completion, `1` means validation/execution/configuration failure, and `2` is reserved for a completed patrol with active L0 P0-HALT when `--fail-on-p0-halt` is enabled. CLI usage errors are normalized to `1` so they cannot be confused with the P0 monitoring signal.
+4. **Input safety**: Meta, order, and competitor CSV inputs must exist, use `.csv`, and remain under the 10MB safety ceiling. Empty right-brain ingestion or classification results fail closed instead of wiping the existing analyzed-ad table.
+5. **Dual-brain alert card**: Feishu/DingTalk markdown now carries the L0 G2 reconciliation/P0-HALT banner, active preset, CEO/platform dual-caliber KPI, G0-G8 P0 tickets, Momcozy landing-page leaks, dynamic evergreen competitor winners, whitespace opportunities, and report filename. Evergreen winner queries use the live runtime threshold rather than a hardcoded 45 days.
+6. **Cloud schedule**: `.github/workflows/daily_patrol.yml` runs at 01:00 UTC (09:00 Beijing Time), supports manual source/preset/SKU/channel/budget/dry-run/fail-on-P0 inputs, uses shell arrays to avoid input injection, serializes overlapping runs, and uploads `data/reports/` artifacts for 30 days.
+
+The patrol remains decision-support automation. It may freeze recommendations and alert humans, but it does not authorize autonomous ad-account writes.
 
 ## v3.6 real L0 G2 order reconciliation extension
 

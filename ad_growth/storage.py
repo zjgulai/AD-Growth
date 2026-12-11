@@ -5,6 +5,7 @@ import duckdb
 from ad_growth.classifier import BatchTelemetry, ClassifiedAdRow
 from ad_growth.config import settings
 from ad_growth.decision_engine import LiveAdPerformance
+from ad_growth.runtime_config import runtime_config
 
 
 class AdGrowthStore:
@@ -276,14 +277,21 @@ class AdGrowthStore:
                 "mismatch_alerts": mismatch_cnt,
             }
 
-    def list_ads(self, brand: str | None = None, winners_only: bool = False) -> list[dict[str, Any]]:
+    def list_ads(
+        self,
+        brand: str | None = None,
+        winners_only: bool = False,
+        winner_min_days: int | None = None,
+    ) -> list[dict[str, Any]]:
         clauses = []
         params: list[Any] = []
         if brand and brand.lower() != "all":
             clauses.append("LOWER(brand) = LOWER(?)")
             params.append(brand)
         if winners_only:
-            clauses.append("days_active >= 45")
+            min_days = int(winner_min_days or runtime_config.get_params()["evergreen_winner_min_days"])
+            clauses.append("days_active >= ?")
+            params.append(min_days)
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self._conn() as con:
             cur = con.execute(

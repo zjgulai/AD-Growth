@@ -55,3 +55,7 @@ source: human+ai
 | AG-1002 | P0 | `app.py`, `mcp_server.py`, `ad_growth/report_exporter.py` | Order upload/status/reset/sample APIs, 20-tool MCP reconciliation, live L0 propagation into diagnosis and reports | Done |
 | AG-1003 | P0 | `static/index.html`, `static/warroom.js` | L0 G2 upload/dropzone/samples/reset, reconciliation status pill and diagnosis summary | Done |
 | AG-1004 | P1 | `tests/test_step10_l0_order_reconciliation.py` | Healthy, over-report P0, Amazon Chinese under-report P0, and MCP persistence/reset regression tests | Done |
+| AG-1101 | P0 | `daily_patrol.py` | Five-stage unattended patrol CLI, temporary preset snapshot/restore, fail-closed CSV validation, JSON summary and exit-code contract | Done |
+| AG-1102 | P0 | `ad_growth/notifier.py`, `ad_growth/storage.py` | Dual-brain L0/G0-G8/preset alert cards and dynamic evergreen winner threshold | Done |
+| AG-1103 | P0 | `.github/workflows/daily_patrol.yml` | Daily 09:00 BJT scheduled workflow, manual inputs, artifact retention and serialized execution | Done |
+| AG-1104 | P1 | `tests/test_step11_daily_patrol.py` | Healthy patrol, P0 exit code 2, usage-error exit code 1, fatal input, preset restore, dynamic evergreen and workflow contract tests | Done |
