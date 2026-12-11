@@ -107,6 +107,18 @@ The exported report is decision-support evidence for human review. It does not a
 
 
 
+## v3.8 gallery decision interface extension
+
+v3.8 reframes the war-room as a light Apple Hardware Gallery × Lapis Pigment decision system without changing backend business logic.
+
+1. **Five-workspace decision flow**: the interface moves from `01 今日决策` through `02 诊断与对账`, `03 品类情报`, `04 货盘与排期`, and `05 参数口径`, so the operator sees executive KPIs and three daily decisions before technical detail.
+2. **Visual constitution**: the default theme uses `#F5F5F7`, `#FFFFFF`, `#1D1D1F`, a single `#0066CC` action color, and Lapis `#586B9F` focus/selection states. Colorful gradients, neon glow, and heavy shadows are forbidden. Matte dark mode is supported without neon semantics.
+3. **Split architecture preservation**: the monolithic prototype is ported into `static/index.html`, `static/warroom.css`, and `static/warroom.js`; no inline CSS or JavaScript bundle is reintroduced.
+4. **Safety invariants**: dynamic handler arguments use `jsStr`, all rendered user/competitor strings use `escapeHtml`, missing funnel measurements remain `未测`, webhook preview explicitly uses `dry_run=true`, mobile navigation remains reachable through horizontal scrolling, and evergreen legend text follows `evergreen_winner_min_days` instead of hardcoding 45 days.
+5. **Operational parity**: Meta/order CSV upload and reset, L0 G2 P0-HALT, SSE category streaming, ticket filtering, SKU planning, runtime configuration editing, scenario presets, KB staging, webhook preview, and executive report export remain backed by the same FastAPI and 20-tool MCP surfaces.
+
+The v3.8 interface remains human-review decision support. It does not authorize autonomous ad-account writes.
+
 ## v3.7 automated daily patrol extension
 
 v3.7 turns the war-room into an unattended operating loop for Cron and GitHub Actions.

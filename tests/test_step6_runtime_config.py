@@ -97,7 +97,7 @@ def test_v32_frontend_keeps_xss_helpers_and_unmeasured_metric_semantics():
     assert "view-config" in html
     assert "meta-dropzone" in html
     assert "drawer-body" in html
-    assert ".app-shell" in css
+    assert ".top-nav" in css or ".app-shell" in css
 
 def test_runtime_config_hot_syncs_cross_process_duckdb_writes(tmp_path: Path):
     db_file = str(tmp_path / "cfg_hot_sync.duckdb")

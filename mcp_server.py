@@ -1,5 +1,5 @@
 """
-Momcozy AD-Growth v3.7 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
+Momcozy AD-Growth v3.8 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
 Exposes 20 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
@@ -28,7 +28,7 @@ from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v3.7")
+mcp = FastMCP("Momcozy-AD-Growth-v3.8")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()

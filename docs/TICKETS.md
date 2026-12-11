@@ -59,3 +59,7 @@ source: human+ai
 | AG-1102 | P0 | `ad_growth/notifier.py`, `ad_growth/storage.py` | Dual-brain L0/G0-G8/preset alert cards and dynamic evergreen winner threshold | Done |
 | AG-1103 | P0 | `.github/workflows/daily_patrol.yml` | Daily 09:00 BJT scheduled workflow, manual inputs, artifact retention and serialized execution | Done |
 | AG-1104 | P1 | `tests/test_step11_daily_patrol.py` | Healthy patrol, P0 exit code 2, usage-error exit code 1, fatal input, preset restore, dynamic evergreen and workflow contract tests | Done |
+| AG-1201 | P0 | `static/index.html`, `static/warroom.css`, `static/warroom.js` | v3.8 Apple Gallery × Lapis five-workspace decision interface ported into split frontend architecture | Done |
+| AG-1202 | P0 | `static/warroom.js` | XSS-safe dynamic handlers, unmeasured funnel semantics, dry-run webhook preview, dynamic evergreen threshold and mutation error handling | Done |
+| AG-1203 | P0 | `docs/DESIGN_SYSTEM_v3_8.md` | Formal v3.8 gallery design-system constitution with accessibility and engineering boundaries | Done |
+| AG-1204 | P1 | `tests/test_step12_v38_gallery_ui.py` | Design-token, split-architecture, API-parity, mobile-navigation, XSS and unmeasured-metric contract tests | Done |

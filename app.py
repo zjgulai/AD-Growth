@@ -49,8 +49,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v3.7: Momcozy Automated Daily Patrol War-Room",
-    version="3.7.0",
+    title="AD-Growth v3.8: Momcozy Gallery Decision OS",
+    version="3.8.0",
     lifespan=lifespan,
 )
 
@@ -459,5 +459,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v3.7 Automated Daily Patrol War-Room running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v3.8 Gallery Decision OS running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)
