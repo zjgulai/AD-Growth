@@ -43,3 +43,7 @@ source: human+ai
 | AG-702 | P0 | `app.py`, `mcp_server.py` | Scenario preset REST endpoints and 17-tool MCP governance surface | Done |
 | AG-703 | P0 | `static/index.html`, `static/warroom.css`, `static/warroom.js` | Preset card wall, active-scenario header pill, custom save/delete workflow in split frontend architecture | Done |
 | AG-704 | P1 | `tests/test_step7_presets.py` | Built-in switching, inventory preservation, custom preset CRUD, validation, MCP end-to-end regression tests | Done |
+| AG-801 | P0 | `ad_growth/report_exporter.py` | Zero-CDN standalone A4 executive weekly snapshot with six executive modules and unmeasured-funnel preservation | Done |
+| AG-802 | P0 | `app.py`, `mcp_server.py` | Weekly report preview/download API and 18-tool MCP export governance | Done |
+| AG-803 | P0 | `static/index.html`, `static/warroom.js` | Header report export, sidebar offline download, current SKU/channel/budget/P0 state propagation | Done |
+| AG-804 | P1 | `tests/test_step8_report_exporter.py` | Print-style, zero-CDN, file-export, suffix-validation, MCP, and unmeasured-funnel regression tests | Done |

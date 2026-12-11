@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AD-Growth v3.3 · Momcozy 跨境母婴双脑增长指挥舱</title>
+  <title>AD-Growth v3.4 · Momcozy 跨境母婴双脑增长指挥舱</title>
   <link rel="stylesheet" href="/static/warroom.css" />
 </head>
 <body>
@@ -16,7 +16,7 @@
         <div class="brand-orb">M</div>
         <div>
           <div class="brand-name">Momcozy AD-Growth</div>
-          <div class="brand-ver">v3.3 SCENARIO OS</div>
+          <div class="brand-ver">v3.4 EXECUTIVE OS</div>
         </div>
       </div>
 
@@ -44,6 +44,9 @@
       <button class="nav-btn" onclick="proposeKBCard('Eufy')">
         <span>📚 投递 9 字段卡至 staging</span>
       </button>
+      <button class="nav-btn" onclick="exportWeeklySnapshot(true)">
+        <span>⬇️ 下载离线战报 (.html)</span>
+      </button>
       <button class="nav-btn" onclick="triggerWebhookAlert()">
         <span>📨 预览飞书·钉钉战报</span>
       </button>
@@ -54,7 +57,7 @@
         <span class="dot-live"></span>
         <div>
           <div style="font-weight:700;color:#ecfdf5;">双脑引擎实时联动</div>
-          <div style="font-size:10.5px;color:var(--text-dim);">DuckDB + FastMCP 17 Tools</div>
+          <div style="font-size:10.5px;color:var(--text-dim);">DuckDB + FastMCP 18 Tools</div>
         </div>
       </div>
       <div style="padding:0 6px;font-family:var(--mono);font-size:10.5px;color:var(--text-muted);">
@@ -79,6 +82,7 @@
           📊 上传 Meta 表现 CSV
           <input type="file" accept=".csv" style="display:none" onchange="uploadMetaPerformanceCSV(event)" />
         </label>
+        <button class="btn" style="border-color:rgba(16,185,129,0.5);color:#6ee7b7;background:rgba(16,185,129,0.1);" onclick="exportWeeklySnapshot(false)" title="在新标签页打开精排高管战报并支持一键打印 PDF">📄 导出本周战报快照</button>
         <button class="btn cyan" id="header-preset-pill" onclick="switchView('config', document.getElementById('nav-config'))">🎛️ 日常稳健模式</button>
         <button class="btn cyan" onclick="switchView('config', document.getElementById('nav-config'))">⚙️ 参数与公式配置</button>
       </div>

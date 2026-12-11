@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, File, Query, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ad_growth.category_streamer import stream_category_steal_events
@@ -20,6 +20,7 @@ from ad_growth.kb_bridge import propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.notifier import GrowthAlertNotifier
+from ad_growth.report_exporter import build_weekly_executive_snapshot
 from ad_growth.runtime_config import runtime_config
 from ad_growth.storage import AdGrowthStore
 
@@ -47,8 +48,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v3.3: Momcozy Scenario Presets War-Room & Runtime Config Center",
-    version="3.3.0",
+    title="AD-Growth v3.4: Momcozy Executive War-Room & Weekly Snapshot Exporter",
+    version="3.4.0",
     lifespan=lifespan,
 )
 
@@ -104,6 +105,27 @@ class PresetSaveRequest(BaseModel):
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(BASE_DIR / "static" / "index.html")
+
+
+@app.get("/api/export-weekly-report")
+async def api_export_weekly_report(
+    daily_budget_usd: float = Query(1500.0, gt=0, le=1000000),
+    sku_code: str = Query("M5"),
+    channel: str = Query("tiktok_shop"),
+    simulate_p0_halt: bool = Query(False),
+    download: bool = Query(False, description="true=download .html file; false=open print-ready report in new tab"),
+):
+    bundle = build_weekly_executive_snapshot(
+        store=store,
+        daily_budget_usd=daily_budget_usd,
+        focus_sku=sku_code,
+        focus_channel=channel,
+        simulate_p0_halt=simulate_p0_halt,
+    )
+    headers = {}
+    if download:
+        headers["Content-Disposition"] = f'attachment; filename="{bundle["suggested_filename"]}"'
+    return HTMLResponse(content=bundle["html"], headers=headers)
 
 
 @app.get("/api/runtime-config")
@@ -355,5 +377,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v3.3 Scenario Presets War-Room running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v3.4 Executive Snapshot War-Room running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

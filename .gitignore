@@ -7,6 +7,7 @@ data/*.duckdb
 data/*.duckdb.wal
 data/mm_cache/
 data/ad_agent_staging/
+data/reports/
 .pytest_cache/
 .DS_Store
 

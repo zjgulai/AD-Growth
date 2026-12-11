@@ -666,6 +666,15 @@ let caliberMode = "ceo_rmb";
     );
   }
 
+  function exportWeeklySnapshot(downloadOnly = false) {
+    const sku = document.getElementById("sel-sku")?.value || "M5";
+    const channel = document.getElementById("sel-channel")?.value || "tiktok_shop";
+    const budget = parseFloat(document.getElementById("inp-budget")?.value || "1500");
+    const url = `/api/export-weekly-report?daily_budget_usd=${encodeURIComponent(budget)}&sku_code=${encodeURIComponent(sku)}&channel=${encodeURIComponent(channel)}&simulate_p0_halt=${simulateP0}&download=${downloadOnly}`;
+    window.open(url, "_blank");
+    showToast(downloadOnly ? "⬇ 正在下载本周战报 HTML 快照..." : "📄 已在新标签页打开高管战报（点击右上角可一键另存 PDF）");
+  }
+
   async function triggerWebhookAlert() {
     const res = await (await fetch("/api/push-alert", { method: "POST" })).json();
     openDrawer(

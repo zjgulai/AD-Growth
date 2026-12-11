@@ -1,6 +1,6 @@
 """
-Momcozy AD-Growth v3.3 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
-Exposes 17 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Momcozy AD-Growth v3.4 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
+Exposes 18 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -23,10 +23,11 @@ from ad_growth.kb_bridge import propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.notifier import GrowthAlertNotifier
+from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v3.3")
+mcp = FastMCP("Momcozy-AD-Growth-v3.4")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
@@ -79,6 +80,34 @@ def _sentinel_gate_impact() -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+@mcp.tool()
+def export_weekly_executive_snapshot(
+    output_path: str = "",
+    daily_budget_usd: float = 1500.0,
+    focus_sku: str = "M5",
+    focus_channel: str = "tiktok_shop",
+    report_title: str = "Momcozy 母婴跨境广告增长与投放风控周报",
+) -> str:
+    """
+    [Executive Report Exporter] Export a standalone print-ready A4 HTML executive snapshot containing
+    the active scenario preset, L0 health, C1-C23 dual-caliber KPIs, 6-SKU risk matrix, TCPL slots,
+    G0-G8 tickets, category pain distribution, brand benchmarks, whitespace opportunities, LP leaks,
+    and active parameter/formula appendix. output_path must end with .html or .htm.
+    """
+    try:
+        result = export_weekly_snapshot_to_file(
+            store=store,
+            output_path=output_path,
+            daily_budget_usd=daily_budget_usd,
+            focus_sku=focus_sku,
+            focus_channel=focus_channel,
+            report_title=report_title,
+        )
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
+    return _json(result)
 
 
 @mcp.tool()

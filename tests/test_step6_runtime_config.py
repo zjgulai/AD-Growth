@@ -12,8 +12,11 @@ from ad_growth.runtime_config import PARAMETER_SCHEMA, RuntimeConfigManager, run
 def preserve_runtime_config():
     params = runtime_config.get_params()
     skus = list(runtime_config.get_skus().values())
+    active = runtime_config.get_active_preset_id()
     yield
     runtime_config.update(params_patch=params, skus_patch=skus)
+    if active in {"daily_steady", "peak_promo_scale", "tiktok_profit_defense"}:
+        runtime_config.apply_preset(active)
 
 
 def test_every_parameter_has_caliber_formula_and_provenance():

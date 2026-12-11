@@ -91,6 +91,19 @@ v3.3 turns the runtime configuration center into a scenario-level operating syst
 
 Scenario presets remain decision-support configuration. They do not authorize autonomous ad-account writes.
 
+
+## v3.4 executive weekly snapshot exporter extension
+
+v3.4 adds a zero-external-CDN executive report surface for weekly leadership reviews.
+
+1. **Standalone print-ready HTML**: `ad_growth/report_exporter.py` renders a self-contained white-background A4 report with exact print color adjustment, page-break controls, no external script or stylesheet dependency, and a browser `window.print()` action for PDF export.
+2. **Six executive modules**: the report bundles the cover executive summary and active scenario/L0/data-source banner, C1-C23 dual-caliber scorecard, six-SKU margin and inventory risk matrix with TCPL 80/20 slot schedule, prioritized G0-G8 five-part tickets, category pain/brand benchmark/whitespace/landing-page leak sections, and an active parameter-caliber-formula appendix highlighting non-default values.
+3. **Live governance inputs**: the exporter reads the same DuckDB-backed runtime configuration, active scenario preset, Meta performance snapshot, SKU economics gates, right-brain category store, and whitespace rankings used by the war-room and MCP tools.
+4. **Safety and output controls**: unmeasured funnel values remain `未测` rather than red failed measurements; export file paths must end in `.html` or `.htm`; generated reports land in ignored `data/reports/` by default; API export supports preview or attachment download without weakening CSV size, currency, or validation rules.
+5. **Interfaces**: FastAPI exposes `/api/export-weekly-report`; the war-room header and sidebar expose preview/download actions; MCP expands to 18 tools through `export_weekly_executive_snapshot`.
+
+The exported report is decision-support evidence for human review. It does not authorize autonomous ad-account writes.
+
 ## v3.0 safety contract
 
 The v3.0 system produces decision support, not autonomous ad-account writes. Any actual campaign write operation requires explicit human approval and independent account-platform verification.
