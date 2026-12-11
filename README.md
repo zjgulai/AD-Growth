@@ -1,8 +1,10 @@
-# AD-Growth v3.1: Meta CSV-Driven Dual-Brain Maternal Media Engine
+# AD-Growth v3.2: 100x Visual War-Room & Unified Runtime Config Center
 
 > Built for Momcozy growth and creative teams. Benchmark matrix: Momcozy vs Eufy, Elvie, Medela, and Spectra.
 
-AD-Growth combines market-facing maternal ad intelligence with AD-Agent-style operating discipline: bilingual Meta Ads Manager CSV ingestion, currency and summary-row reconciliation, By-Day aggregation with peak CTR recovery, longevity-weighted 16-dimension creative analysis, FFmpeg multimodal enrichment, landing-page leak auditing, SKU margin and inventory gates, C1-C23 dual-caliber economics, G0-G8 diagnostics, TCPL 80/20 testing slots, eight-gate five-part action tickets, knowledge staging, real-time SSE category streaming, Feishu/DingTalk alerts, a local FastAPI war-room, and 11 FastMCP tools.
+AD-Growth combines market-facing maternal ad intelligence with AD-Agent-style operating discipline: a four-workspace deep-space glass executive war-room, slide-over inspector, drag-and-drop bilingual Meta Ads Manager CSV ingestion, currency and summary-row reconciliation, By-Day aggregation with peak CTR recovery, longevity-weighted 16-dimension creative analysis, FFmpeg multimodal enrichment, landing-page leak auditing, SKU margin and inventory gates, C1-C23 dual-caliber economics, G0-G8 diagnostics, TCPL 80/20 testing slots, eight-gate five-part action tickets, knowledge staging, real-time SSE category streaming, Feishu/DingTalk alerts, a local FastAPI war-room, and 11 FastMCP tools.
+
+v3.2 centralizes runtime thresholds, channel redlines, TCPL rules, G0-G8 gates, right-brain intelligence parameters, and the six-SKU maternal economics matrix in `ad_growth/runtime_config.py` with DuckDB persistence. The web configuration center reads the active values directly; valid edits apply without restart while preserving the v3.1 safety contract for unmeasured funnel metrics, CSV size limits, mixed-currency rejection, and learning-lock/L4 priority ordering.
 
 ## Quickstart
 
@@ -26,7 +28,7 @@ mcp_server.py              FastMCP server
 static/index.html          local web war-room
 data/maternal_5brands_seed.csv
 docs/                      spec, tickets, ADRs, executive deck
-tests/                     regression, v3 dual-brain and Meta CSV contract tests
+tests/                     regression, v3 dual-brain, Meta CSV and runtime-config contract tests
 ```
 
 ## MCP configuration

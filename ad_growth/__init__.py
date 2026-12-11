@@ -1,2 +1,2 @@
-"""AD-Growth v3.1: Dual-Brain Maternal Ad Intelligence & Meta Ads Manager CSV Diagnostics."""
-__version__ = "3.1.0"
+"""AD-Growth v3.2: 100x Visual War-Room & Unified Parameter/Caliber Config Center."""
+__version__ = "3.2.0"

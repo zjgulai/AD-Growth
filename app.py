@@ -1,6 +1,7 @@
 from dataclasses import asdict
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 from fastapi import FastAPI, File, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -19,6 +20,7 @@ from ad_growth.kb_bridge import propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.notifier import GrowthAlertNotifier
+from ad_growth.runtime_config import runtime_config
 from ad_growth.storage import AdGrowthStore
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -45,8 +47,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v3.1: Momcozy Dual-Brain & Meta Ads Manager CSV Engine",
-    version="3.1.0",
+    title="AD-Growth v3.2: Momcozy 100x Executive War-Room & Parameter Config Center",
+    version="3.2.0",
     lifespan=lifespan,
 )
 
@@ -80,19 +82,45 @@ class DiagnosisRequest(BaseModel):
     order_discrepancy_pct: float | None = None
 
 
+class RuntimeConfigPatch(BaseModel):
+    params: dict[str, Any] | None = None
+    skus: list[dict[str, Any]] | None = None
+
+
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(BASE_DIR / "static" / "index.html")
 
 
+@app.get("/api/runtime-config")
+async def api_get_runtime_config():
+    """Returns all live parameters, exact active values, business calibers, math formulas & SKU registry."""
+    return runtime_config.get_full_payload()
+
+
+@app.put("/api/runtime-config")
+async def api_put_runtime_config(patch: RuntimeConfigPatch):
+    """Updates parameters and/or SKU profiles in DuckDB and applies them globally in real time."""
+    try:
+        return runtime_config.update(params_patch=patch.params, skus_patch=patch.skus)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.post("/api/runtime-config/reset")
+async def api_reset_runtime_config():
+    return runtime_config.reset_defaults()
+
+
 @app.get("/api/stream-category")
 async def api_stream_category(
     mode: str = Query("whole_category", description="seed | whole_category"),
-    pace_ms: int = Query(20, ge=0, le=120),
+    pace_ms: int | None = Query(None, ge=0, le=120),
 ):
-    """Real-time SSE endpoint powering the left-panel 'STEAL THE WHOLE CATEGORY' live matrix visualizer."""
+    effective_pace = int(runtime_config.get_params()["stream_pace_ms"]) if pace_ms is None else pace_ms
+    """Real-time SSE endpoint powering the 'STEAL THE WHOLE CATEGORY' live matrix visualizer."""
     return StreamingResponse(
-        stream_category_steal_events(mode=mode, pace_ms=pace_ms),
+        stream_category_steal_events(mode=mode, pace_ms=effective_pace),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
@@ -103,7 +131,6 @@ async def api_upload_meta_csv(
     file: UploadFile = File(...),
     daily_budget_usd: float = Query(1500.0),
 ):
-    """Uploads real Meta Ads Manager export CSV (EN/ZH/TW), reconciles calibers & emits G0-G8 8-Gate tickets."""
     # Check the spooled upload size before materializing it in memory.
     file.file.seek(0, 2)
     upload_size = file.file.tell()
@@ -274,5 +301,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v3.1 Dual-Brain War-Room running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v3.2 Executive War-Room running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

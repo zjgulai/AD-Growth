@@ -33,3 +33,8 @@ source: human+ai
 | AG-403 | P0 | `ad_growth/decision_engine.py` | Complete G5-G6 branches including stop-loss, LPV drop, and weak 3s hook | Done |
 | AG-404 | P0 | `app.py`, `static/index.html` | Meta CSV upload, mapping audit banner, samples, funnel pills | Done |
 | AG-405 | P1 | `mcp_server.py`, `tests/test_step5_meta_csv_ingestor.py` | Eleventh MCP tool and bilingual CSV regression tests | Done |
+| AG-501 | P0 | `ad_growth/runtime_config.py` | DuckDB-backed live runtime parameter and SKU configuration center | Done |
+| AG-502 | P0 | `ad_growth/economics.py`, `ad_growth/decision_engine.py` | Dynamic CEO/OGSM/TCPL/G0-G8 thresholds with v3.1 safety ordering preserved | Done |
+| AG-503 | P0 | `ad_growth/meta_csv_parser.py`, `ad_growth/classifier.py`, `ad_growth/category_streamer.py` | Live FX, evergreen, deduplication, and stream pacing parameter binding | Done |
+| AG-504 | P0 | `app.py`, `static/index.html` | Four-workspace glass war-room, drag-and-drop CSV, slide-over inspector, config UI | Done |
+| AG-505 | P1 | `tests/test_step6_runtime_config.py` | Runtime persistence, validation, live recalculation, dynamic FX, and frontend safety tests | Done |

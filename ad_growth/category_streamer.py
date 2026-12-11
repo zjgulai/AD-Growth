@@ -10,6 +10,7 @@ from typing import AsyncGenerator
 from ad_growth.classifier import HighThroughputAdClassifier, deduplicate_creative_variants
 from ad_growth.ingestors import load_seed_csv
 from ad_growth.schema import AdRawRecord
+from ad_growth.runtime_config import runtime_config
 
 CATEGORY_12_BRANDS_TEMPLATES = [
     ("Momcozy", "Zero Flange Pain DoubleFit M5", "Soft silicone comfort for busy moms, check $0 FSA/Insurance.", "Shop Now", "Pinch test soft flange", "https://momcozy.com/m5", "Momcozy M5 Pain-Free Flange | FSA/Insurance Eligible"),
@@ -119,7 +120,7 @@ async def stream_category_steal_events(
         hook_counts[j.hook_archetype] = round(hook_counts.get(j.hook_archetype, 0.0) + w, 2)
 
         is_leak = j.message_match != "MATCHES" or j.claim_risk == "high_fda_medical_risk"
-        is_evergreen = row.raw.days_active >= 45
+        is_evergreen = row.raw.days_active >= int(runtime_config.get_params()["evergreen_winner_min_days"])
         if is_leak:
             leak_count += 1
         if is_evergreen:

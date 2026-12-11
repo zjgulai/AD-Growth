@@ -1,5 +1,5 @@
 ---
-title: AD-Growth v2.1 Technical Specification
+title: AD-Growth Technical Specification
 doc_type: architecture
 module: ad-growth
 topic: technical-specification
@@ -54,6 +54,18 @@ v3.1 connects real Meta Ads Manager exports to the v3.0 decision engine.
 7. **Operational outputs**: expose CSV upload, sample download, reset, mapping audit, and persisted diagnosis through the war-room, FastAPI, and the eleventh MCP tool.
 
 The CSV importer is a decision-support ingestion layer. It must not fabricate ad-account writes or unmeasured funnel performance. Missing or unrecognized spend columns are hard validation errors. HTTP and MCP imports are limited to CSV files of at most 10MB so a malformed export cannot exhaust local memory.
+
+## v3.2 visual workspace and runtime configuration extension
+
+v3.2 turns the long-page war-room into a four-workspace spatial App Shell and makes operating thresholds live-configurable.
+
+1. **Workspace navigation**: the UI separates the real-time category war-room, Meta CSV/G0-G8 ticket desk, competitor intelligence audit, and runtime configuration center. A slide-over inspector presents ad evidence, counter-briefs, webhook previews, import audits, and knowledge cards without raw-JSON-only modals.
+2. **Single runtime source of truth**: `ad_growth/runtime_config.py` stores scalar parameters and six-SKU economics profiles in DuckDB. `/api/runtime-config` reads active values; `PUT` validates and persists patches; `/api/runtime-config/reset` restores factory defaults. Unknown keys, non-finite numbers, out-of-range scalar values, unknown SKUs, and invalid SKU numeric ranges are rejected.
+3. **Live engine binding**: economics gates, G0-G8 decision thresholds, TCPL slot math, Meta CSV CNY/RMB FX normalization, evergreen winner thresholds, creative-deduplication thresholds, and SSE pacing read runtime values without requiring a server restart.
+4. **v3.1 safety preservation**: L4 landing-page-only leaks still outrank learning locks because their action does not edit the live ad; zero exported post-click ratios remain unmeasured rather than proof of health or failure; Meta CSV uploads retain the 10MB limit, strict purchase-like `Results` handling, mixed-currency rejection, and conservative By-Day frequency disclosure.
+5. **Frontend safety**: dynamic CSV, ad, ticket, competitor, and configuration content rendered through `innerHTML` must use the page's escaping helpers. The funnel pills display `未测` for zero-valued unmeasured metrics instead of coloring them as confirmed failures.
+
+The configuration center is an operations-control surface. It changes decision thresholds and economics assumptions, but it does not authorize autonomous ad-account writes.
 
 ## v3.0 safety contract
 

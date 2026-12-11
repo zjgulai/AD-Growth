@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass
 from openai import AsyncOpenAI
 from ad_growth.config import settings
+from ad_growth.runtime_config import runtime_config
 from ad_growth.schema import (
     AdLLMJudgement,
     AdRawRecord,
@@ -39,7 +40,8 @@ class BatchTelemetry:
 
 
 def compute_longevity_tier(days: int) -> str:
-    if days >= 45:
+    evergreen_days = int(runtime_config.get_params()["evergreen_winner_min_days"])
+    if days >= evergreen_days:
         return "evergreen_winner"
     if days >= 14:
         return "scaling_contender"
@@ -57,8 +59,10 @@ def _shingle_set(text: str) -> set[str]:
     return {" ".join(tokens[i : i + 3]) for i in range(len(tokens) - 2)}
 
 
-def deduplicate_creative_variants(records: list[AdRawRecord], threshold: float = 0.88) -> tuple[list[AdRawRecord], int]:
+def deduplicate_creative_variants(records: list[AdRawRecord], threshold: float | None = None) -> tuple[list[AdRawRecord], int]:
     """Clusters near-identical A/B variants within the same brand, folding variant_count into signal strength."""
+    if threshold is None:
+        threshold = float(runtime_config.get_params()["dedup_shingle_threshold"])
     kept: list[AdRawRecord] = []
     sigs: list[tuple[str, set[str]]] = []
     merged_count = 0

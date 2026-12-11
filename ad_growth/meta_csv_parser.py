@@ -14,20 +14,27 @@ import re
 from dataclasses import asdict, dataclass
 from typing import Any
 from ad_growth.decision_engine import LiveAdPerformance
-from ad_growth.economics import USD_TO_RMB_FX
+from ad_growth.runtime_config import runtime_config
 
 MAX_META_CSV_BYTES = 10 * 1024 * 1024
 
-FX_TO_USD: dict[str, float] = {
-    "USD": 1.0,
-    "CNY": 1.0 / USD_TO_RMB_FX,
-    "RMB": 1.0 / USD_TO_RMB_FX,
-    "HKD": 1.0 / 7.80,
-    "EUR": 1.08,
-    "GBP": 1.27,
-    "CAD": 0.73,
-    "AUD": 0.66,
-}
+# Static non-USD display currencies remain fixed reference rates; CNY/RMB follow the live
+# runtime FX caliber so Finance, CEO cockpit and Meta CSV normalization never drift apart.
+def fx_to_usd_map() -> dict[str, float]:
+    live_fx = float(runtime_config.get_params()["usd_to_rmb_fx"])
+    return {
+        "USD": 1.0,
+        "CNY": 1.0 / live_fx,
+        "RMB": 1.0 / live_fx,
+        "HKD": 1.0 / 7.80,
+        "EUR": 1.08,
+        "GBP": 1.27,
+        "CAD": 0.73,
+        "AUD": 0.66,
+    }
+
+
+SUPPORTED_CURRENCIES = {"USD", "CNY", "RMB", "HKD", "EUR", "GBP", "CAD", "AUD"}
 
 # Ordered regex patterns for canonical Meta Ads Manager columns (English + Simplified/Traditional Chinese)
 COLUMN_PATTERNS: dict[str, list[str]] = {
@@ -444,7 +451,7 @@ def parse_meta_ads_manager_csv(
         # scalar FX rate cannot safely normalize a mixed-currency export.
         row_currency: str | None = None
         row_curr = _get(row, "currency").upper()
-        if row_curr in FX_TO_USD:
+        if row_curr in SUPPORTED_CURRENCIES:
             row_currency = row_curr
         elif not header_curr:
             raw_spend_str = _get(row, "spend")
@@ -545,7 +552,7 @@ def parse_meta_ads_manager_csv(
     if currency_observations:
         detected_currency = next(iter(currency_observations))
 
-    fx = FX_TO_USD.get(detected_currency, 1.0)
+    fx = fx_to_usd_map().get(detected_currency, 1.0)
     if detected_currency != "USD":
         warnings.append(
             f"检测到原始报表币种为 {detected_currency}，已按汇率 {fx:.4f} 自动归一化为 USD 执行口径与 RMB 驾驶舱口径。"
