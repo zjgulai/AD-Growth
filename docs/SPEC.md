@@ -28,6 +28,15 @@ Deliver a high-throughput maternal ad intelligence and ROAS leak remediation eng
 
 The engine must not generate claims that a product cures, prevents, or treats mastitis or other medical conditions. Counter-creative guidance must use comfort, convenience, verified suction specifications, and insurance eligibility language.
 
+## v4.0 NA/EU architecture governance
+
+1. **Budget constitution**: monthly spend is capped by `min(cash_cap, previous_month_spend × MoM multiplier, target_GMV / target_ROI)`. The binding constraint is explicit. A 12% mobility reserve is hard-isolated from the regular 88% platform matrix; authorization is not consumption. Integer allocations use the largest-remainder method and must reconcile exactly.
+2. **NA/EU financial isolation**: EU planning strips VAT-OSS before refund and margin calculations; NA uses pre-tax USD. FX and VAT are explicit planning assumptions rather than silently universal constants.
+3. **TCPL calibration**: effective AOV is tax-adjusted and refund-adjusted. Real TCPL uses gross margin minus target net margin. Under-attribution tolerance is `1/(1-u)-1`, so a 50% click-to-site loss doubles the allowable platform-display CPA. LTV credit is applied only with independent evidence of `LTV/CAC >= 3.0`.
+4. **T6 monitor**: pace and rolling seven-day ROI are evaluated together. Surge, stall, front-loading, and night-spike anomalies map to bounded ACT instructions. Demo channel data is explicitly labeled and caller-supplied channel input is supported for future CSV connectors.
+5. **Meta preflight**: the system generates compliant three-layer names and dynamic UTM strings before publish. It compiles six TCPL-anchored rule specifications for human application; it does not write to ad accounts.
+6. **Navigation containment**: the v3.8 five-step top navigation remains fixed. v4.0 capability is contained in secondary Lapis segments inside diagnostics/reconciliation and inventory/scheduling.
+
 ## v3.0 dual-brain extension
 
 v3.0 combines the existing market-intelligence engine with AD-Agent-style operating rules.

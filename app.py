@@ -6,6 +6,7 @@ from fastapi import FastAPI, File, Query, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from ad_growth.budget_constitution import calibrate_tcpl_three_step, compute_budget_constitution, run_t6_dual_track_monitor
 from ad_growth.category_streamer import stream_category_steal_events
 from ad_growth.classifier import HighThroughputAdClassifier
 from ad_growth.config import settings
@@ -18,6 +19,7 @@ from ad_growth.economics import evaluate_sku_economics_gate, list_all_sku_profil
 from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_content
 from ad_growth.kb_bridge import check_ad_agent_bridge_status, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
+from ad_growth.meta_preflight import build_and_validate_meta_preflight, compile_tcpl_meta_automated_rules
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health, parse_third_party_orders_csv, reconcile_meta_vs_real_orders
 from ad_growth.notifier import GrowthAlertNotifier
@@ -49,8 +51,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v3.8: Momcozy Gallery Decision OS",
-    version="3.8.0",
+    title="AD-Growth v4.0: NA/EU Dual-Track Maternal Growth OS",
+    version="4.0.0",
     lifespan=lifespan,
 )
 
@@ -82,6 +84,55 @@ class DiagnosisRequest(BaseModel):
     purchase_eq: float | None = None
     report_delay_hours: float | None = None
     order_discrepancy_pct: float | None = None
+
+
+class BudgetConstitutionRequest(BaseModel):
+    market: str = "NA"
+    cash_cap: float = 120000.0
+    prev_month_spend: float = 95000.0
+    mom_growth_multiplier: float = 1.25
+    target_gmv: float = 480000.0
+    target_roi: float = 4.2
+    platform_breakeven_roas: float = 2.2
+    historical_roas: float = 3.9
+    inventory_coverage_ratio: float = 1.25
+
+
+class TCPLCalibrateRequest(BaseModel):
+    sku_code: str = "M5"
+    market: str = "NA"
+    gross_margin_pct: float | None = None
+    target_net_margin_pct: float = 15.0
+    refund_rate_pct: float = 6.5
+    under_attribution_rate_pct: float = 40.0
+    ltv_repeat_multiplier: float = 1.25
+    vat_rate_pct: float | None = None
+
+
+class MetaPreflightRequest(BaseModel):
+    market: str = "NA"
+    country_code: str = "US"
+    pool: str = "TEST"
+    objective: str = "CONV"
+    sku_code: str = "M9"
+    audience: str = "Broad-Moms-25-40"
+    pain_angle: str = "DoubleFit-Comfort"
+    creative_format: str = "UGC-Demo"
+    creator_code: str = "Studio01"
+    version: str = "V1"
+    landing_page_url: str = "https://momcozy.com/products/mobile-flow-m9"
+
+
+class MetaRulesCompileRequest(BaseModel):
+    sku_code: str = "M5"
+    market: str = "NA"
+    tcpl_override: float | None = None
+    under_attribution_rate_pct: float = 35.0
+    refund_rate_pct: float = 6.5
+
+class T6MonitorRequest(BaseModel):
+    market: str = "ALL"
+    channels: list[dict[str, Any]] | None = None
 
 
 class RuntimeConfigPatch(BaseModel):
@@ -312,6 +363,87 @@ async def api_v3_diagnose(req: DiagnosisRequest):
     diag["l0_reconciliation"] = live_rec
     return diag
 
+
+# ==================== v4.0 PHASE 1 ENDPOINTS (NA/EU DUAL-TRACK) ====================
+
+@app.post("/api/v4/budget-constitution")
+async def api_v4_budget_constitution(req: BudgetConstitutionRequest):
+    try:
+        return compute_budget_constitution(
+            market=req.market,
+            cash_cap=req.cash_cap,
+            prev_month_spend=req.prev_month_spend,
+            mom_growth_multiplier=req.mom_growth_multiplier,
+            target_gmv=req.target_gmv,
+            target_roi=req.target_roi,
+            platform_breakeven_roas=req.platform_breakeven_roas,
+            historical_roas=req.historical_roas,
+            inventory_coverage_ratio=req.inventory_coverage_ratio,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+@app.post("/api/v4/tcpl-calibrate")
+async def api_v4_tcpl_calibrate(req: TCPLCalibrateRequest):
+    try:
+        return calibrate_tcpl_three_step(
+            sku_code=req.sku_code,
+            market=req.market,
+            gross_margin_pct=req.gross_margin_pct,
+            target_net_margin_pct=req.target_net_margin_pct,
+            refund_rate_pct=req.refund_rate_pct,
+            under_attribution_rate_pct=req.under_attribution_rate_pct,
+            ltv_repeat_multiplier=req.ltv_repeat_multiplier,
+            vat_rate_pct=req.vat_rate_pct,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+@app.get("/api/v4/t6-monitor")
+async def api_v4_t6_monitor(market: str = Query("ALL", description="ALL | NA | EU")):
+    if market.upper() not in {"ALL", "NA", "EU"}:
+        return JSONResponse({"error": "market must be ALL, NA or EU"}, status_code=400)
+    return run_t6_dual_track_monitor(market_filter=market)
+
+@app.post("/api/v4/t6-monitor")
+async def api_v4_t6_monitor_post(req: T6MonitorRequest):
+    if req.market.upper() not in {"ALL", "NA", "EU"}:
+        return JSONResponse({"error": "market must be ALL, NA or EU"}, status_code=400)
+    return run_t6_dual_track_monitor(channels=req.channels, market_filter=req.market)
+
+
+@app.post("/api/v4/meta-preflight")
+async def api_v4_meta_preflight(req: MetaPreflightRequest):
+    try:
+        return build_and_validate_meta_preflight(
+            market=req.market,
+            country_code=req.country_code,
+            pool=req.pool,
+            objective=req.objective,
+            sku_code=req.sku_code,
+            audience=req.audience,
+            pain_angle=req.pain_angle,
+            creative_format=req.creative_format,
+            creator_code=req.creator_code,
+            version=req.version,
+            landing_page_url=req.landing_page_url,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+@app.post("/api/v4/meta-rules-compile")
+async def api_v4_meta_rules_compile(req: MetaRulesCompileRequest):
+    try:
+        return compile_tcpl_meta_automated_rules(
+            sku_code=req.sku_code,
+            market=req.market,
+            tcpl_override=req.tcpl_override,
+            under_attribution_rate_pct=req.under_attribution_rate_pct,
+            refund_rate_pct=req.refund_rate_pct,
+        )
+
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
 @app.post("/api/upload-orders-csv")
 async def api_upload_orders_csv(

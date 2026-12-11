@@ -63,3 +63,8 @@ source: human+ai
 | AG-1202 | P0 | `static/warroom.js` | XSS-safe dynamic handlers, unmeasured funnel semantics, dry-run webhook preview, dynamic evergreen threshold and mutation error handling | Done |
 | AG-1203 | P0 | `docs/DESIGN_SYSTEM_v3_8.md` | Formal v3.8 gallery design-system constitution with accessibility and engineering boundaries | Done |
 | AG-1204 | P1 | `tests/test_step12_v38_gallery_ui.py` | Design-token, split-architecture, API-parity, mobile-navigation, XSS and unmeasured-metric contract tests | Done |
+
+| AG-1301 | P0 | `ad_growth/budget_constitution.py` | NA/EU budget constitution, VAT-aware TCPL calibration, T6 dual-track monitor | Done |
+| AG-1302 | P0 | `ad_growth/meta_preflight.py` | Three-layer naming, dynamic UTM preflight, six TCPL rule specifications | Done |
+| AG-1303 | P0 | `app.py`, `mcp_server.py` | Five v4 API paths and 24-tool MCP governance surface without v3 safety regressions | Done |
+| AG-1304 | P0 | `static/index.html`, `static/v4.js`, `tests/test_step13_v40_budget_preflight.py` | Split frontend containment, explicit demo data labeling, API and architecture regression tests | Done |

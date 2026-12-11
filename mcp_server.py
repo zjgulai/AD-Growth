@@ -1,6 +1,6 @@
 """
 Momcozy AD-Growth v3.8 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
-Exposes 20 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Exposes 24 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -10,6 +10,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
+from ad_growth.budget_constitution import calibrate_tcpl_three_step, compute_budget_constitution, run_t6_dual_track_monitor
 from ad_growth.classifier import HighThroughputAdClassifier
 from ad_growth.config import settings
 from ad_growth.decision_engine import (
@@ -21,6 +22,7 @@ from ad_growth.economics import evaluate_sku_economics_gate
 from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_content
 from ad_growth.kb_bridge import check_ad_agent_bridge_status as bridge_status_lookup, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
+from ad_growth.meta_preflight import build_and_validate_meta_preflight, compile_tcpl_meta_automated_rules
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health, parse_third_party_orders_csv, reconcile_meta_vs_real_orders
 from ad_growth.notifier import GrowthAlertNotifier
@@ -28,7 +30,7 @@ from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v3.8")
+mcp = FastMCP("Momcozy-AD-Growth-v4.0")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
@@ -82,6 +84,87 @@ def _sentinel_gate_impact() -> list[dict[str, Any]]:
         )
     return out
 
+
+# ==================== v4.0 PHASE 1 TOOLS ====================
+
+@mcp.tool()
+def compute_monthly_budget_constitution(
+    market: str = "NA",
+    cash_cap: float = 120000.0,
+    prev_month_spend: float = 95000.0,
+    mom_growth_multiplier: float = 1.25,
+    target_gmv: float = 480000.0,
+    target_roi: float = 4.2,
+    inventory_coverage_ratio: float = 1.25,
+) -> str:
+    """
+    [v4.0 Budget Constitution T1-T2] Compute NA/EU monthly budget ceiling = min(cash_cap, MoM_cap, GMV/ROI),
+    identify binding constraint, lock 12% Mobility Reserve Pool (48% scale / 32% clearance / 20% risk repair),
+    and output Largest-Remainder platform budgets & Warmup(25%)/Peak(55%)/Encore(20%) stage ROAS targets.
+    """
+    res = compute_budget_constitution(
+        market=market, cash_cap=cash_cap, prev_month_spend=prev_month_spend,
+        mom_growth_multiplier=mom_growth_multiplier, target_gmv=target_gmv,
+        target_roi=target_roi, inventory_coverage_ratio=inventory_coverage_ratio,
+    )
+    return _json(res)
+
+
+@mcp.tool()
+def calibrate_tcpl_three_step_tool(
+    sku_code: str = "M5",
+    market: str = "NA",
+    refund_rate_pct: float = 6.5,
+    under_attribution_rate_pct: float = 40.0,
+    target_net_margin_pct: float = 15.0,
+    ltv_repeat_multiplier: float = 1.25,
+) -> str:
+    """
+    [v4.0 Financial TCPL Calibration] Execute strict NA/EU 3-step calibration (EU VAT-OSS -> Refund ->
+    Dynamic Under-Attribution Band 1/(1-u)-1 -> LTV Credit). Prevents false ad killing under 30-50% click loss.
+    """
+    res = calibrate_tcpl_three_step(
+        sku_code=sku_code, market=market, refund_rate_pct=refund_rate_pct,
+        under_attribution_rate_pct=under_attribution_rate_pct,
+        target_net_margin_pct=target_net_margin_pct, ltv_repeat_multiplier=ltv_repeat_multiplier,
+    )
+    return _json(res)
+
+
+@mcp.tool()
+def run_t6_dual_track_monitor_tool(market: str = "ALL") -> str:
+    """
+    [v4.0 T6 Dual-Track Monitor] Audit Spending Pace vs Phase Curve and Rolling 7d ROI across NA/EU channels,
+    catching SURGE/STALL/FRONT_LOAD/NIGHT_SPIKE anomalies and emitting ACT instructions without touching 12% reserve.
+    """
+    return _json(run_t6_dual_track_monitor(market_filter=market))
+
+
+@mcp.tool()
+def compile_meta_preflight_and_rules(
+    market: str = "NA",
+    country_code: str = "US",
+    pool: str = "TEST",
+    sku_code: str = "M9",
+    pain_angle: str = "DoubleFit-Comfort",
+    under_attribution_rate_pct: float = 35.0,
+    landing_page_url: str = "https://momcozy.com/products/mobile-flow-m9",
+) -> str:
+    """
+    [v4.0 Meta Launch Pre-Flight & Automated Rules] Validate 3-layer '_' naming ([TEST]/[SCALE]/[HOLD]),
+    lock Meta Dynamic UTM snapshot BEFORE publish, and compile 6 TCPL-calibrated Meta Automated Rules.
+    """
+    preflight = build_and_validate_meta_preflight(
+        market=market, country_code=country_code, pool=pool, sku_code=sku_code,
+        pain_angle=pain_angle, landing_page_url=landing_page_url,
+    )
+    rules = compile_tcpl_meta_automated_rules(
+        sku_code=sku_code, market=market, under_attribution_rate_pct=under_attribution_rate_pct,
+    )
+    return _json({"preflight": preflight, "automated_rules": rules})
+
+
+# ==================== EXISTING 20 MCP TOOLS ====================
 
 @mcp.tool()
 def export_weekly_executive_snapshot(

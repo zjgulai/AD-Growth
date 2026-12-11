@@ -16,7 +16,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v3.8 GALLERY OS</div>
+        <div class="brand-ver">v4.0 NA/EU OS</div>
       </div>
     </div>
 
@@ -118,6 +118,79 @@
       </div>
     </div>
 
+
+    <!-- v4.0 Lapis Sub-Segment inside 02 Diagnostics (Keeps Top Nav Strictly at 5 Steps) -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+      <div class="segmented" id="sub-02-seg">
+        <button class="seg-item active" onclick="switchSub02('g0g8', this)">G0–G8 五段式工单 &amp; L0 对账</button>
+        <button class="seg-item" onclick="switchSub02('t6', this)">T6 双轨异常监控 (进度×7日ROI)</button>
+        <button class="seg-item" onclick="switchSub02('preflight', this)">上线前命名/UTM 门禁 &amp; 6条规则编译</button>
+      </div>
+      <div class="segmented" id="v4-mkt-02-seg">
+        <button class="seg-item active" onclick="setGlobalMarket('NA', this)">NA 北美 (USD)</button>
+        <button class="seg-item" onclick="setGlobalMarket('EU', this)">EU 欧洲 (EUR)</button>
+      </div>
+    </div>
+
+    <div id="sub-02-t6" style="display:none;">
+      <div class="tile-card">
+        <div class="tile-hd">
+          <div>
+            <span class="tile-hd-title">T6 双轨监控：消耗进度轨 × 滚动 7 日 ROI 轨</span>
+            <span class="pill blue" id="t6-reallow-pill" style="margin-left:8px;">可重配预算 $0</span>
+          </div>
+          <span class="tile-hd-mono">铁律：重配释放预算严禁动用 12% 机动金</span>
+        </div>
+        <div id="t6-tracks-container"></div>
+      </div>
+    </div>
+
+    <div id="sub-02-preflight" style="display:none;">
+      <div class="grid-2">
+        <div class="tile-card" style="margin-bottom:0;">
+          <div class="tile-hd">
+            <span class="tile-hd-title">Meta 上线前 3 层命名 &amp; 动态 UTM 锁定器</span>
+            <span class="pill ok" id="pf-status-pill">门禁通过</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+            <div><div class="kpi-label" style="margin-bottom:4px;">规则池标签</div>
+              <select id="pf-pool" style="width:100%;" onchange="refreshPreflight()">
+                <option value="TEST">[TEST] 20% 测新池</option>
+                <option value="SCALE">[SCALE] 80% 放量池</option>
+                <option value="HOLD">[HOLD] 大促/PR 保护(防误杀)</option>
+              </select>
+            </div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">国家站点</div>
+              <input type="text" id="pf-cc" value="US" style="width:100%;" onchange="refreshPreflight()" />
+            </div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">SKU 型号</div>
+              <input type="text" id="pf-sku" value="M9" style="width:100%;" onchange="refreshPreflight()" />
+            </div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">核心痛点角度</div>
+              <input type="text" id="pf-pain" value="DoubleFit-Comfort" style="width:100%;" onchange="refreshPreflight()" />
+            </div>
+          </div>
+          <div id="pf-output-box"></div>
+        </div>
+
+        <div class="tile-card" style="margin-bottom:0;">
+          <div class="tile-hd">
+            <span class="tile-hd-title">TCPL 倍数 6 条 Meta Automated Rules 编译器</span>
+            <span class="pill blue" id="rules-anchor-pill">Anchor -</span>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
+            <label style="font-size:12.5px;color:var(--ink-secondary);">欠归因丢单率 u(%):
+              <input type="number" id="rules-underattr" value="35" min="0" max="70" step="5" style="width:74px;margin-left:4px;" onchange="refreshMetaRules()" />
+            </label>
+            <button class="btn-pill outline-blue sm" onclick="copyCompiledRules()">复制 6 条规则清单</button>
+          </div>
+          <div id="rules-list-box" style="display:flex;flex-direction:column;gap:9px;max-height:420px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="sub-02-g0g8">
+
     <!-- Side-by-Side Minimalist Upload Trays -->
     <div class="grid-2">
       <div class="drop-tray" id="meta-dropzone">
@@ -173,6 +246,7 @@
 
     <!-- Editorial Five-Part Action Cards -->
     <div id="tickets-cards-container"></div>
+    </div>
   </section>
 
   <!-- =========================================================================
@@ -307,6 +381,67 @@
       <button class="btn-pill outline-blue" onclick="switchView('config')">调整货盘参数与公式</button>
     </div>
 
+
+    <!-- v4.0 Lapis Sub-Segment inside 04 Planner (Keeps Top Nav Strictly at 5 Steps) -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+      <div class="segmented" id="sub-04-seg">
+        <button class="seg-item active" onclick="switchSub04('slots', this)">SKU 货盘 &amp; 80/20 赛马槽位</button>
+        <button class="seg-item" onclick="switchSub04('budget', this)">T1–T2 月度预算宪法 &amp; 12% 机动金</button>
+        <button class="seg-item" onclick="switchSub04('tcpl', this)">TCPL 三步校准 (NA/EU · 抗50%丢单)</button>
+      </div>
+      <div class="segmented" id="v4-mkt-04-seg">
+        <button class="seg-item active" onclick="setGlobalMarket('NA', this)">NA 北美 (USD · 不含税)</button>
+        <button class="seg-item" onclick="setGlobalMarket('EU', this)">EU 欧洲 (EUR · 扣19% VAT-OSS)</button>
+      </div>
+    </div>
+
+    <!-- Sub 04-B: T1-T2 Monthly Budget Constitution -->
+    <div id="sub-04-budget" style="display:none;">
+      <div class="tile-card">
+        <div class="tile-hd">
+          <span class="tile-hd-title">T1–T2 月度预算宪法：min(现金, 环比, GMV/ROI) + 12% 机动金硬隔离</span>
+          <span class="pill blue" id="bc-binding-pill">瓶颈约束 -</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px;">
+          <div><div class="kpi-label" style="margin-bottom:4px;">现金预算上限</div><input type="number" id="bc-cash" value="120000" step="5000" style="width:100%;" onchange="refreshBudgetConstitution()" /></div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">上月实耗</div><input type="number" id="bc-prev" value="95000" step="5000" style="width:100%;" onchange="refreshBudgetConstitution()" /></div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">目标 GMV</div><input type="number" id="bc-gmv" value="480000" step="10000" style="width:100%;" onchange="refreshBudgetConstitution()" /></div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">目标 ROI</div><input type="number" id="bc-roi" value="4.2" step="0.1" style="width:100%;" onchange="refreshBudgetConstitution()" /></div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">库存覆盖倍数 (≥1.1x)</div><input type="number" id="bc-inv" value="1.25" step="0.05" style="width:100%;" onchange="refreshBudgetConstitution()" /></div>
+        </div>
+        <div id="bc-output-box"></div>
+      </div>
+    </div>
+
+    <!-- Sub 04-C: NA/EU TCPL 3-Step Strict Calibration -->
+    <div id="sub-04-tcpl" style="display:none;">
+      <div class="tile-card">
+        <div class="tile-hd">
+          <span class="tile-hd-title">TCPL 三步严序校准器（EU 扣 VAT → 退款 → 动态欠归因容错带 → LTV）</span>
+          <span class="pill blue" id="tcpl-mkt-pill">NA · USD</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px;">
+          <div><div class="kpi-label" style="margin-bottom:4px;">校准 SKU</div>
+            <select id="tcpl-sku" style="width:100%;" onchange="refreshTCPLCalibrator()">
+              <option value="M5">M5 ($199.99)</option>
+              <option value="M9">M9 ($269.99)</option>
+              <option value="AIR_1">Air 1 ($249.99)</option>
+              <option value="V2">V2 ($179.99)</option>
+              <option value="S12_PRO">S12 Pro ($139.99)</option>
+              <option value="JELLY_BRA">Jelly Bra ($54.99)</option>
+            </select>
+          </div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">目标净利率 (%)</div><input type="number" id="tcpl-netm" value="15" step="1" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">退款率 (%)</div><input type="number" id="tcpl-ref" value="6.5" step="0.5" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">欠归因丢单率 u (%)</div><input type="number" id="tcpl-u" value="50" step="5" min="0" max="75" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">180天 LTV 倍数</div><input type="number" id="tcpl-ltv" value="1.25" step="0.05" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
+        </div>
+        <div id="tcpl-output-box"></div>
+      </div>
+    </div>
+
+    <div id="sub-04-slots">
+
     <!-- Controls Bar -->
     <div class="tile-card">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:18px;">
@@ -360,6 +495,7 @@
           <tbody id="planner-sku-tbody"></tbody>
         </table>
       </div>
+    </div>
     </div>
   </section>
 
@@ -472,5 +608,6 @@
 
 <div class="toast" id="toast">已保存</div>
 <script src="/static/warroom.js"></script>
+<script src="/static/v4.js"></script>
 </body>
 </html>

@@ -190,7 +190,7 @@ def test_mcp_server_imports_and_registers_twenty_tools(tmp_path: Path):
     )
     assert res.returncode == 0, res.stderr
     lines = res.stdout.strip().splitlines()
-    assert int(lines[0]) == 20
+    assert int(lines[0]) == 24
     assert "import_meta_ads_manager_csv" in lines[1:]
     assert "get_runtime_config" in lines[1:]
     assert "update_runtime_config" in lines[1:]
