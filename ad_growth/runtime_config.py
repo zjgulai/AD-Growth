@@ -847,6 +847,19 @@ class RuntimeConfigManager:
             raise ValueError(f"未知 SKU 编码: {', '.join(sorted(set(unknown_codes)))}")
         return validated
 
+    def _db_mtime_ns(self) -> int:
+        mtimes = []
+        for candidate in (Path(self.db_path), Path(f"{self.db_path}.wal")):
+            if candidate.exists():
+                mtimes.append(candidate.stat().st_mtime_ns)
+        return max(mtimes, default=0)
+
+    def _sync_if_db_changed(self) -> None:
+        with self._lock:
+            mtime = self._db_mtime_ns()
+            if getattr(self, "_last_mtime_ns", None) != mtime:
+                self.reload()
+
     def reload(self) -> None:
         with self._lock:
             params = copy.deepcopy(DEFAULT_SCALAR_VALUES)
@@ -871,6 +884,7 @@ class RuntimeConfigManager:
                                 skus[sku_code] = merged
             self._params = params
             self._skus = skus
+            self._last_mtime_ns = self._db_mtime_ns()
 
     def _persist_values(self, params: dict[str, Any], skus: dict[str, dict[str, Any]]) -> None:
         payload_params = json.dumps(params, ensure_ascii=False, allow_nan=False)
@@ -879,14 +893,17 @@ class RuntimeConfigManager:
             con.execute("INSERT OR REPLACE INTO runtime_config VALUES (1, ?, ?)", [payload_params, payload_skus])
 
     def get_params(self) -> dict[str, Any]:
+        self._sync_if_db_changed()
         with self._lock:
             return dict(self._params)
 
     def get_skus(self) -> dict[str, dict[str, Any]]:
+        self._sync_if_db_changed()
         with self._lock:
             return copy.deepcopy(self._skus)
 
     def get_full_payload(self) -> dict[str, Any]:
+        self._sync_if_db_changed()
         with self._lock:
             enriched_schema = []
             for item in PARAMETER_SCHEMA:
@@ -902,6 +919,7 @@ class RuntimeConfigManager:
             }
 
     def update(self, params_patch: dict[str, Any] | None = None, skus_patch: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        self._sync_if_db_changed()
         with self._lock:
             scalar_patch = self._validated_scalar_patch(params_patch)
             sku_patch = self._validated_sku_patch(skus_patch)
@@ -912,15 +930,18 @@ class RuntimeConfigManager:
             self._persist_values(next_params, next_skus)
             self._params = next_params
             self._skus = next_skus
+            self._last_mtime_ns = self._db_mtime_ns()
         return self.get_full_payload()
 
     def reset_defaults(self) -> dict[str, Any]:
+        self._sync_if_db_changed()
         with self._lock:
             params = copy.deepcopy(DEFAULT_SCALAR_VALUES)
             skus = copy.deepcopy(DEFAULT_SKU_PROFILES)
             self._persist_values(params, skus)
             self._params = params
             self._skus = skus
+            self._last_mtime_ns = self._db_mtime_ns()
         return self.get_full_payload()
 
 runtime_config = RuntimeConfigManager()

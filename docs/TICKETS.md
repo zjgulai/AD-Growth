@@ -38,3 +38,4 @@ source: human+ai
 | AG-503 | P0 | `ad_growth/meta_csv_parser.py`, `ad_growth/classifier.py`, `ad_growth/category_streamer.py` | Live FX, evergreen, deduplication, and stream pacing parameter binding | Done |
 | AG-504 | P0 | `app.py`, `static/index.html` | Four-workspace glass war-room, drag-and-drop CSV, slide-over inspector, config UI | Done |
 | AG-505 | P1 | `tests/test_step6_runtime_config.py` | Runtime persistence, validation, live recalculation, dynamic FX, and frontend safety tests | Done |
+| AG-601 | P1 | `mcp_server.py`, `ad_growth/runtime_config.py` | Thirteen-tool MCP runtime governance, dry-run audit, and cross-process hot reload | Done |

@@ -1,11 +1,15 @@
 """
-Momcozy AD-Growth v3.1 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
-Exposes 11 tools uniting Right-Brain Competitor Intelligence + Left-Brain Meta CSV G0-G8 Diagnostics.
+Momcozy AD-Growth v3.2.1 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
+Exposes 13 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
 import json
 from pathlib import Path
+from typing import Any
+
 from mcp.server.fastmcp import FastMCP
+
 from ad_growth.classifier import HighThroughputAdClassifier
 from ad_growth.config import settings
 from ad_growth.decision_engine import (
@@ -19,21 +23,273 @@ from ad_growth.kb_bridge import propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.notifier import GrowthAlertNotifier
+from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v3.1")
+mcp = FastMCP("Momcozy-AD-Growth-v3.2.1")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
 notifier = GrowthAlertNotifier(store)
 
+_EDITABLE_SKU_FIELDS = {
+    "aov_usd",
+    "base_gross_margin_pct",
+    "tiktok_net_margin_pct",
+    "inventory_rate_pct",
+    "expected_180d_ltv_rmb",
+    "amazon_halo_multiplier",
+    "insurance_eligible",
+}
+
+
+def _coerce_json_input(raw: Any, expected_type: type) -> Any:
+    """Accepts native dict/list OR JSON-encoded string from diverse MCP clients (Cursor/Claude)."""
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return None
+        parsed = json.loads(text)
+    else:
+        parsed = raw
+    if not isinstance(parsed, expected_type):
+        raise ValueError(f"Expected {expected_type.__name__}, got {type(parsed).__name__}")
+    return parsed
+
+
+def _json(payload: Any) -> str:
+    return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
+
+
+@mcp.tool()
+def get_runtime_config(query: str = "", group: str = "all", sku_code: str = "") -> str:
+    """
+    [Config & Caliber Center] Query active runtime parameters, exact business calibers,
+    mathematical formulas, AD-Agent rule provenance, and Momcozy 6-SKU economics profiles.
+    - query: keyword search across key/label/caliber/formula (e.g. 'TCPL', '毛利', 'ROAS', 'EQ', '频次').
+    - group: all | ceo_caliber | channel_ogsm | tcpl_80_20 | g0_g8_gates | right_brain_intel | sku_matrix.
+    - sku_code: optional SKU filter such as M9, M5, S12_PRO, AIR_1, V2, JELLY_BRA.
+    """
+    full = runtime_config.get_full_payload()
+    q = query.strip().lower()
+    grp = group.strip().lower() or "all"
+    sku_filter = sku_code.strip().upper()
+
+    matched_params = []
+    if grp != "sku_matrix":
+        for item in full["schema"]:
+            if grp != "all" and item["group"] != grp:
+                continue
+            if q:
+                haystack = (
+                    f"{item['key']} {item['label']} {item['caliber']} "
+                    f"{item['formula']} {item['source']} {item['group_title']}"
+                ).lower()
+                if q not in haystack:
+                    continue
+            matched_params.append(
+                {
+                    "key": item["key"],
+                    "group": item["group"],
+                    "label": item["label"],
+                    "active_value": item["value"],
+                    "factory_default": item["default"],
+                    "is_modified": item["is_modified"],
+                    "unit": item["unit"],
+                    "valid_range": [item["min"], item["max"]],
+                    "caliber": item["caliber"],
+                    "formula": item["formula"],
+                    "source": item["source"],
+                }
+            )
+
+    matched_skus = []
+    if grp in ("all", "sku_matrix") or sku_filter:
+        for sku in full["skus"]:
+            if sku_filter and sku["sku_code"].upper() != sku_filter:
+                continue
+            if q and not sku_filter and grp == "all":
+                sku_hay = f"{sku['sku_code']} {sku['display_name']} {sku['tactical_role']} {sku['maternal_lifecycle']}".lower()
+                generic_sku_query = any(k in q for k in ("sku", "库存", "毛利", "ltv", "客单", "aov", "医保"))
+                if q not in sku_hay and not generic_sku_query:
+                    continue
+            matched_skus.append(sku)
+
+    return _json(
+        {
+            "filter_applied": {"query": query, "group": grp, "sku_code": sku_filter},
+            "total_params_matched": len(matched_params),
+            "total_skus_matched": len(matched_skus),
+            "modified_param_keys": [p["key"] for p in full["schema"] if p["is_modified"]],
+            "parameters": matched_params,
+            "skus": matched_skus,
+        }
+    )
+
+
+@mcp.tool()
+def update_runtime_config(
+    params_patch: dict[str, Any] | str | None = None,
+    skus_patch: list[dict[str, Any]] | str | None = None,
+    reset_to_defaults: bool = False,
+    dry_run: bool = False,
+) -> str:
+    """
+    [Config & Caliber Center] Live-update runtime thresholds and Momcozy SKU profiles.
+    Persists valid patches to DuckDB and hot-syncs with the Web War-Room process.
+    - params_patch: dict or JSON string, e.g. {"shopify_target_roas": 3.5}.
+    - skus_patch: list or JSON string, e.g. [{"sku_code":"S12_PRO","inventory_rate_pct":93.5}].
+    - reset_to_defaults: restore all scalar parameters and SKU profiles.
+    - dry_run: preview strict validation and before/after diff without persisting.
+    """
+    runtime_config.reload()
+    before_params = runtime_config.get_params()
+    before_skus = runtime_config.get_skus()
+    schema_by_key = {item["key"]: item for item in PARAMETER_SCHEMA}
+
+    if reset_to_defaults:
+        if dry_run:
+            return _json(
+                {
+                    "status": "dry_run_preview",
+                    "action": "reset_all_to_factory_defaults",
+                    "currently_modified_keys": [
+                        k for k, v in before_params.items() if k in schema_by_key and v != schema_by_key[k]["default"]
+                    ],
+                    "persisted": False,
+                }
+            )
+        after_payload = runtime_config.reset_defaults()
+        return _json(
+            {
+                "status": "reset_to_factory_defaults",
+                "params": after_payload["params"],
+                "skus_count": len(after_payload["skus"]),
+            }
+        )
+
+    try:
+        parsed_params = _coerce_json_input(params_patch, dict) or {}
+        parsed_skus = _coerce_json_input(skus_patch, list) or []
+    except (ValueError, json.JSONDecodeError) as exc:
+        return _json({"status": "error", "error": f"Invalid patch payload: {exc}"})
+
+    if not parsed_params and not parsed_skus:
+        return _json(
+            {
+                "status": "no_op",
+                "message": "Provide params_patch, skus_patch, or set reset_to_defaults=True.",
+            }
+        )
+
+    unknown_keys = sorted(k for k in parsed_params if k not in schema_by_key)
+    unknown_skus = sorted(
+        {
+            str(s.get("sku_code", "")).upper() or "<empty>"
+            for s in parsed_skus
+            if str(s.get("sku_code", "")).upper() not in before_skus
+        }
+    )
+    if unknown_keys or unknown_skus:
+        return _json(
+            {
+                "status": "validation_error",
+                "unknown_param_keys": unknown_keys,
+                "unknown_sku_codes": unknown_skus,
+                "hint": "Call get_runtime_config() first to inspect exact parameter keys and SKU codes.",
+            }
+        )
+
+    try:
+        validated_params = runtime_config._validated_scalar_patch(parsed_params)
+        validated_skus_by_code = runtime_config._validated_sku_patch(parsed_skus)
+    except ValueError as exc:
+        return _json({"status": "validation_error", "error": str(exc)})
+
+    changes: list[dict[str, Any]] = []
+    for key, value in validated_params.items():
+        meta = schema_by_key[key]
+        changes.append(
+            {
+                "scope": "parameter",
+                "key": key,
+                "label": meta["label"],
+                "before": before_params[key],
+                "after": value,
+                "unit": meta["unit"],
+            }
+        )
+
+    for row in parsed_skus:
+        code = str(row["sku_code"]).upper()
+        patch = validated_skus_by_code.get(code, {})
+        for field in sorted(patch):
+            if field not in _EDITABLE_SKU_FIELDS:
+                continue
+            changes.append(
+                {
+                    "scope": f"sku:{code}",
+                    "key": field,
+                    "before": before_skus[code][field],
+                    "after": patch[field],
+                }
+            )
+
+    if dry_run:
+        return _json(
+            {
+                "status": "dry_run_preview",
+                "persisted": False,
+                "strict_validation": "passed",
+                "planned_changes": changes,
+                "warnings": [],
+            }
+        )
+
+    try:
+        runtime_config.update(params_patch=validated_params, skus_patch=parsed_skus)
+    except ValueError as exc:
+        return _json({"status": "validation_error", "error": str(exc)})
+
+    check_targets: list[tuple[str, str]] = [("M5", "tiktok_shop"), ("S12_PRO", "amazon_halo"), ("M9", "shopify_dtc")]
+    for row in parsed_skus:
+        code = str(row["sku_code"]).upper()
+        if all(target[0] != code for target in check_targets):
+            check_targets.append((code, "shopify_dtc"))
+
+    gate_impact = []
+    for code, channel in check_targets:
+        gate = evaluate_sku_economics_gate(code, channel)
+        gate_impact.append(
+            {
+                "sku_code": code,
+                "channel": channel,
+                "gate_passed": gate["gate_passed"],
+                "margin_locked": gate["margin_locked"],
+                "inventory_locked": gate["inventory_locked"],
+                "tcpl_anchor_usd": gate["caliber_exec_usd"]["tcpl_anchor_usd"],
+                "prescribed_pivot": gate["prescribed_pivot"],
+            }
+        )
+
+    return _json(
+        {
+            "status": "updated_and_persisted",
+            "persisted_to_duckdb": True,
+            "changes_applied": changes,
+            "warnings": [],
+            "immediate_gate_impact": gate_impact,
+        }
+    )
+
 
 @mcp.tool()
 def import_meta_ads_manager_csv(csv_path: str, daily_budget_usd: float = 1500.0) -> str:
     """
-    [AD-Agent Left-Brain] Import a real Meta Ads Manager exported CSV file (supports English & Chinese headers,
-    UTF-8-BOM/GB18030, USD/CNY/HKD auto-currency conversion, summary-row filtering, and By-Day aggregation),
-    persist into DuckDB, and output full G0-G8 8-Gate Five-Part Action Tickets.
+    [AD-Agent Left-Brain] Import a real Meta Ads Manager CSV export, persist it into DuckDB,
+    and output full G0-G8 8-Gate Five-Part Action Tickets.
     """
     target = Path(csv_path).expanduser().resolve()
     if target.suffix.lower() != ".csv":
@@ -55,7 +311,7 @@ def import_meta_ads_manager_csv(csv_path: str, daily_budget_usd: float = 1500.0)
         daily_budget_usd=daily_budget_usd,
         data_source_meta=report_dict,
     )
-    return json.dumps({"import_report": report_dict, "diagnosis": diag}, ensure_ascii=False, indent=2)
+    return _json({"import_report": report_dict, "diagnosis": diag})
 
 
 @mcp.tool()
@@ -71,7 +327,7 @@ async def ingest_and_analyze_ads(source: str = "seed_csv", csv_path_or_brands: s
     enriched = await enricher.enrich_batch(records)
     rows, telemetry = await classifier.classify_batch(enriched)
     store.save_batch(rows, telemetry, replace=True)
-    return json.dumps(telemetry.__dict__, ensure_ascii=False, indent=2)
+    return _json(telemetry.__dict__)
 
 
 @mcp.tool()
@@ -80,11 +336,8 @@ def check_sku_profit_and_inventory_gate(
     channel: str = "tiktok_shop",
     proposed_discount_pct: float = 0.0,
 ) -> str:
-    """
-    [AD-Agent Left-Brain] Check Momcozy SKU gross margin redlines (e.g. TikTok >=20% & ROAS >=8.0),
-    Amazon 90% inventory stockout lock, and C1-C23 Dual-Caliber (Exec USD vs CEO RMB) unit economics.
-    """
-    return json.dumps(evaluate_sku_economics_gate(sku_code, channel, proposed_discount_pct), ensure_ascii=False, indent=2)
+    """Check SKU gross margin redlines, Amazon inventory lock, and dual-caliber unit economics."""
+    return _json(evaluate_sku_economics_gate(sku_code, channel, proposed_discount_pct))
 
 
 @mcp.tool()
@@ -94,10 +347,7 @@ def plan_tcpl_80_20_testing_slots(
     channel: str = "shopify_dtc",
     active_testing_ads: int = 2,
 ) -> str:
-    """
-    [AD-Agent Left-Brain] Calculate 80/20 Scaling-Testing budget split, max concurrent Testing slots
-    floor((Testing*14)/(2*TCPL)), Day 7 Fair Share kill threshold, and slot-ranked counter-creative queue.
-    """
+    """Calculate Scaling/Testing split, concurrent Testing slots, Day-7 Fair Share, and slot queue."""
     persisted_ads, _ = store.load_meta_performance_ads()
     active_cnt = (
         sum(1 for a in persisted_ads if a.campaign_role == "testing_20")
@@ -111,70 +361,63 @@ def plan_tcpl_80_20_testing_slots(
         active_testing_ads=active_cnt,
         whitespace_opportunities=store.discover_whitespace(),
     )
-    return json.dumps(plan, ensure_ascii=False, indent=2)
+    return _json(plan)
 
 
 @mcp.tool()
 def run_g0_g8_eight_gate_diagnosis(daily_budget_usd: float = 1500.0, simulate_p0_halt: bool = False) -> str:
-    """
-    [AD-Agent Left-Brain] Run G0-G8 funnel tree + 8 write-safety gates (<50 conv sample lock, 24h-72h cooldown,
-    p0-halt circuit breaker) on uploaded Meta Ads Manager data (or the default snapshot), then output standardized Five-Part Action Tickets.
-    """
+    """Run G0-G8 funnel diagnostics and eight write-safety gates on uploaded or default ad data."""
     health = TrackingHealthL0(report_delay_hours=7.5, purchase_eq=3.1) if simulate_p0_halt else TrackingHealthL0()
     persisted_ads, audit_meta = store.load_meta_performance_ads()
-    return json.dumps(
+    return _json(
         generate_8gate_five_part_tickets(
             ads=persisted_ads,
             l0_health=health,
             daily_budget_usd=daily_budget_usd,
             data_source_meta=audit_meta,
-        ),
-        ensure_ascii=False,
-        indent=2,
+        )
     )
 
 
 @mcp.tool()
 def propose_winning_card_to_ad_agent_staging(competitor: str = "Eufy") -> str:
-    """
-    [AD-Agent Governance Bridge] Distill verified maternal counter-strategy into a 9-field Frontmatter
-    Markdown card + Ontology JSON passing kb_audit.py checks, staged safely in data/ad_agent_staging/.
-    """
-    return json.dumps(propose_knowledge_card_to_staging(store=store, competitor=competitor), ensure_ascii=False, indent=2)
+    """Distill verified maternal counter-strategy into a nine-field AD-Agent staging card."""
+    return _json(propose_knowledge_card_to_staging(store=store, competitor=competitor))
 
 
 @mcp.tool()
 async def enrich_video_or_image_ad(media_url: str, media_type: str = "video", context_hint: str = "") -> str:
-    """Extract 0.5s/1.5s/2.8s keyframes + 15s audio via FFmpeg and summarize via Gemini Vision."""
-    return json.dumps(await enricher.inspect_media(media_url, media_type, context_hint), ensure_ascii=False, indent=2)
+    """Extract keyframes/audio through FFmpeg and summarize the media through the configured vision path."""
+    return _json(await enricher.inspect_media(media_url, media_type, context_hint))
 
 
 @mcp.tool()
 def audit_landing_page_mismatches(brand: str = "all") -> str:
-    """Audit landing page leaks (BREAKS_INSURANCE_PATH, BREAKS_OFFER, DEAD_LINK) & FDA risks."""
-    return json.dumps(store.get_mismatches(brand=brand), ensure_ascii=False, indent=2)
+    """Audit landing-page leaks and high-risk claims."""
+    return _json(store.get_mismatches(brand=brand))
 
 
 @mcp.tool()
 def compare_maternal_brands(brand_a: str = "Momcozy", brand_b: str = "Eufy") -> str:
     """Compare longevity-weighted maternal strategy fingerprints between two brands."""
-    return json.dumps(
-        {"brand_a": store.get_brand_fingerprint(brand_a), "brand_b": store.get_brand_fingerprint(brand_b)},
-        ensure_ascii=False,
-        indent=2,
+    return _json(
+        {
+            "brand_a": store.get_brand_fingerprint(brand_a),
+            "brand_b": store.get_brand_fingerprint(brand_b),
+        }
     )
 
 
 @mcp.tool()
 def discover_category_whitespace() -> str:
-    """Rank high-longevity competitor PainPoint x Persona cells where Momcozy is under-indexed."""
-    return json.dumps(store.discover_whitespace(), ensure_ascii=False, indent=2)
+    """Rank competitor PainPoint x Persona cells where Momcozy is under-indexed."""
+    return _json(store.discover_whitespace())
 
 
 @mcp.tool()
 async def push_feishu_dingtalk_alert(dry_run: bool = False) -> str:
-    """Push or preview signed interactive ROAS leak & evergreen radar cards to Feishu/DingTalk."""
-    return json.dumps(await notifier.push_alert(dry_run=dry_run), ensure_ascii=False, indent=2)
+    """Push or preview signed interactive ROAS leak and evergreen radar cards."""
+    return _json(await notifier.push_alert(dry_run=dry_run))
 
 
 if __name__ == "__main__":

@@ -67,6 +67,17 @@ v3.2 turns the long-page war-room into a four-workspace spatial App Shell and ma
 
 The configuration center is an operations-control surface. It changes decision thresholds and economics assumptions, but it does not authorize autonomous ad-account writes.
 
+## v3.2.1 MCP runtime governance extension
+
+v3.2.1 expands the MCP server to 13 tools by exposing runtime configuration as a governed operations surface.
+
+1. **Precision config retrieval**: `get_runtime_config` supports keyword, group, and SKU filtering so agents can inspect exact active values, calibers, formulas, provenance, valid ranges, and modified state without loading the entire configuration payload.
+2. **Auditable config mutation**: `update_runtime_config` accepts native or JSON-encoded patches, supports `dry_run`, rejects unknown keys/SKUs, rejects non-finite and out-of-range values, returns before/after diffs, persists valid changes, and immediately reports sentinel SKU gate impacts.
+3. **Cross-process hot reload**: runtime configuration readers monitor both the DuckDB file and its WAL revision. A change written by the MCP stdio process is visible to the already-running FastAPI war-room process without restarting either process, and vice versa.
+4. **v3.1 import safety preservation**: the MCP Meta CSV importer retains `.csv`-only validation, file existence checks, and the 10MB safety limit.
+
+MCP configuration edits remain decision-support operations. They do not authorize autonomous ad-account writes.
+
 ## v3.0 safety contract
 
 The v3.0 system produces decision support, not autonomous ad-account writes. Any actual campaign write operation requires explicit human approval and independent account-platform verification.

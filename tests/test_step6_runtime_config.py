@@ -95,3 +95,52 @@ def test_v32_frontend_keeps_xss_helpers_and_unmeasured_metric_semantics():
     assert "meta-dropzone" in html
     assert "drawer-body" in html
     assert ".app-shell" in css
+
+def test_runtime_config_hot_syncs_cross_process_duckdb_writes(tmp_path: Path):
+    db_file = str(tmp_path / "cfg_hot_sync.duckdb")
+    writer = RuntimeConfigManager(db_path=db_file)
+    reader = RuntimeConfigManager(db_path=db_file)
+    assert reader.get_params()["usd_to_rmb_fx"] == 7.2
+
+    writer.update(params_patch={"usd_to_rmb_fx": 7.31})
+    assert reader.get_params()["usd_to_rmb_fx"] == 7.31
+
+
+def test_mcp_get_and_update_runtime_config_tools(preserve_runtime_config):
+    import json
+    from mcp_server import get_runtime_config, update_runtime_config
+
+    q_res = json.loads(get_runtime_config(query="TCPL"))
+    assert q_res["total_params_matched"] >= 2
+    assert any(p["key"] == "tcpl_slot_window_days" and p["formula"] for p in q_res["parameters"])
+
+    bad_res = json.loads(update_runtime_config(params_patch={"non_existent_key": 1.0}))
+    assert bad_res["status"] == "validation_error"
+    assert "non_existent_key" in bad_res["unknown_param_keys"]
+
+    range_res = json.loads(update_runtime_config(params_patch={"shopify_target_roas": 99.0}, dry_run=True))
+    assert range_res["status"] == "validation_error"
+
+    before_inventory = json.loads(get_runtime_config(sku_code="S12_PRO"))["skus"][0]["inventory_rate_pct"]
+    dry = json.loads(
+        update_runtime_config(
+            params_patch={"shopify_target_roas": 3.4},
+            skus_patch=[{"sku_code": "S12_PRO", "inventory_rate_pct": 94.0}],
+            dry_run=True,
+        )
+    )
+    assert dry["status"] == "dry_run_preview"
+    assert dry["strict_validation"] == "passed"
+    assert len(dry["planned_changes"]) == 2
+    assert json.loads(get_runtime_config(sku_code="S12_PRO"))["skus"][0]["inventory_rate_pct"] == before_inventory
+
+    live = json.loads(
+        update_runtime_config(
+            params_patch={"shopify_target_roas": 3.4, "tiktok_min_margin_pct": 16.0},
+            skus_patch=[{"sku_code": "S12_PRO", "inventory_rate_pct": 94.0}],
+        )
+    )
+    assert live["status"] == "updated_and_persisted"
+    impact_by_sku = {item["sku_code"]: item for item in live["immediate_gate_impact"]}
+    assert impact_by_sku["S12_PRO"]["inventory_locked"] is False
+    assert impact_by_sku["M5"]["margin_locked"] is False

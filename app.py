@@ -48,7 +48,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="AD-Growth v3.2: Momcozy 100x Executive War-Room & Parameter Config Center",
-    version="3.2.0",
+    version="3.2.1",
     lifespan=lifespan,
 )
 
