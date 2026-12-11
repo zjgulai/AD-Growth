@@ -351,3 +351,31 @@ tr:hover td { background: rgba(255,255,255,0.02); }
   .war-grid, .cfg-grid { grid-template-columns: 1fr; }
   .hud-strip { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* v3.3 Scenario Presets Deck */
+    .presets-deck {
+      background: linear-gradient(135deg, rgba(56,189,248,0.06), rgba(255,77,132,0.06));
+      border: 1px solid rgba(56,189,248,0.22); border-radius: 14px; padding: 16px 18px; margin-bottom: 18px;
+    }
+    .presets-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+    .preset-card {
+      background: rgba(9, 13, 22, 0.9); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 15px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+      transition: all 0.16s ease;
+    }
+    .preset-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+    .preset-card.active {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 1px rgba(255,77,132,0.45), 0 8px 26px rgba(255,77,132,0.16);
+      background: linear-gradient(180deg, rgba(255,77,132,0.09), rgba(9,13,22,0.95));
+    }
+    .preset-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .preset-pill {
+      font-family: var(--mono); font-size: 10.5px; padding: 2px 7px; border-radius: 5px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: #cbd5e1;
+    }
+    .preset-save-bar {
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px;
+      padding-top: 12px; border-top: 1px dashed var(--border);
+    }
+    @media (max-width: 1180px) { .presets-grid { grid-template-columns: 1fr; } }

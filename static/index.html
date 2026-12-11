@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AD-Growth v3.2 · Momcozy 跨境母婴双脑增长指挥舱</title>
+  <title>AD-Growth v3.3 · Momcozy 跨境母婴双脑增长指挥舱</title>
   <link rel="stylesheet" href="/static/warroom.css" />
 </head>
 <body>
@@ -16,7 +16,7 @@
         <div class="brand-orb">M</div>
         <div>
           <div class="brand-name">Momcozy AD-Growth</div>
-          <div class="brand-ver">v3.2 DUAL-BRAIN OS</div>
+          <div class="brand-ver">v3.3 SCENARIO OS</div>
         </div>
       </div>
 
@@ -54,7 +54,7 @@
         <span class="dot-live"></span>
         <div>
           <div style="font-weight:700;color:#ecfdf5;">双脑引擎实时联动</div>
-          <div style="font-size:10.5px;color:var(--text-dim);">DuckDB + FastMCP 11 Tools</div>
+          <div style="font-size:10.5px;color:var(--text-dim);">DuckDB + FastMCP 17 Tools</div>
         </div>
       </div>
       <div style="padding:0 6px;font-family:var(--mono);font-size:10.5px;color:var(--text-muted);">
@@ -79,6 +79,7 @@
           📊 上传 Meta 表现 CSV
           <input type="file" accept=".csv" style="display:none" onchange="uploadMetaPerformanceCSV(event)" />
         </label>
+        <button class="btn cyan" id="header-preset-pill" onclick="switchView('config', document.getElementById('nav-config'))">🎛️ 日常稳健模式</button>
         <button class="btn cyan" onclick="switchView('config', document.getElementById('nav-config'))">⚙️ 参数与公式配置</button>
       </div>
     </header>
@@ -304,9 +305,37 @@
             </div>
           </div>
 
+<!-- v3.3 Business Scenario Presets Deck -->
+          <div class="presets-deck">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <div style="font-size:14px;font-weight:800;display:flex;align-items:center;gap:8px;">
+                  <span>🎛️ 经营场景配置预设 (Business Scenario Presets)</span>
+                  <span class="badge b-cyan" id="cfg-active-preset-pill">当前：日常稳健模式</span>
+                </div>
+                <div style="font-size:12px;color:var(--text-dim);margin-top:2px;">
+                  一键在三大母婴投放场景间切换（切换内置预设自动保留真实 SKU 库存数据），或将当前参数另存为团队复用预设，与 Cursor/Claude MCP 实时同步。
+                </div>
+              </div>
+            </div>
+
+            <div class="presets-grid" id="presets-grid"></div>
+
+            <div class="preset-save-bar">
+              <strong style="font-size:12px;color:var(--cyan);">⭐ 将当前参数另存为自定义预设：</strong>
+              <input type="text" id="new-preset-name" placeholder="预设名称（如：母亲节大促冲刺）" style="min-width:210px;" />
+              <input type="text" id="new-preset-desc" placeholder="场景说明（可选）" style="flex:1;min-width:200px;" />
+              <label style="font-size:12px;color:var(--text-dim);display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+                <input type="checkbox" id="new-preset-skus" checked style="width:15px;height:15px;" />
+                含 6 大 SKU 快照
+              </label>
+              <button class="btn primary" onclick="saveCurrentAsCustomPreset()">➕ 保存自定义预设</button>
+            </div>
+          </div>
+
           <div class="cfg-toolbar">
             <input type="text" class="cfg-search" id="cfg-search" placeholder="🔍 搜索参数名、变量 Key、口径或公式（如：TCPL、毛利、频次、EQ、库存、ROAS）..." oninput="renderConfigCards()" />
-            <div class="tag" id="cfg-count-tag">共 34 项核心规则参数 + 6 大母婴 SKU 货盘账本</div>
+            <div class="tag" id="cfg-count-tag">共 43 项核心规则参数 + 3 大经营场景预设 + 6 大母婴 SKU 货盘账本</div>
           </div>
 
           <div class="cfg-group-nav" id="cfg-group-nav">

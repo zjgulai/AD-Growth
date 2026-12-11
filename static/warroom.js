@@ -406,6 +406,7 @@ let caliberMode = "ceo_rmb";
     runtimeConfigData.skus.forEach(s => { draftSkus[s.sku_code] = { ...s }; });
     populateSkuDropdown(runtimeConfigData.skus);
     document.getElementById("nav-cfg-badge").textContent = `${runtimeConfigData.schema.length} 项`;
+    renderPresetsDeck();
     renderConfigCards();
     renderSkuConfigTable();
     updateDirtyDock();
@@ -553,6 +554,7 @@ let caliberMode = "ceo_rmb";
     draftSkus = {};
     runtimeConfigData.skus.forEach(s => { draftSkus[s.sku_code] = { ...s }; });
     populateSkuDropdown(runtimeConfigData.skus);
+    renderPresetsDeck();
     renderConfigCards();
     renderSkuConfigTable();
     updateDirtyDock();
@@ -686,6 +688,122 @@ let caliberMode = "ceo_rmb";
     const f = e.dataTransfer.files[0];
     if (f) uploadMetaFileObject(f);
   });
+
+// ==================== v3.3 SCENARIO PRESETS LOGIC ====================
+  function renderPresetsDeck() {
+    if (!runtimeConfigData || !runtimeConfigData.presets) return;
+    const activeName = runtimeConfigData.active_preset_name || "自定义微调中";
+    const pill = document.getElementById("cfg-active-preset-pill");
+    if (pill) pill.textContent = `当前生效：${activeName}`;
+    const hdrPill = document.getElementById("header-preset-pill");
+    if (hdrPill) hdrPill.textContent = `🎛️ ${activeName}`;
+
+    const grid = document.getElementById("presets-grid");
+    if (!grid) return;
+    grid.innerHTML = runtimeConfigData.presets.map(p => {
+      const activeBadge = p.is_active ? `<span class="badge b-green">● 生效中</span>` : `<span class="badge b-cyan">${escapeHtml(p.badge)}</span>`;
+      const delBtn = p.is_builtin
+        ? ""
+        : `<button class="btn" style="padding:5px 9px;font-size:11px;color:#fda4af;" onclick="deleteCustomPresetUI('${jsStr(p.preset_id)}','${jsStr(p.name)}')">🗑️ 删除</button>`;
+      return `<div class="preset-card ${p.is_active ? 'active' : ''}">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:13.5px;color:#fff;">${escapeHtml(p.name)}</strong>
+            ${activeBadge}
+          </div>
+          <div style="font-size:11.5px;color:var(--text-dim);line-height:1.5;margin-bottom:9px;">${escapeHtml(p.description)}</div>
+          <div class="preset-pills">
+            ${(p.highlights || []).map(h => `<span class="preset-pill">${escapeHtml(h)}</span>`).join("")}
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
+          <button class="btn ${p.is_active ? '' : 'primary'}" style="flex:1;justify-content:center;padding:6px 10px;font-size:11.5px;"
+                  onclick="applyPresetUI('${jsStr(p.preset_id)}')">
+            ${p.is_active ? '✓ 当前正在使用' : '⚡ 一键切换至此模式'}
+          </button>
+          ${delBtn}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  async function applyPresetUI(presetId) {
+    const resp = await fetch("/api/runtime-config/presets/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preset_id: presetId, dry_run: false })
+    });
+    const res = await resp.json();
+    if (!resp.ok) {
+      showToast("❌ 切换失败: " + (res.error || "未知错误"));
+      return;
+    }
+    runtimeConfigData = res.payload;
+    draftParams = { ...runtimeConfigData.params };
+    draftSkus = {};
+    runtimeConfigData.skus.forEach(s => { draftSkus[s.sku_code] = { ...s }; });
+    populateSkuDropdown(runtimeConfigData.skus);
+    renderPresetsDeck();
+    renderConfigCards();
+    renderSkuConfigTable();
+    updateDirtyDock();
+    await refreshLeftBrain();
+    showToast(`⚡ 已切换至「${res.preset_name}」（变更 ${res.changes_applied.length} 项参数并全局生效）`);
+  }
+
+  async function saveCurrentAsCustomPreset() {
+    const nameEl = document.getElementById("new-preset-name");
+    const descEl = document.getElementById("new-preset-desc");
+    const skuChk = document.getElementById("new-preset-skus");
+    const name = (nameEl.value || "").trim();
+    if (!name) {
+      showToast("⚠️ 请先输入自定义预设名称");
+      nameEl.focus();
+      return;
+    }
+    const resp = await fetch("/api/runtime-config/presets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: name,
+        description: (descEl.value || "").trim(),
+        include_skus: !!skuChk.checked,
+        params: draftParams,
+        skus: Object.values(draftSkus)
+      })
+    });
+    const res = await resp.json();
+    if (!resp.ok) {
+      showToast("❌ 保存失败: " + (res.error || "未知错误"));
+      return;
+    }
+    nameEl.value = "";
+    descEl.value = "";
+    runtimeConfigData = res.payload;
+    draftParams = { ...runtimeConfigData.params };
+    draftSkus = {};
+    runtimeConfigData.skus.forEach(s => { draftSkus[s.sku_code] = { ...s }; });
+    populateSkuDropdown(runtimeConfigData.skus);
+    renderPresetsDeck();
+    renderConfigCards();
+    renderSkuConfigTable();
+    updateDirtyDock();
+    await refreshLeftBrain();
+    showToast(`⭐ 已保存并激活自定义预设「${res.name}」`);
+  }
+
+  async function deleteCustomPresetUI(presetId, presetName) {
+    if (!confirm(`确认删除自定义预设「${presetName}」吗？`)) return;
+    const resp = await fetch(`/api/runtime-config/presets/${encodeURIComponent(presetId)}`, { method: "DELETE" });
+    const res = await resp.json();
+    if (!resp.ok) {
+      showToast("❌ 删除失败: " + (res.error || "内置预设不可删除"));
+      return;
+    }
+    runtimeConfigData = res.payload;
+    renderPresetsDeck();
+    showToast(`🗑️ 已删除自定义预设「${presetName}」`);
+  }
 
   // Boot sequence: load live config first so all dropdowns & formulas mirror active runtime state
   (async function boot() {

@@ -47,8 +47,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v3.2: Momcozy 100x Executive War-Room & Parameter Config Center",
-    version="3.2.1",
+    title="AD-Growth v3.3: Momcozy Scenario Presets War-Room & Runtime Config Center",
+    version="3.3.0",
     lifespan=lifespan,
 )
 
@@ -87,6 +87,20 @@ class RuntimeConfigPatch(BaseModel):
     skus: list[dict[str, Any]] | None = None
 
 
+class PresetApplyRequest(BaseModel):
+    preset_id: str
+    dry_run: bool = False
+
+
+class PresetSaveRequest(BaseModel):
+    name: str
+    description: str = ""
+    include_skus: bool = True
+    preset_id: str = ""
+    params: dict[str, Any] | None = None
+    skus: list[dict[str, Any]] | None = None
+
+
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(BASE_DIR / "static" / "index.html")
@@ -110,6 +124,46 @@ async def api_put_runtime_config(patch: RuntimeConfigPatch):
 @app.post("/api/runtime-config/reset")
 async def api_reset_runtime_config():
     return runtime_config.reset_defaults()
+
+
+@app.get("/api/runtime-config/presets")
+async def api_list_presets():
+    return {"active_preset_id": runtime_config.get_active_preset_id(), "presets": runtime_config.list_presets()}
+
+
+@app.post("/api/runtime-config/presets/apply")
+async def api_apply_preset(req: PresetApplyRequest):
+    try:
+        return runtime_config.apply_preset(preset_id=req.preset_id, dry_run=req.dry_run)
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.post("/api/runtime-config/presets")
+async def api_save_custom_preset(req: PresetSaveRequest):
+    try:
+        return runtime_config.save_custom_preset(
+            name=req.name,
+            description=req.description,
+            include_skus=req.include_skus,
+            preset_id=req.preset_id,
+            params_override=req.params,
+            skus_override=req.skus,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.delete("/api/runtime-config/presets/{preset_id}")
+async def api_delete_custom_preset(preset_id: str):
+    try:
+        return runtime_config.delete_custom_preset(preset_id)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=403)
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
 
 
 @app.get("/api/stream-category")
@@ -301,5 +355,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v3.2 Executive War-Room running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v3.3 Scenario Presets War-Room running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

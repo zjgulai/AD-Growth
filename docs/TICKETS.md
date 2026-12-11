@@ -39,3 +39,7 @@ source: human+ai
 | AG-504 | P0 | `app.py`, `static/index.html` | Four-workspace glass war-room, drag-and-drop CSV, slide-over inspector, config UI | Done |
 | AG-505 | P1 | `tests/test_step6_runtime_config.py` | Runtime persistence, validation, live recalculation, dynamic FX, and frontend safety tests | Done |
 | AG-601 | P1 | `mcp_server.py`, `ad_growth/runtime_config.py` | Thirteen-tool MCP runtime governance, dry-run audit, and cross-process hot reload | Done |
+| AG-701 | P0 | `ad_growth/runtime_config.py`, `ad_growth/parameter_schema.py` | Three built-in maternal scenario presets, custom preset CRUD, SKU-preservation invariant, DuckDB persistence and hot sync | Done |
+| AG-702 | P0 | `app.py`, `mcp_server.py` | Scenario preset REST endpoints and 17-tool MCP governance surface | Done |
+| AG-703 | P0 | `static/index.html`, `static/warroom.css`, `static/warroom.js` | Preset card wall, active-scenario header pill, custom save/delete workflow in split frontend architecture | Done |
+| AG-704 | P1 | `tests/test_step7_presets.py` | Built-in switching, inventory preservation, custom preset CRUD, validation, MCP end-to-end regression tests | Done |

@@ -1,6 +1,6 @@
 """
-Momcozy AD-Growth v3.2.1 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
-Exposes 13 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Momcozy AD-Growth v3.3 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
+Exposes 17 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -26,7 +26,7 @@ from ad_growth.notifier import GrowthAlertNotifier
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v3.2.1")
+mcp = FastMCP("Momcozy-AD-Growth-v3.3")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
@@ -61,6 +61,137 @@ def _coerce_json_input(raw: Any, expected_type: type) -> Any:
 
 def _json(payload: Any) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
+
+
+def _sentinel_gate_impact() -> list[dict[str, Any]]:
+    out = []
+    for code, channel in [("M5", "tiktok_shop"), ("S12_PRO", "amazon_halo"), ("M9", "shopify_dtc")]:
+        gate = evaluate_sku_economics_gate(code, channel)
+        out.append(
+            {
+                "sku_code": code,
+                "channel": channel,
+                "gate_passed": gate["gate_passed"],
+                "margin_locked": gate["margin_locked"],
+                "inventory_locked": gate["inventory_locked"],
+                "tcpl_anchor_usd": gate["caliber_exec_usd"]["tcpl_anchor_usd"],
+                "prescribed_pivot": gate["prescribed_pivot"],
+            }
+        )
+    return out
+
+
+@mcp.tool()
+def list_config_presets() -> str:
+    """
+    [Scenario Presets] List built-in maternal business scenario presets and user-saved custom presets,
+    including active status, descriptions, highlights, includes_skus flag, and diffs vs factory defaults.
+    """
+    presets = runtime_config.list_presets()
+    summary = [
+        {
+            "preset_id": item["preset_id"],
+            "name": item["name"],
+            "badge": item["badge"],
+            "is_builtin": item["is_builtin"],
+            "is_active": item["is_active"],
+            "includes_skus": item["includes_skus"],
+            "description": item["description"],
+            "highlights": item["highlights"],
+            "diff_vs_default": item["diff_vs_default"],
+        }
+        for item in presets
+    ]
+    return _json(
+        {
+            "active_preset_id": runtime_config.get_active_preset_id(),
+            "total_presets": len(summary),
+            "presets": summary,
+        }
+    )
+
+
+@mcp.tool()
+def apply_config_preset(preset_id: str, dry_run: bool = False) -> str:
+    """
+    [Scenario Presets] Apply daily_steady, peak_promo_scale, tiktok_profit_defense, or a custom preset.
+    Built-in presets update scalar operating thresholds while preserving the live SKU inventory/AOV ledger.
+    dry_run=True returns the exact before/after parameter diff without persisting.
+    """
+    try:
+        result = runtime_config.apply_preset(preset_id=preset_id, dry_run=dry_run)
+    except KeyError as exc:
+        return _json(
+            {
+                "status": "not_found",
+                "error": str(exc),
+                "available_preset_ids": [item["preset_id"] for item in runtime_config.list_presets()],
+            }
+        )
+    except ValueError as exc:
+        return _json({"status": "validation_error", "error": str(exc)})
+
+    if dry_run:
+        return _json(result)
+    return _json(
+        {
+            "status": result["status"],
+            "preset_id": result["preset_id"],
+            "preset_name": result["preset_name"],
+            "changes_applied": result["changes_applied"],
+            "skus_restored_from_preset": result["skus_restored_from_preset"],
+            "immediate_gate_impact": _sentinel_gate_impact(),
+        }
+    )
+
+
+@mcp.tool()
+def save_custom_preset(
+    name: str,
+    description: str = "",
+    include_skus: bool = True,
+    params_patch: dict[str, Any] | str | None = None,
+    skus_patch: list[dict[str, Any]] | str | None = None,
+) -> str:
+    """
+    [Scenario Presets] Save the active runtime configuration as a reusable custom preset.
+    Optionally apply params_patch / skus_patch first, then freeze the resulting state.
+    include_skus controls whether the 6-SKU economics snapshot is stored inside the preset.
+    """
+    try:
+        parsed_params = _coerce_json_input(params_patch, dict)
+        parsed_skus = _coerce_json_input(skus_patch, list)
+        saved = runtime_config.save_custom_preset(
+            name=name,
+            description=description,
+            include_skus=include_skus,
+            params_override=parsed_params,
+            skus_override=parsed_skus,
+        )
+    except (ValueError, json.JSONDecodeError) as exc:
+        return _json({"status": "error", "error": str(exc)})
+    return _json(
+        {
+            "status": saved["status"],
+            "preset_id": saved["preset_id"],
+            "name": saved["name"],
+            "includes_skus": saved["includes_skus"],
+            "created_at": saved["created_at"],
+            "immediate_gate_impact": _sentinel_gate_impact(),
+        }
+    )
+
+
+@mcp.tool()
+def delete_custom_preset(preset_id: str) -> str:
+    """
+    [Scenario Presets] Delete a user-created custom preset. Built-in presets are protected.
+    """
+    try:
+        result = runtime_config.delete_custom_preset(preset_id)
+        return _json({"status": result["status"], "preset_id": result["preset_id"]})
+    except (ValueError, KeyError) as exc:
+        return _json({"status": "error", "error": str(exc)})
 
 
 @mcp.tool()
@@ -120,6 +251,8 @@ def get_runtime_config(query: str = "", group: str = "all", sku_code: str = "") 
     return _json(
         {
             "filter_applied": {"query": query, "group": grp, "sku_code": sku_filter},
+            "active_preset_id": full.get("active_preset_id"),
+            "active_preset_name": full.get("active_preset_name"),
             "total_params_matched": len(matched_params),
             "total_skus_matched": len(matched_skus),
             "modified_param_keys": [p["key"] for p in full["schema"] if p["is_modified"]],

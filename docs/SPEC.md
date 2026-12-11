@@ -78,6 +78,19 @@ v3.2.1 expands the MCP server to 13 tools by exposing runtime configuration as a
 
 MCP configuration edits remain decision-support operations. They do not authorize autonomous ad-account writes.
 
+
+## v3.3 maternal business scenario presets extension
+
+v3.3 turns the runtime configuration center into a scenario-level operating system.
+
+1. **Built-in scenario presets**: `daily_steady` preserves factory baselines; `peak_promo_scale` relaxes front-end acquisition thresholds, concentrates 85% of budget in Scaling, compresses testing/graduation windows to 7 days, shortens cooldown to 12h, and raises the inventory lock to 92%; `tiktok_profit_defense` raises TikTok target ROAS to 9.0x, net margin to 22%, stop-loss ROAS to 1.8x, tightens the spend trigger to 1.2× TCPL, and raises the 3-second hook benchmark to 28%.
+2. **SKU preservation invariant**: built-in presets update scalar rule/risk-threshold parameters only. They must not overwrite real SKU inventory, AOV, margin, LTV, halo, or insurance data. Custom presets may optionally include the six-SKU economics snapshot and restore it when reapplied.
+3. **Custom preset CRUD**: users can save the currently effective parameters as a named custom preset, optionally with a SKU snapshot, list active/inactive state, delete custom presets, and are prevented from deleting built-ins. Presets persist in DuckDB and participate in the same cross-process hot-sync surface as runtime configuration.
+4. **Governed interfaces**: the war-room exposes a preset card wall, active-scenario header pill, one-click apply, and custom save/delete controls. FastAPI exposes list/apply/save/delete endpoints. MCP expands to 17 tools through `list_config_presets`, `apply_config_preset`, `save_custom_preset`, and `delete_custom_preset`.
+5. **Validation preservation**: preset creation and application continue to reject unknown keys, unknown SKUs, non-finite values, and out-of-range values. The v3.1 CSV safety contract, unmeasured funnel semantics, and v3.2 learning-lock/L4 priority ordering remain unchanged.
+
+Scenario presets remain decision-support configuration. They do not authorize autonomous ad-account writes.
+
 ## v3.0 safety contract
 
 The v3.0 system produces decision support, not autonomous ad-account writes. Any actual campaign write operation requires explicit human approval and independent account-platform verification.
