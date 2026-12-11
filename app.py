@@ -19,6 +19,7 @@ from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_
 from ad_growth.kb_bridge import check_ad_agent_bridge_status, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
+from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health, parse_third_party_orders_csv, reconcile_meta_vs_real_orders
 from ad_growth.notifier import GrowthAlertNotifier
 from ad_growth.report_exporter import build_weekly_executive_snapshot
 from ad_growth.runtime_config import runtime_config
@@ -48,8 +49,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v3.5: Momcozy Cross-Repo AD-Agent Governance War-Room",
-    version="3.5.0",
+    title="AD-Growth v3.6: Momcozy Real Order Reconciliation War-Room",
+    version="3.6.0",
     lifespan=lifespan,
 )
 
@@ -229,11 +230,16 @@ async def api_upload_meta_csv(
 
     report_dict = {"mode": "uploaded_meta_csv", **asdict(report)}
     store.save_meta_performance_ads(perf_rows, report_dict)
+    health, live_rec = build_live_l0_health(store)
+    if live_rec is not None:
+        store.save_l0_reconciliation(live_rec)
     diagnosis = generate_8gate_five_part_tickets(
         ads=perf_rows,
+        l0_health=health,
         daily_budget_usd=daily_budget_usd,
         data_source_meta=report_dict,
     )
+    diagnosis["l0_reconciliation"] = live_rec
     return {"status": "ok", "import_report": report_dict, "diagnosis": diagnosis}
 
 
@@ -289,21 +295,77 @@ async def api_slot_scheduler(req: SlotPlanRequest):
 
 @app.post("/api/v3-diagnose")
 async def api_v3_diagnose(req: DiagnosisRequest):
-    if req.simulate_p0_halt:
-        health = TrackingHealthL0(report_delay_hours=7.5, purchase_eq=3.1, order_discrepancy_pct=36.0)
-    else:
-        health = TrackingHealthL0(
-            purchase_eq=req.purchase_eq if req.purchase_eq is not None else 8.4,
-            report_delay_hours=req.report_delay_hours if req.report_delay_hours is not None else 1.1,
-            order_discrepancy_pct=req.order_discrepancy_pct if req.order_discrepancy_pct is not None else 7.5,
-        )
+    health, live_rec = build_live_l0_health(
+        store=store,
+        simulate_p0_halt=req.simulate_p0_halt,
+        purchase_eq=req.purchase_eq,
+        report_delay_hours=req.report_delay_hours,
+        order_discrepancy_pct=req.order_discrepancy_pct,
+    )
     persisted_ads, audit_meta = store.load_meta_performance_ads()
-    return generate_8gate_five_part_tickets(
+    diag = generate_8gate_five_part_tickets(
         ads=persisted_ads,
         l0_health=health,
         daily_budget_usd=req.daily_budget_usd,
         data_source_meta=audit_meta,
     )
+    diag["l0_reconciliation"] = live_rec
+    return diag
+
+
+@app.post("/api/upload-orders-csv")
+async def api_upload_orders_csv(
+    file: UploadFile = File(...),
+    platform: str = Query("auto", description="auto | shopify | amazon | erp_generic"),
+    scope: str = Query("auto", description="auto | all_paid | meta_utm_only"),
+    daily_budget_usd: float = Query(1500.0),
+):
+    filename = file.filename or "orders.csv"
+    if not filename.lower().endswith(".csv"):
+        return JSONResponse({"error": "订单对账仅支持 .csv 文件"}, status_code=400)
+    # Check the spooled upload size before materializing it in memory.
+    file.file.seek(0, 2)
+    upload_size = file.file.tell()
+    file.file.seek(0)
+    if upload_size > MAX_ORDER_CSV_BYTES:
+        return JSONResponse({"error": "订单 CSV 文件超过 10MB 安全上限，请拆分时间范围后重新导出"}, status_code=400)
+    raw_bytes = await file.read()
+    try:
+        erp_snap = parse_third_party_orders_csv(raw_bytes, filename=filename, platform=platform, attribution_scope=scope)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    persisted_ads, audit_meta = store.load_meta_performance_ads()
+    store.save_l0_reconciliation(reconcile_meta_vs_real_orders(erp_snap, persisted_ads))
+    health, live_rec = build_live_l0_health(store)
+    diag = generate_8gate_five_part_tickets(ads=persisted_ads, l0_health=health, daily_budget_usd=daily_budget_usd, data_source_meta=audit_meta)
+    diag["l0_reconciliation"] = live_rec
+    return {"status": "ok", "reconciliation": live_rec, "diagnosis": diag}
+
+
+@app.get("/api/l0-reconciliation")
+async def api_get_l0_reconciliation():
+    _, live_rec = build_live_l0_health(store)
+    return {"connected": live_rec is not None, "reconciliation": live_rec}
+
+
+@app.post("/api/reset-orders-reconciliation")
+async def api_reset_orders_reconciliation():
+    store.clear_l0_reconciliation()
+    return {"status": "cleared_to_default_l0"}
+
+
+@app.get("/api/sample-orders-csv")
+async def api_sample_orders_csv(sample: str = Query("shopify_broken", description="shopify_healthy | shopify_broken | amazon_broken")):
+    mapping = {
+        "shopify_healthy": "sample_shopify_orders_healthy.csv",
+        "shopify_broken": "sample_shopify_orders_broken_g2.csv",
+        "amazon_broken": "sample_amazon_orders_broken_g2.csv",
+    }
+    fname = mapping.get(sample)
+    if not fname:
+        return JSONResponse({"error": "unknown order sample"}, status_code=404)
+    target = BASE_DIR / "data" / fname
+    return PlainTextResponse(target.read_text(encoding="utf-8"), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{fname}"'})
 
 
 @app.get("/api/ad-agent-bridge/status")
@@ -397,5 +459,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v3.5 Cross-Repo AD-Agent War-Room running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v3.6 Real Order Reconciliation War-Room running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

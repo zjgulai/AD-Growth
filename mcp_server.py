@@ -1,6 +1,6 @@
 """
-Momcozy AD-Growth v3.5 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
-Exposes 19 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Momcozy AD-Growth v3.6 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
+Exposes 20 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -22,12 +22,13 @@ from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_
 from ad_growth.kb_bridge import check_ad_agent_bridge_status as bridge_status_lookup, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
+from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health, parse_third_party_orders_csv, reconcile_meta_vs_real_orders
 from ad_growth.notifier import GrowthAlertNotifier
 from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v3.5")
+mcp = FastMCP("Momcozy-AD-Growth-v3.6")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
@@ -468,12 +469,17 @@ def import_meta_ads_manager_csv(csv_path: str, daily_budget_usd: float = 1500.0)
     )
     report_dict = {"mode": "uploaded_meta_csv", **asdict(report)}
     store.save_meta_performance_ads(perf_rows, report_dict)
+    health, live_rec = build_live_l0_health(store)
+    if live_rec is not None:
+        store.save_l0_reconciliation(live_rec)
     diag = generate_8gate_five_part_tickets(
         ads=perf_rows,
+        l0_health=health,
         daily_budget_usd=daily_budget_usd,
         data_source_meta=report_dict,
     )
-    return _json({"import_report": report_dict, "diagnosis": diag})
+    diag["l0_reconciliation"] = live_rec
+    return _json({"import_report": report_dict, "l0_reconciliation": live_rec, "diagnosis": diag})
 
 
 @mcp.tool()
@@ -528,17 +534,54 @@ def plan_tcpl_80_20_testing_slots(
 
 @mcp.tool()
 def run_g0_g8_eight_gate_diagnosis(daily_budget_usd: float = 1500.0, simulate_p0_halt: bool = False) -> str:
-    """Run G0-G8 funnel diagnostics and eight write-safety gates on uploaded or default ad data."""
-    health = TrackingHealthL0(report_delay_hours=7.5, purchase_eq=3.1) if simulate_p0_halt else TrackingHealthL0()
+    """Run G0-G8 funnel diagnostics using the latest persisted real Shopify/Amazon L0 G2 reconciliation."""
+    health, live_rec = build_live_l0_health(store, simulate_p0_halt=simulate_p0_halt)
     persisted_ads, audit_meta = store.load_meta_performance_ads()
-    return _json(
-        generate_8gate_five_part_tickets(
-            ads=persisted_ads,
-            l0_health=health,
-            daily_budget_usd=daily_budget_usd,
-            data_source_meta=audit_meta,
-        )
+    diag = generate_8gate_five_part_tickets(
+        ads=persisted_ads,
+        l0_health=health,
+        daily_budget_usd=daily_budget_usd,
+        data_source_meta=audit_meta,
     )
+    diag["l0_reconciliation"] = live_rec
+    return _json(diag)
+
+
+@mcp.tool()
+def reconcile_third_party_orders_csv(
+    csv_path: str = "",
+    platform: str = "auto",
+    scope: str = "auto",
+    daily_budget_usd: float = 1500.0,
+    reset: bool = False,
+) -> str:
+    """
+    [L0 Tracking Gate G2] Reconcile a local Shopify/Amazon orders CSV against Meta attributed orders.
+    Deduplicates multi-line orders, strips cancelled/refunded rows, persists DuckDB evidence, and triggers
+    P0-HALT when discrepancy exceeds the live runtime threshold. reset=True clears stored reconciliation.
+    """
+    if reset:
+        store.clear_l0_reconciliation()
+        return _json({"status": "cleared_to_default_l0"})
+    if not csv_path:
+        _, live_rec = build_live_l0_health(store)
+        return _json({"connected": live_rec is not None, "reconciliation": live_rec})
+    target = Path(csv_path).expanduser().resolve()
+    try:
+        if target.suffix.lower() != ".csv":
+            raise ValueError("Only .csv Shopify/Amazon order exports may be reconciled")
+        if not target.is_file():
+            raise ValueError(f"CSV file not found: {target}")
+        if target.stat().st_size > MAX_ORDER_CSV_BYTES:
+            raise ValueError("Order CSV exceeds the 10MB safety limit; split the export by date range")
+        erp_snap = parse_third_party_orders_csv(target.read_bytes(), filename=target.name, platform=platform, attribution_scope=scope)
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
+    persisted_ads, audit_meta = store.load_meta_performance_ads()
+    store.save_l0_reconciliation(reconcile_meta_vs_real_orders(erp_snap, persisted_ads))
+    health, live_rec = build_live_l0_health(store)
+    diag = generate_8gate_five_part_tickets(ads=persisted_ads, l0_health=health, daily_budget_usd=daily_budget_usd, data_source_meta=audit_meta)
+    return _json({"status": "reconciled", "reconciliation": live_rec, "l0_gate": diag["l0_gate"], "tickets": diag["tickets"]})
 
 
 @mcp.tool()

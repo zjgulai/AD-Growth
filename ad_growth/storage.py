@@ -97,8 +97,26 @@ class AdGrowthStore:
                     audit_id INTEGER PRIMARY KEY,
                     report_json VARCHAR
                 );
+                CREATE TABLE IF NOT EXISTS l0_reconciliation (
+                    rec_id INTEGER PRIMARY KEY,
+                    report_json VARCHAR
+                );
                 """
             )
+
+    def save_l0_reconciliation(self, report_dict: dict[str, Any]) -> None:
+        with self._conn() as con:
+            con.execute("DELETE FROM l0_reconciliation WHERE rec_id = 1;")
+            con.execute("INSERT INTO l0_reconciliation VALUES (1, ?)", [json.dumps(report_dict, ensure_ascii=False)])
+
+    def load_l0_reconciliation(self) -> dict[str, Any] | None:
+        with self._conn() as con:
+            row = con.execute("SELECT report_json FROM l0_reconciliation WHERE rec_id = 1").fetchone()
+        return json.loads(row[0]) if row and row[0] else None
+
+    def clear_l0_reconciliation(self) -> None:
+        with self._conn() as con:
+            con.execute("DELETE FROM l0_reconciliation WHERE rec_id = 1;")
 
     def lookup_message_match_map(self) -> dict[str, str]:
         with self._conn() as con:

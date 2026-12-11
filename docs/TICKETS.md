@@ -51,3 +51,7 @@ source: human+ai
 | AG-902 | P0 | `ad_growth/kb_bridge.py` | Staging-only hard guardrail, 9-field fail-closed precheck, idempotent card/ontology/manifest delivery, external kb_audit evidence | Done |
 | AG-903 | P0 | `app.py`, `mcp_server.py` | Bridge status API, dry-run/audit-aware proposal API, and 19-tool MCP governance surface | Done |
 | AG-904 | P1 | `tests/test_step9_cross_repo_kb_bridge.py` | Mock cross-repo audit success/failure, idempotency, cards/ traversal blocking, and MCP end-to-end regression tests | Done |
+| AG-1001 | P0 | `ad_growth/order_reconciler.py`, `ad_growth/storage.py` | Shopify/Amazon bilingual parsing, order dedup, cancellation stripping, UTM scope, exact G2 discrepancy, DuckDB persistence | Done |
+| AG-1002 | P0 | `app.py`, `mcp_server.py`, `ad_growth/report_exporter.py` | Order upload/status/reset/sample APIs, 20-tool MCP reconciliation, live L0 propagation into diagnosis and reports | Done |
+| AG-1003 | P0 | `static/index.html`, `static/warroom.js` | L0 G2 upload/dropzone/samples/reset, reconciliation status pill and diagnosis summary | Done |
+| AG-1004 | P1 | `tests/test_step10_l0_order_reconciliation.py` | Healthy, over-report P0, Amazon Chinese under-report P0, and MCP persistence/reset regression tests | Done |

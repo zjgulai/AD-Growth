@@ -105,6 +105,17 @@ v3.4 adds a zero-external-CDN executive report surface for weekly leadership rev
 The exported report is decision-support evidence for human review. It does not authorize autonomous ad-account writes.
 
 
+
+## v3.6 real L0 G2 order reconciliation extension
+
+v3.6 replaces manual G2 discrepancy simulation with real Shopify/Amazon order evidence.
+
+1. **Financial-grade CSV normalization**: Shopify order-detail and sales-summary CSVs plus Amazon business/all-orders reports are decoded as UTF-8-BOM or GB18030; multi-line orders are deduplicated by order id, cancelled/refunded/voided rows are removed, summary rows are stripped, and revenue is normalized to USD with live runtime FX.
+2. **Attribution scope control**: `auto` uses explicit Meta UTM/referrer rows when present, otherwise compares against all valid paid store orders; callers may force `all_paid` or `meta_utm_only`.
+3. **Exact G2 caliber**: discrepancy is `abs(Meta attributed orders - real net orders) / real net orders * 100%`. The live runtime threshold `l0_order_discrepancy_halt_pct` controls P0-HALT, while direction distinguishes Meta over-reporting from under-reporting/cross-channel halo.
+4. **Persistence and propagation**: the latest reconciliation is stored in DuckDB `l0_reconciliation`; Meta CSV re-imports refresh it against the new conversion numerator; web diagnosis, executive reports, and MCP diagnosis all consume the same live L0 state.
+5. **Interfaces and safety**: FastAPI exposes order upload/status/reset/sample endpoints; MCP expands to 20 tools through `reconcile_third_party_orders_csv`. Order CSVs are limited to `.csv` and 10MB. The UI provides upload, sample downloads, drag-and-drop, status pills, and reset without weakening the human review contract.
+
 ## v3.5 cross-repo AD-Agent staging bridge extension
 
 v3.5 turns AD-Growth knowledge-card staging into a local cross-repository governance workflow.

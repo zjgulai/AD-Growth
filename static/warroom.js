@@ -305,6 +305,7 @@ let caliberMode = "ceo_rmb";
     latestDiag = diagRes;
     renderCaliberStrip();
     renderTicketsTable();
+    renderL0ReconciliationUI(diagRes);
 
     const p0Cnt = diagRes.tickets.filter(t => t.priority.includes("P0")).length;
     document.getElementById("nav-p0-count").textContent = p0Cnt ? `${p0Cnt} P0` : `${diagRes.tickets.length}`;
@@ -824,6 +825,70 @@ let caliberMode = "ceo_rmb";
     runtimeConfigData = res.payload;
     renderPresetsDeck();
     showToast(`🗑️ 已删除自定义预设「${presetName}」`);
+  }
+
+  // ==================== v3.6 REAL L0 G2 ORDER RECONCILIATION ====================
+  function renderL0ReconciliationUI(diagRes) {
+    const l0 = diagRes.l0_gate || {};
+    const rec = diagRes.l0_reconciliation;
+    const badge = document.getElementById("g2-status-badge");
+    const summary = document.getElementById("g2-reconcile-summary");
+    const warPill = document.getElementById("war-l0-pill");
+    if (warPill) {
+      if (l0.p0_halt) {
+        warPill.className = "badge b-red";
+        warPill.textContent = `🚨 P0-HALT 熔断中 (G2差异 ${l0.metrics?.order_discrepancy_pct}%)`;
+      } else if (rec && rec.g2_status === "G2_WARNING_WATCH") {
+        warPill.className = "badge b-amber";
+        warPill.textContent = `⚠️ G2 观察 (差异 ${rec.order_discrepancy_pct}%)`;
+      } else {
+        warPill.className = "badge b-green";
+        warPill.textContent = rec ? `✅ G2 真实对账正常 (${rec.order_discrepancy_pct}%)` : "✅ L0 默认正常 (7.5%)";
+      }
+    }
+    if (!badge || !summary) return;
+    if (!rec) {
+      badge.className = l0.p0_halt ? "badge b-red" : "badge b-green";
+      badge.textContent = l0.p0_halt ? "🚨 手工模拟 P0-HALT" : "默认基线 7.5% (未上传真实订单表)";
+      summary.textContent = "上传 Shopify 订单明细/汇总或 Amazon 业务报告 CSV，自动计算 Meta 归因单与真实订单差异率。";
+      return;
+    }
+    badge.className = rec.p0_halt_triggered ? "badge b-red" : (rec.g2_status === "G2_WARNING_WATCH" ? "badge b-amber" : "badge b-green");
+    badge.textContent = rec.p0_halt_triggered ? `🚨 ${rec.g2_status} · 差异 ${rec.order_discrepancy_pct}% > ${rec.halt_threshold_pct}%` : `✅ ${rec.g2_status} · 差异 ${rec.order_discrepancy_pct}%`;
+    summary.innerHTML =
+      `已对账 <strong>${escapeHtml(rec.source_filename)}</strong> (${escapeHtml(rec.platform).toUpperCase()} · ${escapeHtml(rec.effective_scope)})：` +
+      `Meta 归因 <strong>${rec.meta_orders_count} 单</strong> ($${rec.meta_revenue_usd}) vs 后台真实 <strong>${rec.real_orders_count} 单</strong> ($${rec.real_revenue_usd})` +
+      ` · 剔除退款/取消 ${rec.cancelled_or_refunded_excluded} 单 · 合并多商品拆单 ${rec.multi_line_items_deduped} 行` +
+      `<div style="margin-top:4px;color:${rec.p0_halt_triggered ? '#fda4af' : '#7dd3fc'};"><strong>${escapeHtml(rec.direction)}：</strong>${escapeHtml(rec.diagnosis_note)}</div>`;
+  }
+
+  async function uploadOrdersFileObject(file) {
+    const budget = parseFloat(document.getElementById("inp-budget")?.value || "1500");
+    const fd = new FormData();
+    fd.append("file", file);
+    const resp = await fetch(`/api/upload-orders-csv?daily_budget_usd=${budget}`, { method: "POST", body: fd });
+    const data = await resp.json();
+    if (!resp.ok) { showToast("❌ 订单 CSV 解析失败: " + (data.error || "格式错误")); return; }
+    simulateP0 = false;
+    await refreshLeftBrain();
+    switchView("tickets", document.getElementById("nav-tickets"));
+    const rec = data.reconciliation;
+    showToast(rec.p0_halt_triggered ? `🚨 实测三方差异 ${rec.order_discrepancy_pct}% 超红线，已触发 G2 P0-HALT！` : `✅ G2 对账完成：差异率 ${rec.order_discrepancy_pct}%`);
+  }
+  async function uploadOrdersReconcileCSV(ev) {
+    const file = ev.target.files[0]; if (!file) return; ev.target.value = ""; await uploadOrdersFileObject(file);
+  }
+  async function resetOrdersReconciliation() {
+    await fetch("/api/reset-orders-reconciliation", { method: "POST" });
+    await refreshLeftBrain();
+    showToast("↺ 已清除真实订单对账，恢复默认 L0 状态");
+  }
+
+  const odz = document.getElementById("orders-dropzone");
+  if (odz) {
+    odz.addEventListener("dragover", (e) => { e.preventDefault(); odz.classList.add("dragover"); });
+    odz.addEventListener("dragleave", () => odz.classList.remove("dragover"));
+    odz.addEventListener("drop", (e) => { e.preventDefault(); odz.classList.remove("dragover"); const f = e.dataTransfer.files[0]; if (f) uploadOrdersFileObject(f); });
   }
 
   // Boot sequence: load live config first so all dropdowns & formulas mirror active runtime state

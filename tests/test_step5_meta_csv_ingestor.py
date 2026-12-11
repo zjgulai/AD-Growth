@@ -171,7 +171,7 @@ def test_meta_csv_parser_warns_when_funnel_columns_are_missing():
     assert any("缺少漏斗对账列" in warning for warning in report.warnings)
 
 
-def test_mcp_server_imports_and_registers_nineteen_tools(tmp_path: Path):
+def test_mcp_server_imports_and_registers_twenty_tools(tmp_path: Path):
     env = os.environ.copy()
     env["DUCKDB_PATH"] = str(tmp_path / "mcp_regression.duckdb")
     script = (
@@ -190,7 +190,7 @@ def test_mcp_server_imports_and_registers_nineteen_tools(tmp_path: Path):
     )
     assert res.returncode == 0, res.stderr
     lines = res.stdout.strip().splitlines()
-    assert int(lines[0]) == 19
+    assert int(lines[0]) == 20
     assert "import_meta_ads_manager_csv" in lines[1:]
     assert "get_runtime_config" in lines[1:]
     assert "update_runtime_config" in lines[1:]
@@ -200,3 +200,4 @@ def test_mcp_server_imports_and_registers_nineteen_tools(tmp_path: Path):
     assert "delete_custom_preset" in lines[1:]
     assert "export_weekly_executive_snapshot" in lines[1:]
     assert "check_ad_agent_bridge_status" in lines[1:]
+    assert "reconcile_third_party_orders_csv" in lines[1:]

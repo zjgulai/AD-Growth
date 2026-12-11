@@ -1,0 +1,10 @@
+Name,Created at,Financial Status,Cancelled at,Currency,Subtotal,Total,Lineitem name,Lineitem quantity,UTM Source
+#MC2001,2026-12-05,paid,,USD,199.99,199.99,Momcozy M5 Wearable Pump,1,facebook
+#MC2001,2026-12-05,paid,,USD,,,Momcozy Breastmilk Storage Bags,2,facebook
+#MC2002,2026-12-05,paid,,USD,269.99,269.99,Momcozy M9 Mobile Flow,1,instagram
+#MC2003,2026-12-06,paid,,USD,199.99,199.99,Momcozy M5 Wearable Pump,1,meta
+#MC2004,2026-12-06,paid,,USD,249.99,249.99,Momcozy Air 1 Discreet,1,fb
+#MC2005,2026-12-07,paid,,USD,179.99,179.99,Momcozy V2 Portable,1,facebook
+#MC2006,2026-12-07,refunded,,USD,199.99,199.99,Momcozy M5 Wearable Pump,1,facebook
+#MC2007,2026-12-08,paid,2026-12-08 15:20:00,USD,269.99,269.99,Momcozy M9 Mobile Flow,1,instagram
+#MC2008,2026-12-08,paid,,USD,54.99,54.99,Momcozy Jelly Strip Bra,1,google_organic

@@ -18,6 +18,7 @@ from ad_growth.decision_engine import (
     schedule_80_20_testing_slots,
 )
 from ad_growth.economics import evaluate_sku_economics_gate
+from ad_growth.order_reconciler import build_live_l0_health
 from ad_growth.runtime_config import runtime_config
 from ad_growth.storage import AdGrowthStore
 
@@ -86,11 +87,7 @@ def build_weekly_executive_snapshot(
 
     # Left-Brain: Live Meta CSV (if uploaded) or Default Snapshot -> G0-G8 Tickets + 80/20 Slot Schedule
     persisted_ads, audit_meta = store.load_meta_performance_ads()
-    l0_health = (
-        TrackingHealthL0(report_delay_hours=7.5, purchase_eq=3.1, order_discrepancy_pct=36.0)
-        if simulate_p0_halt
-        else TrackingHealthL0()
-    )
+    l0_health, live_g2_rec = build_live_l0_health(store=store, simulate_p0_halt=simulate_p0_halt)
     diagnosis = generate_8gate_five_part_tickets(
         ads=persisted_ads,
         l0_health=l0_health,
