@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momcozy AD-Growth v4.3 · 母婴全域增长工作台</title>
+  <title>Momcozy AD-Growth v4.4 · 母婴因果增长工作台</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
   <link rel="stylesheet" href="/static/warroom.css" />
 </head>
@@ -17,7 +17,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v4.3 Omnichannel OS</div>
+        <div class="brand-ver">v4.4 Causal OS</div>
       </div>
     </div>
 
@@ -83,6 +83,13 @@
       </div>
     </div>
 
+    <div class="segmented" id="sub-01-seg" style="margin-bottom:20px;">
+      <button class="seg-item active" onclick="switchSub01('overview', this)">今日经营总览</button>
+      <button class="seg-item" onclick="switchSub01('trigger', this)">跨域异常路由 &amp; 冲突仲裁 (Trigger Hub)</button>
+      <button class="seg-item" onclick="switchSub01('causal', this)">geo-DiD 真实增量 &amp; Hill 边际分配</button>
+    </div>
+    <div id="sub-01-overview">
+
     <!-- Poster-Scale Hero KPIs -->
     <div class="grid-4" id="brief-kpi-grid"></div>
 
@@ -105,6 +112,35 @@
       </div>
     </div>
     <div class="grid-3" id="brief-decisions-grid"></div>
+    </div>
+
+    <div id="sub-01-trigger" style="display:none;">
+      <div class="trigger-flow-strip" id="trigger-flow-strip">原始异常信号 — 条 → 同根因折叠后 — 条 · 战略冲突 — 项</div>
+      <div class="grid-4 omni-metric-grid" id="trigger-kpis"></div>
+      <div class="tile-card">
+        <div class="tile-hd"><span class="tile-hd-title">跨域 Trigger Hub · 同根因折叠与战略冲突仲裁</span><span class="tile-hd-mono">合规 &gt; 安全/追踪/反欺诈 &gt; 库存毛利 &gt; 增长优化</span></div>
+        <div id="trigger-conflicts"></div>
+        <div id="trigger-incidents"></div>
+      </div>
+    </div>
+
+    <div id="sub-01-causal" style="display:none;">
+      <div class="tile-card omni-panel">
+        <div class="tile-hd"><div><span class="tile-hd-title">geo-DiD 真增量实验 + <span class="text-nowrap">Hill mROAS 预算重配</span></span><span class="pill blue" id="causal-source-pill">样本基线</span></div><span class="tile-hd-mono"><span class="text-nowrap">iROAS≥1.5</span> · <span class="text-nowrap">置信度≥95%</span> · <span class="text-nowrap">排除品牌词/自然流蚕食</span></span></div>
+        <div class="omni-controls" id="causal-write-controls">
+          <input type="file" id="geo-file" accept=".csv" />
+          <button class="btn-pill outline-blue sm" onclick="uploadGeoCsv()">上传 geo-DiD CSV</button>
+          <a class="btn-pill outline-blue sm" href="/api/v4/causal/sample-geo-csv">下载样本</a>
+          <button class="btn-pill outline-blue sm" onclick="resetCausal()">恢复样本</button>
+        </div>
+        <div class="grid-4 omni-metric-grid" id="causal-kpis"></div>
+        <div id="causal-scale-box"></div>
+        <div class="grid-2">
+          <div><div class="tile-hd" style="margin-bottom:10px;"><span class="tile-hd-title">配对地区证据</span></div><div class="table-scroll"><table><thead><tr><th>配对</th><th>渠道</th><th>增量收入/花费</th><th>iROAS</th><th>状态</th></tr></thead><tbody id="causal-pair-tbody"></tbody></table></div></div>
+          <div><div class="tile-hd" style="margin-bottom:10px;"><span class="tile-hd-title">Hill 边际 ROAS 重配</span></div><div class="table-scroll"><table><thead><tr><th>渠道</th><th>预算前→后</th><th>mROAS 前→后</th><th>护栏</th></tr></thead><tbody id="hill-tbody"></tbody></table></div></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- =========================================================================
@@ -132,6 +168,7 @@
         <button class="seg-item" onclick="switchSub02('preflight', this)">上线前命名/UTM 门禁 &amp; 6条规则编译</button>
         <button class="seg-item" onclick="switchSub02('actionlog', this)">21列 Action-Log &amp; 回滚复核</button>
         <button class="seg-item" onclick="switchSub02('amazonppc', this)">Amazon 搜索词四层分流 &amp; A10</button>
+        <button class="seg-item" onclick="switchSub02('defense', this)">T4 人群新鲜度 &amp; 反欺诈雷达</button>
       </div>
       <div class="segmented" id="v4-mkt-02-seg">
         <button class="seg-item active" onclick="setGlobalMarket('NA', this)">NA 北美 (USD)</button>
@@ -241,6 +278,26 @@
         <div class="grid-4 omni-metric-grid" id="amz-kpis"></div>
         <div id="amz-a10-box"></div>
         <div class="table-scroll"><table><thead><tr><th>搜索词 / 匹配</th><th>点击·订单·ACOS</th><th>后验 CVR / ACOS</th><th>四层路由</th><th>调价建议</th><th>7日只读实验</th></tr></thead><tbody id="amz-tbody"></tbody></table></div>
+      </div>
+    </div>
+
+    <div id="sub-02-defense" style="display:none;">
+      <div class="tile-card omni-panel">
+        <div class="tile-hd"><div><span class="tile-hd-title">T4 人群新鲜度锁 + B7 点击欺诈 / <span class="text-nowrap">跟卖雷达</span></span><span class="pill blue" id="defense-source-pill">样本基线</span></div><span class="tile-hd-mono">排除优先 · 双轨 RFM/LTV · 任意2项点击异常即 P0</span></div>
+        <div class="omni-controls" id="defense-write-controls">
+          <input type="file" id="audience-file" accept=".csv" title="T4 人群包 CSV" />
+          <button class="btn-pill outline-blue sm" onclick="uploadAudienceCsv()">上传人群包</button>
+          <a class="btn-pill outline-blue sm" href="/api/v4/defense/sample-csv?kind=audience">人群样本</a>
+          <input type="file" id="fraud-file" accept=".csv" title="B7 点击欺诈 CSV" />
+          <button class="btn-pill outline-blue sm" onclick="uploadFraudCsv()">上传欺诈雷达</button>
+          <a class="btn-pill outline-blue sm" href="/api/v4/defense/sample-csv?kind=fraud">欺诈样本</a>
+          <button class="btn-pill outline-blue sm" onclick="resetDefense()">恢复样本</button>
+        </div>
+        <div class="grid-4 omni-metric-grid" id="defense-kpis"></div>
+        <div class="grid-2">
+          <div><div class="tile-hd" style="margin-bottom:10px;"><span class="tile-hd-title">T4 人群包原子去重与新鲜度</span></div><div class="table-scroll"><table><thead><tr><th>人群包</th><th>类型/优先级</th><th>有效规模</th><th>RFM/LTV</th><th>新鲜度</th></tr></thead><tbody id="audience-tbody"></tbody></table></div></div>
+          <div><div class="tile-hd" style="margin-bottom:10px;"><span class="tile-hd-title">点击欺诈三特征与未授权跟卖</span></div><div class="table-scroll"><table><thead><tr><th>计划/SKU</th><th>统计特征</th><th>命中信号</th><th>判定</th><th>跟卖</th></tr></thead><tbody id="fraud-tbody"></tbody></table></div></div>
+        </div>
       </div>
     </div>
 
@@ -858,6 +915,7 @@
 <script src="/static/v4.js"></script>
 <script src="/static/content_compliance.js"></script>
 <script src="/static/omnichannel.js"></script>
+<script src="/static/causal_os.js"></script>
 <script src="/static/cmdk.js"></script>
 </body>
 </html>

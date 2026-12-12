@@ -8,11 +8,14 @@
       { title: "03 品类情报", subtitle: "工作区", action: "view:category", keywords: "matrix competitor whitespace" },
       { title: "04 货盘与排期", subtitle: "工作区", action: "view:planner", keywords: "sku 80/20 slots" },
       { title: "05 参数口径", subtitle: "工作区", action: "view:config", keywords: "settings schema formula presets" },
+      { title: "打开跨域异常路由与冲突仲裁 (Trigger Hub)", subtitle: "01 子标签", action: "sub01:trigger", keywords: "trigger hub incident conflict dedupe 跨域 冲突 仲裁" },
+      { title: "打开 geo-DiD 真实增量与 Hill 边际实验室", subtitle: "01 子标签", action: "sub01:causal", keywords: "geo did iroas hill mroas incrementality 因果 增量" },
       { title: "G0–G8 五段式工单", subtitle: "02 子标签", action: "sub02:g0g8", keywords: "ticket rollback" },
       { title: "T6 双轨异常监控", subtitle: "02 子标签", action: "sub02:t6", keywords: "pacing roi csv" },
       { title: "Meta 命名 / UTM / 规则编译", subtitle: "02 子标签", action: "sub02:preflight", keywords: "utm automated rules" },
       { title: "21列 Action-Log 回滚复核", subtitle: "02 子标签", action: "sub02:actionlog", keywords: "rollback audit csv" },
       { title: "打开 Amazon 搜索词四层分流器", subtitle: "02 子标签", action: "sub02:amazonppc", keywords: "amazon ppc search term negative exact harvest a10 亚马逊 否词" },
+      { title: "打开 T4 人群新鲜度锁与反欺诈雷达", subtitle: "02 子标签", action: "sub02:defense", keywords: "t4 audience freshness click fraud listing hijack 人群 反欺诈 跟卖" },
       { title: "打开 NA/EU 双轨内容工厂", subtitle: "03 子标签", action: "sub03:content", keywords: "trustbrief tiktok hook content factory 内容工厂" },
       { title: "打开四道 P0 合规否决闸审计器", subtitle: "03 子标签", action: "sub03:compliance", keywords: "g1 g2 g3 g4 fda ftc gdpr veto 合规" },
       { title: "生成 Amazon Listing 6-8s 说服链", subtitle: "高频动作", action: "action:generate_listing", keywords: "amazon listing bullets persuasion chain pdp" },
@@ -86,9 +89,15 @@
     runCmdKAction(item.action);
   }
 
+  function activateSub01(tab) {
+    switchView("brief");
+    const order = ["overview", "trigger", "causal"];
+    const btn = document.querySelectorAll("#sub-01-seg .seg-item")[order.indexOf(tab)];
+    if (typeof switchSub01 === "function") switchSub01(tab, btn);
+  }
   function activateSub02(tab) {
     switchView("tickets");
-    const order = ["g0g8", "t6", "preflight", "actionlog", "amazonppc"];
+    const order = ["g0g8", "t6", "preflight", "actionlog", "amazonppc", "defense"];
     const btn = document.querySelectorAll("#sub-02-seg .seg-item")[order.indexOf(tab)];
     if (typeof switchSub02 === "function") switchSub02(tab, btn);
   }
@@ -108,6 +117,7 @@
   function runCmdKAction(action) {
     const [kind, value] = action.split(/:(.+)/);
     if (kind === "view") switchView(value);
+    else if (kind === "sub01") activateSub01(value);
     else if (kind === "sub02") activateSub02(value);
     else if (kind === "sub03") activateSub03(value);
     else if (kind === "sub04") activateSub04(value);

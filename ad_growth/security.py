@@ -201,6 +201,11 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("POST", "/api/v4/creators/reset"),
     ("POST", "/api/v4/sku-health/upload-csv"),
     ("POST", "/api/v4/sku-health/reset"),
+    ("POST", "/api/v4/causal/upload-geo-csv"),
+    ("POST", "/api/v4/causal/reset"),
+    ("POST", "/api/v4/defense/upload-audience-csv"),
+    ("POST", "/api/v4/defense/upload-fraud-csv"),
+    ("POST", "/api/v4/defense/reset"),
 )
 
 

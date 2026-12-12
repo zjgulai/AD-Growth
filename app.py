@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ad_growth.action_log import evaluate_pending_action_logs, export_action_logs_csv, record_ticket_execution
 from ad_growth.budget_constitution import calibrate_tcpl_three_step, compute_budget_constitution, derive_t6_channels_from_meta_ads, parse_t6_pacing_csv, run_t6_dual_track_monitor
+from ad_growth.causal_router import build_causal_router
 from ad_growth.category_streamer import stream_category_steal_events
 from ad_growth.classifier import HighThroughputAdClassifier
 from ad_growth.config import settings
@@ -68,11 +69,12 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.3-omnichannel: Amazon PPC, Creator NetCVR & SKU Health OS",
-    version="4.3.0-omnichannel",
+    title="AD-Growth v4.4-causal-os: Causal Incrementality, Audience Defense & Trigger Hub OS",
+    version="4.4.0-causal-os",
     lifespan=lifespan,
 )
 
+app.include_router(build_causal_router(store))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -97,7 +99,7 @@ HEAVY_POST_PREFIXES = (
     "/api/v4/compliance/audit",
     "/api/v4/amazon-ppc/upload-csv", "/api/v4/amazon-ppc/reset",
     "/api/v4/creators/upload-csv", "/api/v4/creators/reset",
-    "/api/v4/sku-health/upload-csv", "/api/v4/sku-health/reset",
+    "/api/v4/sku-health/upload-csv", "/api/v4/sku-health/reset", "/api/v4/causal/upload-geo-csv", "/api/v4/causal/reset", "/api/v4/defense/upload-audience-csv", "/api/v4/defense/upload-fraud-csv", "/api/v4/defense/reset",
 )
 
 
@@ -134,7 +136,7 @@ async def prod_security_middleware(request: Request, call_next):
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.3.0-omnichannel", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.4.0-causal-os", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")
@@ -994,5 +996,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v4.3 Omnichannel OS running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v4.4 Causal OS running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

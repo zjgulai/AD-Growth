@@ -1,0 +1,7 @@
+pair_id,market,channel,treat_geo,control_geo,treat_pre_rev,treat_post_rev,control_pre_rev,control_post_rev,treat_pre_trend_pct,control_pre_trend_pct,incremental_ad_spend,platform_attributed_roas,holdout_contaminated,brand_cpc_change_pct,brand_organic_clicks_change_pct,total_brand_clicks_change_pct,brand_impression_share_pct,paid_orders_delta,organic_orders_delta,total_net_orders_growth_pct
+NA_META_1,NA,meta_scaling,California,Oregon,100000,112000,80000,84000,5.0,4.6,4500,4.5,false,22,-14,2,88,120,-24,7.5
+NA_META_2,NA,meta_scaling,Texas,Ohio,90000,101200,75000,78000,4.8,4.4,4800,4.4,false,21,-13,1.8,87,110,-20,7.2
+EU_META_1,EU,meta_scaling,Germany,Netherlands,70000,79200,60000,62400,4.2,4.0,4200,4.3,false,23,-15,2.4,89,95,-18,6.8
+EU_META_2,EU,meta_scaling,France,Belgium,60000,68000,50000,51500,4.0,3.8,4100,4.25,false,22,-14,2.1,88,90,-16,6.5
+NA_CONTAMINATED,NA,meta_scaling,Florida,Georgia,80000,105000,70000,73500,5.5,5.1,5000,4.8,true,24,-16,2.0,90,140,-30,8.0
+EU_NONPARALLEL,EU,meta_scaling,Spain,Italy,65000,76000,55000,58000,8.2,3.0,4000,4.1,false,20,-12,2.0,86,80,-10,6.0

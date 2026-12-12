@@ -42,6 +42,7 @@ from ad_growth.order_reconciler import (
 from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import runtime_config
 from ad_growth.storage import AdGrowthStore
+from ad_growth.trigger_hub import synthesize_cross_domain_trigger_hub
 
 MAX_COMPETITOR_CSV_BYTES = 10 * 1024 * 1024
 
@@ -231,6 +232,20 @@ async def run_daily_patrol(
         )
         l0_gate = diagnosis["l0_gate"]
         p0_tickets = [t for t in diagnosis["tickets"] if "P0" in t["priority"]]
+        try:
+            trigger_hub = synthesize_cross_domain_trigger_hub(active_store)
+        except Exception as exc:
+            trigger_hub = {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+        trigger_hub_overview = {
+            "status": trigger_hub.get("status", "error"),
+            "engine_count": trigger_hub.get("engine_count", 0),
+            "raw_signal_count": trigger_hub.get("raw_signal_count", 0),
+            "deduplicated_count": trigger_hub.get("deduplicated_count", 0),
+            "strategic_conflict_count": trigger_hub.get("strategic_conflict_count", 0),
+            "tier_counts": trigger_hub.get("tier_counts", {}),
+            "top_incidents": [x.get("title", "") for x in trigger_hub.get("incidents", [])[:5]],
+            "error": trigger_hub.get("error", ""),
+        }
         print(
             f"  [3/5] 🛡️ L0 Gate: {l0_gate['status']} | Account Exec ROAS: {diagnosis['account_summary']['exec_aggregate_roas']}x | "
             f"CEO Halo MER: {diagnosis['account_summary']['ceo_halo_mer']}x | P0 Tickets: {len(p0_tickets)}"
@@ -291,6 +306,7 @@ async def run_daily_patrol(
             "account_summary": diagnosis["account_summary"],
             "p0_tickets_count": len(p0_tickets),
             "total_tickets_count": len(diagnosis["tickets"]),
+            "trigger_hub_overview": trigger_hub_overview,
             "report_export": export_res,
             "notification": {
                 "status": notify_res.get("status"),
