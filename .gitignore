@@ -3,6 +3,9 @@ __pycache__/
 .venv/
 venv/
 .env
+.env.prod
+.env.local
+runtime_data/
 data/*.duckdb
 data/*.duckdb.wal
 data/mm_cache/

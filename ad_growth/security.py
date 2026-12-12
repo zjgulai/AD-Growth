@@ -1,0 +1,348 @@
+"""
+Production Security Layer for AD-Growth v4.0-prod (Tencent Cloud Docker Ready)
+- Zero extra third-party deps (stdlib hmac/hashlib/ipaddress/socket + FastAPI + httpx).
+- Private-by-Default HMAC-SHA256 Signed HttpOnly Session Cookie with Admin / Operator / Guest RBAC.
+- Time-bounded Guest accounts (auto-expire by YYYY-MM-DD) for invited visitors.
+- In-memory sliding-window Rate Limiter (login brute-force & heavy LLM/scrape protection).
+- Zero-Trust SSRF Guard blocking private IPs, redirects & Tencent Cloud metadata (169.254.0.23).
+"""
+from collections import deque
+import base64
+import datetime as dt
+import hashlib
+import hmac
+import ipaddress
+import json
+import os
+import socket
+import threading
+import time
+import urllib.parse
+from typing import Any
+import httpx
+from fastapi import Request, Response
+
+SESSION_COOKIE_NAME = "ad_growth_session"
+VALID_ROLES = {"admin", "operator", "guest"}
+
+BLOCKED_HOSTS = {
+    "localhost",
+    "127.0.0.1",
+    "::1",
+    "0.0.0.0",
+    "metadata.google.internal",
+    "metadata.tencentyun.com",
+    "169.254.169.254",
+    "169.254.0.23",
+    "100.100.100.200",
+}
+
+
+def is_auth_enabled() -> bool:
+    return os.getenv("AUTH_ENABLED", "false").strip().lower() == "true"
+
+
+def is_local_media_allowed() -> bool:
+    # Explicit env var always wins. Unset: fail-closed False when auth is on (production),
+    # True when auth is off so local CLI dev & historical tests keep working unchanged.
+    raw = os.getenv("ALLOW_LOCAL_MEDIA_PATH", "").strip()
+    if raw:
+        return raw.lower() == "true"
+    return not is_auth_enabled()
+
+
+def _session_secret() -> bytes:
+    secret = os.getenv("SESSION_SECRET", "").strip()
+    if not secret or len(secret) < 16:
+        if is_auth_enabled():
+            raise RuntimeError("AUTH_ENABLED=true requires a strong SESSION_SECRET (>=16 chars) in .env")
+        return b"dev-local-only-insecure-secret"
+    return secret.encode("utf-8")
+
+
+def _load_users_registry() -> dict[str, dict[str, Any]]:
+    """
+    Loads accounts from AUTH_USERS_JSON env var:
+    [
+      {"username": "admin", "password": "...", "role": "admin", "label": "增长负责人"},
+      {"username": "buyer01", "password": "...", "role": "operator", "label": "Meta投手"},
+      {"username": "vip-guest", "password": "...", "role": "guest", "label": "精选访客", "expires": "2027-01-31"}
+    ]
+    Supports either plain password (for quick private setup) or `sha256:<hex>` hash.
+    """
+    raw = os.getenv("AUTH_USERS_JSON", "").strip()
+    if not raw:
+        return {}
+    try:
+        entries = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    registry: dict[str, dict[str, Any]] = {}
+    for item in entries:
+        uname = str(item.get("username", "")).strip()
+        role = str(item.get("role", "guest")).strip().lower()
+        if not uname or role not in VALID_ROLES:
+            continue
+        registry[uname] = {
+            "username": uname,
+            "password": str(item.get("password", "")),
+            "role": role,
+            "label": str(item.get("label") or uname),
+            "expires": str(item.get("expires") or "").strip(),
+        }
+    return registry
+
+
+def _verify_password(provided: str, stored: str) -> bool:
+    if stored.startswith("sha256:"):
+        digest = hashlib.sha256(provided.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(digest, stored[7:].strip().lower())
+    return hmac.compare_digest(provided, stored)
+
+
+def authenticate_user(username: str, password: str) -> dict[str, Any] | None:
+    users = _load_users_registry()
+    record = users.get(username.strip())
+    if not record or not _verify_password(password, record["password"]):
+        return None
+    if record["expires"]:
+        try:
+            exp_date = dt.date.fromisoformat(record["expires"][:10])
+            if dt.date.today() > exp_date:
+                return None
+        except ValueError:
+            return None
+    return {
+        "username": record["username"],
+        "role": record["role"],
+        "label": record["label"],
+        "expires": record["expires"],
+    }
+
+
+def create_session_token(user: dict[str, Any], ttl_hours: int = 24 * 7) -> str:
+    payload = {
+        "u": user["username"],
+        "r": user["role"],
+        "l": user.get("label", user["username"]),
+        "exp": int(time.time()) + ttl_hours * 3600,
+    }
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_session_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def verify_session_token(token: str) -> dict[str, Any] | None:
+    if not token or "." not in token:
+        return None
+    b64, sig = token.rsplit(".", 1)
+    expected = hmac.new(_session_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        padded = b64 + "=" * (-len(b64) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+        if int(data.get("exp", 0)) < int(time.time()):
+            return None
+        if data.get("r") not in VALID_ROLES:
+            return None
+        return {"username": data["u"], "role": data["r"], "label": data.get("l", data["u"])}
+    except Exception:
+        return None
+
+
+def set_session_cookie(response: Response, token: str) -> None:
+    secure_cookie = os.getenv("COOKIE_SECURE", "true").strip().lower() == "true"
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=secure_cookie,
+        max_age=7 * 24 * 3600,
+        path="/",
+    )
+
+
+def get_current_user(request: Request) -> dict[str, Any] | None:
+    if not is_auth_enabled():
+        return {"username": "local-admin", "role": "admin", "label": "Local Dev"}
+    token = request.cookies.get(SESSION_COOKIE_NAME, "")
+    return verify_session_token(token)
+
+
+# ==============================================================================
+# Route Permission Matrix (Fail-Closed for Public Tencent Cloud Deployment)
+# ==============================================================================
+ADMIN_ONLY_PREFIXES = (
+    ("PUT", "/api/runtime-config"),
+    ("POST", "/api/runtime-config/"),
+    ("DELETE", "/api/runtime-config/"),
+    ("POST", "/api/push-alert"),
+    ("POST", "/api/propose-kb-card"),
+)
+
+OPERATOR_OR_ADMIN_ENDPOINTS = (
+    ("POST", "/api/upload-meta-csv"),
+    ("POST", "/api/reset-meta-performance"),
+    ("POST", "/api/upload-orders-csv"),
+    ("POST", "/api/reset-orders-reconciliation"),
+    ("POST", "/api/upload-csv"),
+    ("POST", "/api/run-seed"),
+    ("POST", "/api/run-entry-b"),
+    ("POST", "/api/inspect-media"),
+)
+
+
+def check_route_authorization(method: str, path: str, role: str) -> bool:
+    m = method.upper()
+    if role == "admin":
+        return True
+    for req_m, prefix in ADMIN_ONLY_PREFIXES:
+        if m == req_m and path.startswith(prefix):
+            return False
+    if role == "guest":
+        for req_m, exact in OPERATOR_OR_ADMIN_ENDPOINTS:
+            if m == req_m and path.startswith(exact):
+                return False
+    return True
+
+
+# ==============================================================================
+# Thread-Safe Sliding-Window Rate Limiter (Zero External Deps)
+# ==============================================================================
+class SlidingWindowRateLimiter:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._hits: dict[str, deque[float]] = {}
+
+    def allow(self, key: str, max_requests: int, window_sec: int) -> bool:
+        now = time.monotonic()
+        cutoff = now - window_sec
+        with self._lock:
+            q = self._hits.setdefault(key, deque())
+            while q and q[0] < cutoff:
+                q.popleft()
+            if len(q) >= max_requests:
+                return False
+            q.append(now)
+            return True
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+rate_limiter = SlidingWindowRateLimiter()
+
+
+def extract_client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+# ==============================================================================
+# Zero-Trust SSRF Guard (Blocks Private IPs, Metadata & Unsafe Redirects)
+# ==============================================================================
+def _is_disallowed_ip(ip_str: str) -> bool:
+    ip = ipaddress.ip_address(ip_str)
+    if ip_str in ("169.254.0.23", "169.254.169.254", "100.100.100.200"):
+        return True
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
+
+
+def validate_public_http_url(url: str) -> str:
+    parsed = urllib.parse.urlparse((url or "").strip())
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError(f"仅允许 http/https 公网地址，拒绝协议: {parsed.scheme or 'empty'}")
+    host = (parsed.hostname or "").strip().lower()
+    if not host or host in BLOCKED_HOSTS or host.endswith(".internal") or host.endswith(".local"):
+        raise ValueError(f"安全门禁拦截受限主机: {host}")
+
+    # Direct IP literal check
+    try:
+        if _is_disallowed_ip(host):
+            raise ValueError(f"安全门禁拦截内网/保留 IP: {host}")
+    except ValueError as exc:
+        if "安全门禁" in str(exc):
+            raise
+
+    # DNS resolution check (all A & AAAA records must be public)
+    try:
+        addr_infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+    except socket.gaierror as exc:
+        raise ValueError(f"域名解析失败: {host}") from exc
+
+    for _, _, _, _, sockaddr in addr_infos:
+        resolved_ip = sockaddr[0]
+        if _is_disallowed_ip(resolved_ip):
+            raise ValueError(f"SSRF 防护拦截：域名 {host} 解析到受限内网 IP ({resolved_ip})")
+
+    return url
+
+
+def enforce_media_input_policy(media_url: str) -> None:
+    """Deterministic pre-flight media URL gate (no DNS, zero network dependency).
+
+    Local dev / historical tests (auth disabled or explicit opt-in) bypass entirely.
+    Production (fail-closed): blocks local file paths, metadata hosts and disallowed
+    IP literals before any cache lookup or offline fallback runs. Full DNS validation
+    still happens at fetch time inside safe_fetch_bytes.
+    """
+    if is_local_media_allowed():
+        return
+    if not media_url.startswith(("http://", "https://")):
+        raise ValueError("Production mode blocks local file path access")
+    host = (urllib.parse.urlparse(media_url).hostname or "").strip().lower()
+    if not host or host in BLOCKED_HOSTS or host.endswith(".internal") or host.endswith(".local"):
+        raise ValueError(f"安全门禁拦截受限主机: {host or 'empty'}")
+    try:
+        if _is_disallowed_ip(host):
+            raise ValueError(f"安全门禁拦截内网/保留 IP: {host}")
+    except ValueError as exc:
+        if "安全门禁" in str(exc):
+            raise
+
+
+async def safe_fetch_bytes(
+    url: str,
+    *,
+    timeout_sec: float = 15.0,
+    max_bytes: int = 15 * 1024 * 1024,
+    max_redirects: int = 3,
+    headers: dict[str, str] | None = None,
+) -> tuple[bytes, str]:
+    """Downloads remote content safely with per-hop SSRF validation and strict byte cap."""
+    current_url = validate_public_http_url(url)
+    req_headers = headers or {"User-Agent": "Momcozy-ADGrowth-Bot/4.0"}
+
+    async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False) as client:
+        for _ in range(max_redirects + 1):
+            async with client.stream("GET", current_url, headers=req_headers) as resp:
+                if resp.status_code in (301, 302, 303, 307, 308):
+                    loc = resp.headers.get("location", "").strip()
+                    if not loc:
+                        raise ValueError("重定向缺少 Location 头")
+                    next_url = urllib.parse.urljoin(current_url, loc)
+                    current_url = validate_public_http_url(next_url)
+                    continue
+                resp.raise_for_status()
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in resp.aiter_bytes(chunk_size=65536):
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError(f"远程资源超过安全体积上限 ({max_bytes // (1024 * 1024)}MB)")
+                    chunks.append(chunk)
+                return b"".join(chunks), str(resp.headers.get("content-type", ""))
+        raise ValueError(f"重定向次数超过安全上限 ({max_redirects})")

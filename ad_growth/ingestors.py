@@ -6,6 +6,7 @@ from typing import Iterable
 import httpx
 from bs4 import BeautifulSoup
 from ad_growth.schema import AdRawRecord
+from ad_growth.security import safe_fetch_bytes
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,15 +50,23 @@ def load_seed_csv(path: str | Path | None = None) -> list[AdRawRecord]:
     return parse_csv_content(target.read_text(encoding="utf-8"))
 
 
-async def fetch_landing_page_hero(url: str, client: httpx.AsyncClient) -> str:
-    """Entry-B helper: Extracts Title, H1, Hero Price & Insurance triggers from live URL."""
+async def fetch_landing_page_hero(url: str, client: httpx.AsyncClient | None = None) -> str:
+    """Entry-B helper: Extracts Title, H1, Hero Price & Insurance triggers from live URL.
+
+    Zero-trust: every fetch goes through the SSRF guard with per-hop redirect
+    re-validation and a strict 2MB cap. The legacy `client` param is accepted for
+    backward compatibility but no longer used.
+    """
     if not url or not url.startswith("http"):
         return ""
     try:
-        resp = await client.get(url, follow_redirects=True, timeout=5.0)
-        if resp.status_code >= 400:
-            return f"HTTP {resp.status_code} Page Not Found / Dead Link"
-        soup = BeautifulSoup(resp.text, "html.parser")
+        raw_bytes, _ = await safe_fetch_bytes(
+            url,
+            timeout_sec=10.0,
+            max_bytes=2 * 1024 * 1024,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; MomcozyAdGrowthBot/2.1)"},
+        )
+        soup = BeautifulSoup(raw_bytes.decode("utf-8", errors="replace"), "html.parser")
         title = soup.title.get_text(" ", strip=True) if soup.title else ""
         h1 = " | ".join(h.get_text(" ", strip=True) for h in soup.find_all("h1")[:2])
         body_sample = soup.get_text(" ", strip=True)[:2500]
@@ -76,17 +85,19 @@ async def fetch_landing_page_hero(url: str, client: httpx.AsyncClient) -> str:
             if p
         ]
         return " | ".join(parts)[:360]
+    except ValueError:
+        return "Blocked (security gate)"
+    except httpx.HTTPStatusError as exc:
+        return f"HTTP {exc.response.status_code} Page Not Found / Dead Link"
     except Exception as exc:
         return f"Unreachable ({type(exc).__name__})"
 
 
 async def enrich_missing_landing_pages(records: Iterable[AdRawRecord]) -> list[AdRawRecord]:
     items = list(records)
-    headers = {"User-Agent": "Mozilla/5.0 (compatible; MomcozyAdGrowthBot/2.1)"}
-    async with httpx.AsyncClient(headers=headers) as client:
-        for rec in items:
-            if not rec.lp_hero_text and rec.landing_page_url:
-                rec.lp_hero_text = await fetch_landing_page_hero(rec.landing_page_url, client)
+    for rec in items:
+        if not rec.lp_hero_text and rec.landing_page_url:
+            rec.lp_hero_text = await fetch_landing_page_hero(rec.landing_page_url)
     return items
 
 

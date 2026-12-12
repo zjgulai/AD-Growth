@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 import duckdb
 from ad_growth.config import settings
+from ad_growth.db_lock import DB_WRITE_LOCK
 from ad_growth.parameter_schema import PARAMETER_SCHEMA
 
 
@@ -195,7 +196,7 @@ class RuntimeConfigManager:
         self.reload()
 
     def _init_table(self) -> None:
-        with duckdb.connect(self.db_path) as con:
+        with DB_WRITE_LOCK, duckdb.connect(self.db_path) as con:
             con.execute(
                 """
                 CREATE TABLE IF NOT EXISTS runtime_config (
@@ -319,7 +320,7 @@ class RuntimeConfigManager:
     def _persist_values(self, params: dict[str, Any], skus: dict[str, dict[str, Any]]) -> None:
         payload_params = json.dumps(params, ensure_ascii=False, allow_nan=False)
         payload_skus = json.dumps(skus, ensure_ascii=False, allow_nan=False)
-        with duckdb.connect(self.db_path) as con:
+        with DB_WRITE_LOCK, duckdb.connect(self.db_path) as con:
             con.execute("INSERT OR REPLACE INTO runtime_config VALUES (1, ?, ?)", [payload_params, payload_skus])
             con.execute("INSERT OR REPLACE INTO runtime_meta VALUES (1, ?)", [self._active_preset_id])
 
@@ -541,7 +542,7 @@ class RuntimeConfigManager:
             created_at = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
             params_json = json.dumps(self._params, ensure_ascii=False, allow_nan=False)
             skus_json = json.dumps(self._skus, ensure_ascii=False, allow_nan=False) if include_skus else None
-            with duckdb.connect(self.db_path) as con:
+            with DB_WRITE_LOCK, duckdb.connect(self.db_path) as con:
                 con.execute("INSERT OR REPLACE INTO runtime_presets VALUES (?, ?, ?, ?, FALSE, ?, ?, ?)", [pid, clean_name, description.strip(), "⭐ 自定义预设", params_json, skus_json, created_at])
             self._active_preset_id = pid
             self._persist_values(self._params, self._skus)
@@ -553,7 +554,7 @@ class RuntimeConfigManager:
         with self._lock:
             if preset_id in BUILTIN_SCENARIO_PRESETS:
                 raise ValueError(f"Built-in preset '{preset_id}' is protected and cannot be deleted.")
-            with duckdb.connect(self.db_path) as con:
+            with DB_WRITE_LOCK, duckdb.connect(self.db_path) as con:
                 exists = con.execute("SELECT 1 FROM runtime_presets WHERE preset_id = ?", [preset_id]).fetchone()
                 if not exists:
                     raise KeyError(f"Custom preset '{preset_id}' not found")

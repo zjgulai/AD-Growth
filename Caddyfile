@@ -1,0 +1,15 @@
+{$APP_DOMAIN} {
+    encode zstd gzip
+
+    # Limit max CSV/request body at edge to 15MB
+    request_body {
+        max_size 15MB
+    }
+
+    reverse_proxy ad-growth:8000 {
+        # CRITICAL: disable buffering so the SSE 144-ads live matrix streams smoothly
+        flush_interval -1
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}

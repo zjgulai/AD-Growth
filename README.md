@@ -62,3 +62,19 @@ Useful flags: `--source seed_csv|csv_file|apify_live`, `--preset daily_steady|pe
 ## Security
 
 Never commit API keys or webhook secrets. `.env` is ignored by Git.
+
+## Tencent Cloud Docker production quickstart (v4.0-prod)
+
+Private-by-default deployment for the internal team plus invited guests. Auth is **off** in local development (all historical tests pass unchanged) and forced **on** in production.
+
+```bash
+cp .env.prod.example .env.prod
+openssl rand -hex 32   # paste into SESSION_SECRET, then edit accounts in AUTH_USERS_JSON
+mkdir -p runtime_data && chown -R 10001:10001 runtime_data   # bind mount must be writable by the in-container non-root user
+docker compose --env-file .env.prod up -d --build ad-growth   # host-nginx mode: binds 127.0.0.1:8100 only
+curl -s http://127.0.0.1:8100/healthz
+```
+
+Two edge modes: host-nginx (default; the container publishes loopback only and the host nginx terminates TLS) and standalone Caddy (`--profile caddy-edge`, binds 80/443 with automatic HTTPS when nothing else owns those ports). Either way the app always runs `uvicorn --workers 1` (embedded DuckDB write safety, ADR-008) as a non-root user.
+
+Production acceptance checklist: (1) incognito `/` redirects to the `/login` gallery page and `/api/runtime-config` returns 401; (2) guest login reads the full workspace but writes return 403; (3) `/api/inspect-media` rejects `/etc/passwd` and `http://169.254.0.23/latest/meta-data/` with 400; (4) schedule `deploy/backup_duckdb.sh` in the host crontab for daily DuckDB snapshots (14-day retention).

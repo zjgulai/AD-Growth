@@ -68,3 +68,8 @@ source: human+ai
 | AG-1302 | P0 | `ad_growth/meta_preflight.py` | Three-layer naming, dynamic UTM preflight, six TCPL rule specifications | Done |
 | AG-1303 | P0 | `app.py`, `mcp_server.py` | Five v4 API paths and 24-tool MCP governance surface without v3 safety regressions | Done |
 | AG-1304 | P0 | `static/index.html`, `static/v4.js`, `tests/test_step13_v40_budget_preflight.py` | Split frontend containment, explicit demo data labeling, API and architecture regression tests | Done |
+| AG-1401 | P0 | `ad_growth/security.py`, `ad_growth/db_lock.py` | Zero-dependency HMAC session auth, three-role RBAC with expiring guests, sliding-window rate limiting, SSRF/LFI guard, DuckDB write lock | Done |
+| AG-1402 | P0 | `app.py`, `ad_growth/multimodal.py`, `ad_growth/ingestors.py`, `ad_growth/storage.py`, `ad_growth/runtime_config.py` | Global auth middleware, /healthz probe, security headers, safe_fetch_bytes adoption, write-lock integration | Done |
+| AG-1403 | P0 | `static/login.html`, `static/index.html`, `static/warroom.js` | Apple gallery login page, nav-right role capsule and logout, guest write-control hiding | Done |
+| AG-1404 | P0 | `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `.env.prod.example`, `deploy/backup_duckdb.sh` | Single-worker non-root container, host-nginx/caddy-edge dual-mode delivery, SSE flush config, 14-day backup | Done |
+| AG-1405 | P1 | `tests/test_step14_prod_security.py` | Fourteen production security, RBAC, rate-limit, SSRF/LFI, write-lock, design and container contract tests | Done |

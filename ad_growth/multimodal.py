@@ -16,6 +16,7 @@ import httpx
 from openai import AsyncOpenAI
 from ad_growth.config import settings
 from ad_growth.schema import AdRawRecord
+from ad_growth.security import enforce_media_input_policy, is_local_media_allowed, safe_fetch_bytes
 
 VISION_DIGEST_PROMPT = """You are a Maternal Ad Creative Vision Analyst for Momcozy.
 Inspect these ad visual frame(s) (sampled at 0.5s, 1.5s, 2.8s from the opening hook or static poster) and optional audio transcript.
@@ -43,20 +44,19 @@ class MultimodalEnricher:
         return self.cache_dir / f"{digest}.json"
 
     async def _download_or_resolve_media(self, media_url: str, tmp_dir: Path) -> Path | None:
+        if not is_local_media_allowed() and not media_url.startswith(("http://", "https://")):
+            raise ValueError("Production mode blocks local file path access")
         local = Path(media_url)
-        if local.exists() and local.is_file():
+        if is_local_media_allowed() and local.exists() and local.is_file():
             return local
-        if not media_url.startswith("http"):
+        if not media_url.startswith(("http://", "https://")):
             return None
         ext = ".mp4" if any(x in media_url.lower() for x in (".mp4", ".mov", ".webm", "video")) else ".jpg"
         dest = tmp_dir / f"source{ext}"
         try:
-            async with httpx.AsyncClient(follow_redirects=True, timeout=12.0) as http:
-                resp = await http.get(media_url)
-                if resp.status_code >= 400 or len(resp.content) > 25 * 1024 * 1024:
-                    return None
-                dest.write_bytes(resp.content)
-                return dest
+            data, _ = await safe_fetch_bytes(media_url, timeout_sec=20.0, max_bytes=25 * 1024 * 1024)
+            dest.write_bytes(data)
+            return dest
         except Exception:
             return None
 
@@ -125,6 +125,7 @@ class MultimodalEnricher:
             return ""
 
     async def inspect_media(self, media_url: str, media_type: str = "video", context_hint: str = "") -> dict[str, Any]:
+        enforce_media_input_policy(media_url)
         cache_file = self._cache_path(media_url)
         if cache_file.exists():
             self.cache_hits += 1

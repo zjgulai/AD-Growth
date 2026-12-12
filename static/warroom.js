@@ -910,11 +910,61 @@
     });
   });
 
+  // ---- v4.0-prod: role-aware session bootstrap (ADR-007) ----
+  async function loadCurrentUser() {
+    try {
+      const resp = await fetch("/api/auth/me");
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      if (!data.auth_enabled || !data.user) return null;
+      const user = data.user;
+      const badge = document.getElementById("nav-user-badge");
+      if (badge) {
+        const roleNames = { admin: "Admin", operator: "Operator", guest: "VIP Guest" };
+        badge.textContent = `${roleNames[user.role] || user.role} · ${user.label || user.username}`;
+        badge.style.display = "";
+      }
+      const logoutBtn = document.getElementById("nav-logout-btn");
+      if (logoutBtn) logoutBtn.style.display = "";
+      if (user.role === "guest") applyGuestWriteGuards();
+      return user;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function applyGuestWriteGuards() {
+    // Cosmetic UX guard only — the server enforces 403 fail-closed regardless.
+    const writeOnclickFns = [
+      "saveRuntimeConfig", "saveCurrentAsCustomPreset", "resetAllConfigDefaults", "discardConfigEdits",
+      "proposeKBCard", "triggerWebhookAlert", "resetMetaSnapshot", "resetOrdersReconciliation",
+      "applyPresetUI", "deleteCustomPresetUI",
+    ];
+    writeOnclickFns.forEach(fn => {
+      document.querySelectorAll(`button[onclick*="${fn}"], a[onclick*="${fn}"]`).forEach(el => {
+        el.style.display = "none";
+      });
+    });
+    document.querySelectorAll("label.file-pill").forEach(el => { el.style.display = "none"; });
+    const dock = document.getElementById("save-dock");
+    if (dock) dock.style.display = "none";
+    ["meta-dropzone", "orders-dropzone"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
+  }
+
+  async function logout() {
+    try { await fetch("/api/auth/logout", { method: "POST" }); } catch (_) { /* redirect anyway */ }
+    window.location.href = "/login";
+  }
+
   // Boot sequence
   (async function boot() {
     const savedTheme = localStorage.getItem("ad_growth_theme") || "light";
     setTheme(savedTheme);
     initMatrixTiles(144);
+    await loadCurrentUser();
     await loadRuntimeConfig();
     await refreshLeftBrain();
   })();

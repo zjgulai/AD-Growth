@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>登录 · Momcozy AD-Growth</title>
+<link rel="stylesheet" href="/static/warroom.css" />
+<style>
+  /* Login page reuses the v3.8 design tokens from warroom.css.
+     Zero gradients, zero heavy shadows — Apple Hardware Gallery x Lapis. */
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--canvas);
+    font-family: var(--font-display);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+    box-sizing: border-box;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: 18px;
+    padding: 40px 36px 32px;
+    box-sizing: border-box;
+  }
+  .login-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .login-title {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 6px;
+  }
+  .login-sub {
+    font-size: 13px;
+    color: var(--ink-secondary);
+    margin: 0 0 28px;
+    line-height: 1.55;
+  }
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    margin: 0 0 6px 2px;
+  }
+  .login-input {
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--surface-muted);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 11px 14px;
+    margin-bottom: 16px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .login-input:focus {
+    border-color: var(--focus-ring);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .login-error {
+    display: none;
+    font-size: 13px;
+    color: var(--err-ink);
+    margin: -6px 0 14px 2px;
+    line-height: 1.45;
+  }
+  .login-error.visible {
+    display: block;
+  }
+  .login-submit {
+    width: 100%;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: #FFFFFF;
+    background: var(--action);
+    border-radius: 9999px;
+    padding: 12px 0;
+    margin-top: 4px;
+    transition: background 0.15s ease;
+  }
+  .login-submit:hover {
+    background: var(--action-hover);
+  }
+  .login-submit:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .login-submit:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .login-foot {
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline);
+    font-size: 12px;
+    color: var(--ink-muted);
+    text-align: center;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="login-eyebrow">AD-GROWTH / PRIVATE WORKSPACE</div>
+    <h1 class="login-title">Momcozy AD-Growth</h1>
+    <p class="login-sub">母婴广告增长决策工作台。请输入你的账号以进入真实生产战情室。</p>
+
+    <form id="login-form" autocomplete="off">
+      <label class="field-label" for="username">用户名</label>
+      <input class="login-input" id="username" name="username" type="text" required autofocus />
+
+      <label class="field-label" for="password">密码</label>
+      <input class="login-input" id="password" name="password" type="password" required />
+
+      <div class="login-error" id="login-error" role="alert"></div>
+
+      <button class="login-submit" id="login-submit" type="submit">登录</button>
+    </form>
+
+    <div class="login-foot">内部团队与受邀精选访客专用。<br/>未经授权的访问尝试将被记录与限制。</div>
+  </div>
+
+<script>
+  // Sync Light/Dark theme with the main workspace preference.
+  (function syncTheme() {
+    const theme = localStorage.getItem("ad_growth_theme") || "light";
+    document.documentElement.setAttribute("data-theme", theme);
+    document.body.setAttribute("data-theme", theme);
+  })();
+
+  const form = document.getElementById("login-form");
+  const errorBox = document.getElementById("login-error");
+  const submitBtn = document.getElementById("login-submit");
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    errorBox.classList.remove("visible");
+    errorBox.textContent = "";
+    submitBtn.disabled = true;
+    submitBtn.textContent = "验证中…";
+    try {
+      const resp = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: document.getElementById("username").value.trim(),
+          password: document.getElementById("password").value,
+        }),
+      });
+      if (resp.ok) {
+        window.location.href = "/";
+        return;
+      }
+      let message = "登录失败，请重试";
+      try {
+        const data = await resp.json();
+        if (data && data.error) message = data.error;
+      } catch (_) { /* keep default message */ }
+      errorBox.textContent = message;
+      errorBox.classList.add("visible");
+    } catch (_) {
+      errorBox.textContent = "网络异常，请稍后重试";
+      errorBox.classList.add("visible");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "登录";
+    }
+  });
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 import duckdb
 from ad_growth.classifier import BatchTelemetry, ClassifiedAdRow
+from ad_growth.db_lock import DB_WRITE_LOCK
 from ad_growth.config import settings
 from ad_growth.decision_engine import LiveAdPerformance
 from ad_growth.runtime_config import runtime_config
@@ -18,7 +19,7 @@ class AdGrowthStore:
         return duckdb.connect(self.db_path)
 
     def _init_db(self) -> None:
-        with self._conn() as con:
+        with DB_WRITE_LOCK, self._conn() as con:
             con.execute(
                 """
                 CREATE TABLE IF NOT EXISTS analyzed_ads (
@@ -106,7 +107,7 @@ class AdGrowthStore:
             )
 
     def save_l0_reconciliation(self, report_dict: dict[str, Any]) -> None:
-        with self._conn() as con:
+        with DB_WRITE_LOCK, self._conn() as con:
             con.execute("DELETE FROM l0_reconciliation WHERE rec_id = 1;")
             con.execute("INSERT INTO l0_reconciliation VALUES (1, ?)", [json.dumps(report_dict, ensure_ascii=False)])
 
@@ -116,7 +117,7 @@ class AdGrowthStore:
         return json.loads(row[0]) if row and row[0] else None
 
     def clear_l0_reconciliation(self) -> None:
-        with self._conn() as con:
+        with DB_WRITE_LOCK, self._conn() as con:
             con.execute("DELETE FROM l0_reconciliation WHERE rec_id = 1;")
 
     def lookup_message_match_map(self) -> dict[str, str]:
@@ -137,7 +138,7 @@ class AdGrowthStore:
 
     def save_meta_performance_ads(self, rows: list[LiveAdPerformance], report_dict: dict[str, Any]) -> None:
         hist = self.lookup_historical_peak_ctr_map()
-        with self._conn() as con:
+        with DB_WRITE_LOCK, self._conn() as con:
             con.execute("DELETE FROM meta_performance_ads;")
             for a in rows:
                 best_peak = max(a.peak_link_ctr_pct, a.link_ctr_pct, hist.get(a.ad_id.lower(), 0.0))
@@ -185,12 +186,12 @@ class AdGrowthStore:
         return perf, audit
 
     def clear_meta_performance_ads(self) -> None:
-        with self._conn() as con:
+        with DB_WRITE_LOCK, self._conn() as con:
             con.execute("DELETE FROM meta_performance_ads;")
             con.execute("DELETE FROM meta_import_audit;")
 
     def save_batch(self, rows: list[ClassifiedAdRow], telemetry: BatchTelemetry, replace: bool = True) -> None:
-        with self._conn() as con:
+        with DB_WRITE_LOCK, self._conn() as con:
             if replace:
                 con.execute("DELETE FROM analyzed_ads;")
             for r in rows:

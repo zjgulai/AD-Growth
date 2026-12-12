@@ -1,0 +1,65 @@
+# AD-Growth v4.0-prod — Tencent Cloud Docker delivery.
+#
+# Two deployment modes:
+#   1. Host-nginx mode (default, used on the production server):
+#      `docker compose --env-file .env.prod up -d --build ad-growth`
+#      App binds 127.0.0.1:${APP_HOST_PORT:-8100} only; the host nginx terminates
+#      TLS and reverse-proxies the domain. Nothing public is exposed by Docker.
+#   2. Standalone Caddy edge mode (generic self-contained HTTPS):
+#      `docker compose --env-file .env.prod --profile caddy-edge up -d --build`
+#      Caddy binds 80/443 and auto-issues Let's Encrypt certs for APP_DOMAIN.
+#      Use only on hosts where nothing else owns ports 80/443.
+#
+# CRITICAL (ADR-008): the app always runs uvicorn --workers 1 (embedded DuckDB).
+
+services:
+  ad-growth:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APT_MIRROR: ${APT_MIRROR:-mirrors.ustc.edu.cn}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.cloud.tencent.com/pypi/simple}
+    image: momcozy-ad-growth:4.0.0-prod
+    container_name: momcozy-ad-growth
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    environment:
+      - AUTH_ENABLED=true
+      - ALLOW_LOCAL_MEDIA_PATH=false
+      - DUCKDB_PATH=/app/data/ad_growth.duckdb
+    volumes:
+      - ./runtime_data:/app/data
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-8100}:8000"
+    networks:
+      - internal
+
+  caddy:
+    profiles: ["caddy-edge"]
+    image: caddy:2-alpine
+    container_name: momcozy-ad-growth-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - APP_DOMAIN=${APP_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      ad-growth:
+        condition: service_healthy
+    networks:
+      - internal
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    driver: bridge

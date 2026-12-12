@@ -2,8 +2,8 @@ from dataclasses import asdict
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, File, Query, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi import FastAPI, File, Query, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ad_growth.budget_constitution import calibrate_tcpl_three_step, compute_budget_constitution, run_t6_dual_track_monitor
@@ -25,6 +25,18 @@ from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health
 from ad_growth.notifier import GrowthAlertNotifier
 from ad_growth.report_exporter import build_weekly_executive_snapshot
 from ad_growth.runtime_config import runtime_config
+from ad_growth.security import (
+    SESSION_COOKIE_NAME,
+    _session_secret,
+    authenticate_user,
+    check_route_authorization,
+    create_session_token,
+    extract_client_ip,
+    get_current_user,
+    is_auth_enabled,
+    rate_limiter,
+    set_session_cookie,
+)
 from ad_growth.storage import AdGrowthStore
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -45,18 +57,113 @@ async def _run_full_pipeline(records):
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if is_auth_enabled():
+        _session_secret()  # fail-closed at boot when SESSION_SECRET missing/weak
     if store.count_ads() == 0:
         await _run_full_pipeline(load_seed_csv())
     yield
 
 
 app = FastAPI(
-    title="AD-Growth v4.0: NA/EU Dual-Track Maternal Growth OS",
-    version="4.0.0",
+    title="AD-Growth v4.0-prod: NA/EU Dual-Track Maternal Growth OS",
+    version="4.0.0-prod",
     lifespan=lifespan,
 )
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+
+# ==============================================================================
+# v4.0-prod Security Middleware (ADR-007/008/009 - Private-by-Default, Zero-Trust)
+# ==============================================================================
+AUTH_WHITELIST_PATHS = {
+    "/healthz",
+    "/login",
+    "/api/auth/login",
+    "/api/auth/logout",
+    "/static/warroom.css",
+    "/favicon.ico",
+}
+
+HEAVY_POST_PREFIXES = (
+    "/api/inspect-media",
+    "/api/run-entry-b",
+    "/api/upload-",
+    "/api/push-alert",
+)
+
+
+@app.middleware("http")
+async def prod_security_middleware(request: Request, call_next):
+    path = request.url.path
+
+    if is_auth_enabled() and path not in AUTH_WHITELIST_PATHS:
+        user = get_current_user(request)
+        if user is None:
+            if path.startswith("/api/"):
+                return JSONResponse({"error": "Authentication required"}, status_code=401)
+            return RedirectResponse("/login", status_code=302)
+        if not check_route_authorization(request.method, path, user["role"]):
+            return JSONResponse(
+                {"error": f"Role '{user['role']}' is not authorized for {request.method} {path}"},
+                status_code=403,
+            )
+
+    if request.method.upper() == "POST" and any(path.startswith(pref) for pref in HEAVY_POST_PREFIXES):
+        client_ip = extract_client_ip(request)
+        if not rate_limiter.allow(f"heavy:{client_ip}", max_requests=12, window_sec=60):
+            return JSONResponse({"error": "Rate limit exceeded (12 requests/minute)"}, status_code=429)
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+
+# ==============================================================================
+# Auth & Ops Endpoints (whitelisted, no login required)
+# ==============================================================================
+@app.get("/healthz")
+async def api_healthz():
+    return {"status": "ok", "version": "4.0.0-prod", "auth_enabled": is_auth_enabled()}
+
+
+@app.get("/login")
+async def login_page() -> FileResponse:
+    return FileResponse(BASE_DIR / "static" / "login.html")
+
+
+@app.post("/api/auth/login")
+async def api_auth_login(request: Request):
+    client_ip = extract_client_ip(request)
+    if not rate_limiter.allow(f"login:{client_ip}", max_requests=5, window_sec=60):
+        return JSONResponse({"error": "登录尝试过于频繁，请 1 分钟后再试"}, status_code=429)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    username = str(body.get("username", ""))
+    password = str(body.get("password", ""))
+    user = authenticate_user(username, password)
+    if user is None:
+        return JSONResponse({"error": "用户名、密码错误或访客权限已过期"}, status_code=401)
+    token = create_session_token(user)
+    response = JSONResponse({"status": "ok", "user": user})
+    set_session_cookie(response, token)
+    return response
+
+
+@app.post("/api/auth/logout")
+async def api_auth_logout():
+    response = JSONResponse({"status": "logged_out"})
+    response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+    return response
+
+
+@app.get("/api/auth/me")
+async def api_auth_me(request: Request):
+    return {"auth_enabled": is_auth_enabled(), "user": get_current_user(request)}
 
 
 class LiveScrapeRequest(BaseModel):
@@ -604,7 +711,10 @@ async def api_generate_brief(competitor: str = Query("Eufy"), pain_point: str | 
 
 @app.post("/api/inspect-media")
 async def api_inspect_media(req: MediaInspectRequest):
-    return await enricher.inspect_media(req.media_url, req.media_type, req.context_hint)
+    try:
+        return await enricher.inspect_media(req.media_url, req.media_type, req.context_hint)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
 
 @app.post("/api/push-alert")
