@@ -103,6 +103,22 @@ class AdGrowthStore:
                     rec_id INTEGER PRIMARY KEY,
                     report_json VARCHAR
                 );
+                CREATE TABLE IF NOT EXISTS meta_performance_batches (
+                    batch_id VARCHAR PRIMARY KEY, created_at VARCHAR, source_filename VARCHAR,
+                    detected_currency VARCHAR, ads_count INTEGER, total_spend_usd DOUBLE,
+                    total_revenue_usd DOUBLE, total_conversions INTEGER, exec_roas DOUBLE,
+                    ceo_halo_mer DOUBLE, ceo_full_cac_rmb DOUBLE, avg_lpv_rate_pct DOUBLE, summary_json VARCHAR
+                );
+                CREATE TABLE IF NOT EXISTS action_logs (
+                    log_id VARCHAR PRIMARY KEY, created_at VARCHAR, operator VARCHAR, market VARCHAR,
+                    channel VARCHAR, sku_code VARCHAR, ad_id VARCHAR, campaign_role VARCHAR, priority VARCHAR,
+                    automation_level VARCHAR, anomaly VARCHAR, root_cause_layer VARCHAR, action_type VARCHAR,
+                    action_detail VARCHAR, baseline_spend_usd DOUBLE, baseline_cpa_usd DOUBLE, baseline_roas DOUBLE,
+                    review_status VARCHAR, review_checked_at VARCHAR, post_cpa_usd DOUBLE, rollback_reason VARCHAR
+                );
+                CREATE TABLE IF NOT EXISTS t6_channel_snapshots (
+                    snap_id INTEGER PRIMARY KEY, source_filename VARCHAR, uploaded_at VARCHAR, tracks_json VARCHAR
+                );
                 """
             )
 
@@ -478,3 +494,42 @@ class AdGrowthStore:
             "landing_page_match_checklist": chosen["lp_requirement"],
             "fda_compliance_guardrail": "Avoid claiming treatment/prevention of mastitis or guaranteed medical milk volume increases; frame around comfort, natural letdown support, and verified suction specs.",
         }
+
+    def record_meta_batch_snapshot(self, perf_rows, report_dict, account_summary=None):
+        import datetime as dt, uuid
+        spend=sum(float(a.spend_usd or 0) for a in perf_rows); rev=sum(float(a.revenue_usd or 0) for a in perf_rows); conv=sum(int(a.conversions or 0) for a in perf_rows)
+        lp_rows=[a for a in perf_rows if float(a.lpv_rate_pct or 0)>0]; lp=sum(float(a.lpv_rate_pct)*float(a.spend_usd or 0) for a in lp_rows)/max(1e-9,sum(float(a.spend_usd or 0) for a in lp_rows)) if lp_rows else 0.0
+        fx=float(runtime_config.get_params().get('usd_to_rmb_fx',7.2)); row={"batch_id":"BATCH-"+dt.datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+uuid.uuid4().hex[:4],"created_at":dt.datetime.now().isoformat(timespec="microseconds"),"source_filename":report_dict.get("filename",""),"detected_currency":report_dict.get("detected_currency","USD"),"ads_count":len(perf_rows),"total_spend_usd":round(spend,2),"total_revenue_usd":round(rev,2),"total_conversions":conv,"exec_roas":round(rev/max(1e-9,spend),3),"ceo_halo_mer":round((rev*1.15)/max(1e-9,spend),3),"ceo_full_cac_rmb":round((spend*fx)/max(1,conv),2),"avg_lpv_rate_pct":round(lp,2),"summary_json":json.dumps(account_summary or report_dict,ensure_ascii=False)}
+        with DB_WRITE_LOCK,self._conn() as con:
+            con.execute('INSERT INTO meta_performance_batches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',list(row.values()))
+            con.execute('DELETE FROM meta_performance_batches WHERE batch_id IN (SELECT batch_id FROM meta_performance_batches ORDER BY created_at DESC OFFSET 30)')
+        return row
+    def list_meta_batches(self,limit=12):
+        with self._conn() as con:
+            cur=con.execute('SELECT * FROM meta_performance_batches ORDER BY created_at DESC LIMIT ?',[int(limit)]); cols=[d[0] for d in cur.description]; return [dict(zip(cols,r)) for r in cur.fetchall()]
+    def compute_latest_batch_trend(self):
+        rows=self.list_meta_batches(2)
+        if len(rows)<2: return {"has_previous":False,"batches_count":len(rows)}
+        c,p=rows[0],rows[1]
+        return {"has_previous":True,"current_batch_id":c['batch_id'],"prev_batch_id":p['batch_id'],"prev_created_at":p['created_at'],"delta_exec_roas":round(c['exec_roas']-p['exec_roas'],3),"delta_ceo_halo_mer":round(c['ceo_halo_mer']-p['ceo_halo_mer'],3),"delta_ceo_full_cac_rmb":round(c['ceo_full_cac_rmb']-p['ceo_full_cac_rmb'],2),"delta_lpv_rate_pct":round(c['avg_lpv_rate_pct']-p['avg_lpv_rate_pct'],2)}
+    def insert_action_log(self,row):
+        cols=['log_id','created_at','operator','market','channel','sku_code','ad_id','campaign_role','priority','automation_level','anomaly','root_cause_layer','action_type','action_detail','baseline_spend_usd','baseline_cpa_usd','baseline_roas','review_status','review_checked_at','post_cpa_usd','rollback_reason']
+        with DB_WRITE_LOCK,self._conn() as con: con.execute('INSERT OR REPLACE INTO action_logs VALUES ('+','.join(['?']*21)+')',[row.get(c) for c in cols])
+        return row
+    def list_action_logs(self,status='all',limit=100):
+        q='SELECT * FROM action_logs'; args=[]
+        if status!='all': q+=' WHERE review_status=?'; args.append(status)
+        q+=' ORDER BY created_at DESC LIMIT ?'; args.append(int(limit))
+        with self._conn() as con:
+            cur=con.execute(q,args); cols=[d[0] for d in cur.description]; return [dict(zip(cols,r)) for r in cur.fetchall()]
+    def update_action_log_review(self,log_id,status,checked_at='',post_cpa=None,reason=''):
+        with DB_WRITE_LOCK,self._conn() as con: con.execute('UPDATE action_logs SET review_status=?,review_checked_at=?,post_cpa_usd=?,rollback_reason=? WHERE log_id=?',[status,checked_at,post_cpa,reason,log_id])
+    def save_t6_channels(self,tracks,filename=''):
+        import datetime as dt
+        with DB_WRITE_LOCK,self._conn() as con:
+            con.execute('DELETE FROM t6_channel_snapshots'); con.execute('INSERT INTO t6_channel_snapshots VALUES (1,?,?,?)',[filename,dt.datetime.now().isoformat(timespec='seconds'),json.dumps(tracks,ensure_ascii=False)])
+    def load_t6_channels(self):
+        with self._conn() as con: r=con.execute('SELECT source_filename,uploaded_at,tracks_json FROM t6_channel_snapshots WHERE snap_id=1').fetchone()
+        return (json.loads(r[2]),{"source_filename":r[0],"uploaded_at":r[1]}) if r else (None,None)
+    def clear_t6_channels(self):
+        with DB_WRITE_LOCK,self._conn() as con: con.execute('DELETE FROM t6_channel_snapshots')

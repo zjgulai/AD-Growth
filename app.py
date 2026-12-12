@@ -6,7 +6,8 @@ from fastapi import FastAPI, File, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from ad_growth.budget_constitution import calibrate_tcpl_three_step, compute_budget_constitution, run_t6_dual_track_monitor
+from ad_growth.action_log import evaluate_pending_action_logs, export_action_logs_csv, record_ticket_execution
+from ad_growth.budget_constitution import calibrate_tcpl_three_step, compute_budget_constitution, derive_t6_channels_from_meta_ads, parse_t6_pacing_csv, run_t6_dual_track_monitor
 from ad_growth.category_streamer import stream_category_steal_events
 from ad_growth.classifier import HighThroughputAdClassifier
 from ad_growth.config import settings
@@ -383,6 +384,53 @@ async def api_stream_category(
     )
 
 
+
+class ActionLogRequest(BaseModel):
+    ad_id: str
+    sku_code: str = ""
+    channel: str = ""
+    priority: str = "P1"
+    action_detail: str = ""
+    baseline_spend_usd: float = 0.0
+    baseline_cpa_usd: float = 0.0
+    baseline_roas: float = 0.0
+    market: str = "NA"
+    campaign_role: str = ""
+    automation_level: str = "L2"
+    anomaly: str = ""
+    root_cause_layer: str = ""
+    action_type: str = "manual_single_variable"
+
+@app.get('/api/v4/history-batches')
+async def api_v4_history_batches():
+    return {"batches":store.list_meta_batches(12),"trend":store.compute_latest_batch_trend()}
+@app.get('/api/v4/action-logs')
+async def api_v4_action_logs(status: str = Query('all')):
+    logs=store.list_action_logs(status,100); return {"logs":logs,"rollback_required_count":sum(1 for x in logs if x.get('review_status')=='ROLLBACK_REQUIRED')}
+@app.post('/api/v4/action-logs')
+async def api_v4_record_action(req: ActionLogRequest, request: Request):
+    user=get_current_user(request) or {"username":"anonymous"}; return record_ticket_execution(store,req.model_dump(),user['username'])
+@app.post('/api/v4/action-logs/{log_id}/resolve-rollback')
+async def api_v4_resolve_rollback(log_id: str):
+    store.update_action_log_review(log_id,'ROLLED_BACK',reason='人工确认已执行回滚'); return {"status":"rolled_back","log_id":log_id}
+@app.get('/api/v4/action-logs/export-csv')
+async def api_v4_export_action_logs():
+    return PlainTextResponse(export_action_logs_csv(store.list_action_logs('all',1000)),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="action_logs_21col.csv"'})
+@app.post('/api/v4/t6-upload-csv')
+async def api_v4_upload_t6(file: UploadFile = File(...)):
+    fn=file.filename or 't6.csv'
+    if not fn.lower().endswith('.csv'): return JSONResponse({'error':'T6 仅支持 .csv'},status_code=400)
+    file.file.seek(0,2); size=file.file.tell(); file.file.seek(0)
+    if size>10*1024*1024: return JSONResponse({'error':'T6 CSV 超过 10MB 上限'},status_code=413)
+    try: tracks=parse_t6_pacing_csv(await file.read(),fn)
+    except ValueError as e: return JSONResponse({'error':str(e)},status_code=400)
+    store.save_t6_channels(tracks,fn); return {"status":"ok","tracks_count":len(tracks),"data_source_mode":"uploaded_t6_csv"}
+@app.post('/api/v4/t6-reset')
+async def api_v4_reset_t6(): store.clear_t6_channels(); return {"status":"cleared"}
+@app.get('/api/v4/sample-t6-csv')
+async def api_v4_sample_t6():
+    return PlainTextResponse((BASE_DIR/'data/sample_t6_pacing_real.csv').read_text(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="sample_t6_pacing_real.csv"'})
+
 @app.post("/api/upload-meta-csv")
 async def api_upload_meta_csv(
     file: UploadFile = File(...),
@@ -410,6 +458,8 @@ async def api_upload_meta_csv(
 
     report_dict = {"mode": "uploaded_meta_csv", **asdict(report)}
     store.save_meta_performance_ads(perf_rows, report_dict)
+    batch_snapshot = store.record_meta_batch_snapshot(perf_rows, report_dict)
+    rollback_reviews = evaluate_pending_action_logs(store, perf_rows)
     health, live_rec = build_live_l0_health(store)
     if live_rec is not None:
         store.save_l0_reconciliation(live_rec)
@@ -420,7 +470,7 @@ async def api_upload_meta_csv(
         data_source_meta=report_dict,
     )
     diagnosis["l0_reconciliation"] = live_rec
-    return {"status": "ok", "import_report": report_dict, "diagnosis": diagnosis}
+    return {"status": "ok", "import_report": report_dict, "batch_snapshot": batch_snapshot, "trend": store.compute_latest_batch_trend(), "rollback_reviews": rollback_reviews, "diagnosis": diagnosis}
 
 
 @app.post("/api/reset-meta-performance")
@@ -533,7 +583,11 @@ async def api_v4_tcpl_calibrate(req: TCPLCalibrateRequest):
 async def api_v4_t6_monitor(market: str = Query("ALL", description="ALL | NA | EU")):
     if market.upper() not in {"ALL", "NA", "EU"}:
         return JSONResponse({"error": "market must be ALL, NA or EU"}, status_code=400)
-    return run_t6_dual_track_monitor(market_filter=market)
+    channels,meta=store.load_t6_channels()
+    mode="uploaded_t6_csv"; label=meta.get("source_filename","uploaded") if meta else "uploaded"
+    if channels is None:
+        ads,_=store.load_meta_performance_ads(); channels=derive_t6_channels_from_meta_ads(ads) if ads else None; mode="derived_from_meta_csv" if ads else "demo_baseline"; label="derived from uploaded Meta CSV" if ads else "explicit demo baseline"
+    res=run_t6_dual_track_monitor(channels=channels,market_filter=market); res["data_source_mode"]=mode; res["source_label"]=label; return res
 
 @app.post("/api/v4/t6-monitor")
 async def api_v4_t6_monitor_post(req: T6MonitorRequest):

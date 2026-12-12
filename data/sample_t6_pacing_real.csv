@@ -1,0 +1,5 @@
+channel_id,market,phase,expected_daily_spend,actual_daily_spend,spend_by_14h_pct,spend_00_06h_pct,rolling_7d_roi,target_roi
+NA_META_SCALE_M5,NA,peak,1200,2580,68,14,2.4,3.8
+NA_META_TEST_M9,NA,peak,400,240,38,10,4.85,3.8
+EU_DE_META_AIR1,EU,warmup,500,65,30,8,3.6,3.8
+NA_TT_SHOP_M5,NA,peak,600,610,45,31,7.1,8.0

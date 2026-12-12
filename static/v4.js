@@ -24,6 +24,8 @@ function switchSub02(tab, btn) {
   document.getElementById("sub-02-g0g8").style.display = tab === "g0g8" ? "block" : "none";
   document.getElementById("sub-02-t6").style.display = tab === "t6" ? "block" : "none";
   document.getElementById("sub-02-preflight").style.display = tab === "preflight" ? "block" : "none";
+  document.getElementById("sub-02-actionlog").style.display = tab === "actionlog" ? "block" : "none";
+  if (tab === "actionlog") refreshActionLogs();
   if (tab === "t6") refreshT6Monitor();
   if (tab === "preflight") { refreshPreflight(); refreshMetaRules(); }
 }
@@ -197,3 +199,8 @@ async function refreshTCPLCalibrator() {
     </div>
   `;
 }
+
+async function refreshActionLogs(){const r=await (await fetch('/api/v4/action-logs')).json();document.getElementById('actionlog-list').innerHTML=(r.logs||[]).map(x=>`<div class="decision-card ${x.review_status==='ROLLBACK_REQUIRED'?'err':'ok'}"><div class="decision-title">${escapeHtml(x.ad_id)} · ${escapeHtml(x.review_status)}</div><div class="decision-body">${escapeHtml(x.action_detail||'')}<br/>${escapeHtml(x.rollback_reason||'')}</div>${x.review_status==='ROLLBACK_REQUIRED'?`<button class="btn-pill outline-blue sm" onclick="resolveRollback('${jsStr(x.log_id)}')">确认已回滚</button>`:''}</div>`).join('')||'<div class="kpi-foot">暂无留痕</div>'}
+async function resolveRollback(id){await fetch(`/api/v4/action-logs/${id}/resolve-rollback`,{method:'POST'});refreshActionLogs()}
+async function uploadT6Csv(){const f=document.getElementById('t6-file').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);await fetch('/api/v4/t6-upload-csv',{method:'POST',body:fd});refreshT6Monitor()}
+async function resetT6(){await fetch('/api/v4/t6-reset',{method:'POST'});refreshT6Monitor()}

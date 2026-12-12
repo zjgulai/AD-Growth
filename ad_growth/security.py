@@ -192,6 +192,9 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("POST", "/api/run-seed"),
     ("POST", "/api/run-entry-b"),
     ("POST", "/api/inspect-media"),
+    ("POST", "/api/v4/action-logs"),
+    ("POST", "/api/v4/t6-upload-csv"),
+    ("POST", "/api/v4/t6-reset"),
 )
 
 

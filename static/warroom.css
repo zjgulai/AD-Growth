@@ -456,3 +456,5 @@
       .brand-ver { display: none; }
       .field-title { font-size: 28px; }
     }
+
+.cmdk-trigger{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 10px;color:var(--ink-secondary);cursor:pointer}.cmdk-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.18);z-index:1000}.cmdk-overlay.open{display:flex;align-items:flex-start;justify-content:center;padding-top:14vh}.cmdk-panel{width:min(640px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}.cmdk-input{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:15px}.cmdk-input:focus{outline:2px solid #586B9F;outline-offset:2px}.cmdk-item{padding:10px;border-radius:8px;cursor:pointer}.cmdk-item.active,.cmdk-item:hover{background:var(--bg)}

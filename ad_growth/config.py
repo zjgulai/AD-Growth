@@ -35,6 +35,9 @@ class Settings:
     ad_agent_audit_args: str = os.getenv("AD_AGENT_AUDIT_ARGS", "").strip()
     ad_agent_audit_timeout_sec: int = int(os.getenv("AD_AGENT_AUDIT_TIMEOUT_SEC", "30"))
     ad_agent_fallback_staging_dir: str = os.getenv("AD_AGENT_FALLBACK_STAGING_DIR", "data/ad_agent_staging").strip()
+    ad_agent_github_token: str = os.getenv("AD_AGENT_GITHUB_TOKEN", "").strip()
+    ad_agent_github_repo: str = os.getenv("AD_AGENT_GITHUB_REPO", "").strip()
+    ad_agent_github_base_branch: str = os.getenv("AD_AGENT_GITHUB_BASE_BRANCH", "main").strip()
 
     @property
     def has_live_llm(self) -> bool:

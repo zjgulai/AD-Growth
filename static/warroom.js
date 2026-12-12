@@ -968,3 +968,5 @@
     await loadRuntimeConfig();
     await refreshLeftBrain();
   })();
+
+function openCmdK(){document.getElementById('cmdk-overlay').classList.add('open');const i=document.getElementById('cmdk-input');i.focus();renderCmdK('')}function closeCmdK(){document.getElementById('cmdk-overlay').classList.remove('open')}function renderCmdK(q){const items=[['01 今日决策','brief'],['02 诊断与对账','tickets'],['03 品类情报','category'],['04 货盘与排期','planner'],['05 参数口径','config'],['导出本周战报','report'],['上传 Meta CSV','tickets']];const out=items.filter(x=>x[0].toLowerCase().includes(q.toLowerCase()));document.getElementById('cmdk-results').innerHTML=out.map((x,i)=>`<div class="cmdk-item ${i===0?'active':''}" onclick="cmdkGo('${x[1]}')">${escapeHtml(x[0])}</div>`).join('')}function cmdkGo(x){closeCmdK();if(x==='report')exportWeeklyReport();else switchView(x)}document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCmdK()}if(e.key==='Escape')closeCmdK()});document.addEventListener('input',e=>{if(e.target&&e.target.id==='cmdk-input')renderCmdK(e.target.value)});

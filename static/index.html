@@ -40,6 +40,7 @@
     </nav>
 
     <div class="nav-right">
+    <button class="cmdk-trigger" id="cmdk-trigger" onclick="openCmdK()">⌘K</button>
       <div class="segmented" title="亮色画廊 / Lapis 哑光暗色切换">
         <button class="seg-item active" id="theme-light" onclick="setTheme('light')">Light</button>
         <button class="seg-item" id="theme-dark" onclick="setTheme('dark')">Dark</button>
@@ -127,6 +128,7 @@
         <button class="seg-item active" onclick="switchSub02('g0g8', this)">G0–G8 五段式工单 &amp; L0 对账</button>
         <button class="seg-item" onclick="switchSub02('t6', this)">T6 双轨异常监控 (进度×7日ROI)</button>
         <button class="seg-item" onclick="switchSub02('preflight', this)">上线前命名/UTM 门禁 &amp; 6条规则编译</button>
+        <button class="seg-item" onclick="switchSub02('actionlog', this)">21列 Action-Log &amp; 回滚复核</button>
       </div>
       <div class="segmented" id="v4-mkt-02-seg">
         <button class="seg-item active" onclick="setGlobalMarket('NA', this)">NA 北美 (USD)</button>
@@ -143,7 +145,7 @@
           </div>
           <span class="tile-hd-mono">铁律：重配释放预算严禁动用 12% 机动金</span>
         </div>
-        <div id="t6-tracks-container"></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;"><input type="file" id="t6-file" accept=".csv"/><button class="btn-pill outline-blue sm" onclick="uploadT6Csv()">上传 T6 实测</button><a class="btn-pill outline-blue sm" href="/api/v4/sample-t6-csv">下载样本</a><button class="btn-pill outline-blue sm" onclick="resetT6()">恢复默认</button><span class="pill blue" id="t6-source-pill">演示基线</span></div><div id="t6-tracks-container"></div>
       </div>
     </div>
 
@@ -219,6 +221,7 @@
       </div>
     </div>
 
+    <div id="sub-02-actionlog" style="display:none;"><div class="tile-card"><div class="tile-hd"><span class="tile-hd-title">21列 Action-Log &amp; 自动回滚复核</span><button class="btn-pill outline-blue sm" onclick="window.open('/api/v4/action-logs/export-csv')">导出 21列 CSV</button></div><div id="actionlog-list"></div></div></div>
     <div id="sub-02-g0g8">
 
     <!-- Side-by-Side Minimalist Upload Trays -->
@@ -636,6 +639,7 @@
   </div>
 </div>
 
+<div class="cmdk-overlay" id="cmdk-overlay" onclick="closeCmdK()"><div class="cmdk-panel" onclick="event.stopPropagation()"><input id="cmdk-input" class="cmdk-input" placeholder="搜索工作区、SKU、参数或动作…"/><div id="cmdk-results"></div></div></div>
 <div class="toast" id="toast">已保存</div>
 <script src="/static/warroom.js"></script>
 <script src="/static/v4.js"></script>

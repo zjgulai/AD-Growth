@@ -496,3 +496,32 @@ def run_t6_dual_track_monitor(
         "data_source": "demo_t6_snapshot" if channels is None else "caller_supplied_channels",
         "tracks": results,
     }
+
+def parse_t6_pacing_csv(raw_bytes_or_text, filename="t6.csv"):
+    import csv, io
+    raw=raw_bytes_or_text if isinstance(raw_bytes_or_text,(bytes,bytearray)) else bytes(str(raw_bytes_or_text),'utf-8')
+    for enc in ('utf-8-sig','gb18030'):
+        try: text=raw.decode(enc); break
+        except UnicodeDecodeError: continue
+    else: raise ValueError('T6 CSV encoding unsupported')
+    mp={'channel_id':'channel_id','渠道单元':'channel_id','market':'market','市场':'market','phase':'phase','阶段':'phase','expected_daily_spend':'expected_daily_spend','计划日预算':'expected_daily_spend','actual_daily_spend':'actual_daily_spend','实际消耗':'actual_daily_spend','spend_by_14h_pct':'spend_by_14h_pct','14点前占比':'spend_by_14h_pct','spend_00_06h_pct':'spend_00_06h_pct','夜间占比':'spend_00_06h_pct','rolling_7d_roi':'rolling_7d_roi','7日roi':'rolling_7d_roi','target_roi':'target_roi','目标roi':'target_roi'}
+    out=[]
+    for row in csv.DictReader(io.StringIO(text)):
+        d={mp.get((k or '').strip().lower(),(k or '').strip()):(v or '').strip() for k,v in row.items() if k}
+        cid=d.get('channel_id','')
+        if not cid or '合计' in cid or 'total' in cid.lower(): continue
+        try:
+            out.append({'channel_id':cid,'market':d.get('market','NA').upper(),'phase':d.get('phase','peak').lower(),'expected_daily_spend':float(d.get('expected_daily_spend') or 0),'actual_daily_spend':float(d.get('actual_daily_spend') or 0),'spend_by_14h_pct':float(d.get('spend_by_14h_pct') or 0),'spend_00_06h_pct':float(d.get('spend_00_06h_pct') or 0),'rolling_7d_roi':float(d.get('rolling_7d_roi') or 0),'target_roi':float(d.get('target_roi') or 1),'min_judge_spend':float(d.get('min_judge_spend') or 150)})
+        except ValueError: raise ValueError(f'T6 CSV numeric parse failed: {filename}')
+    if not out: raise ValueError('T6 CSV contains no valid channel rows')
+    return out
+
+def derive_t6_channels_from_meta_ads(meta_ads):
+    groups={}
+    for a in meta_ads or []:
+        key=(getattr(a,'channel','meta') or 'meta',getattr(a,'campaign_role','unknown') or 'unknown'); g=groups.setdefault(key,{'spend':0.0,'rev':0.0,'days':1,'n':0}); g['spend']+=float(getattr(a,'spend_usd',0) or 0); g['rev']+=float(getattr(a,'revenue_usd',0) or 0); g['days']=max(g['days'],int(getattr(a,'days_running',1) or 1)); g['n']+=1
+    out=[]
+    for (ch,role),g in groups.items():
+        daily=g['spend']/max(1,g['days']); roi=g['rev']/max(1e-9,g['spend'])
+        out.append({'channel_id':f'{ch}_{role}'.upper(),'market':'NA','phase':'peak','expected_daily_spend':round(daily,2),'actual_daily_spend':round(daily,2),'spend_by_14h_pct':0.0,'spend_00_06h_pct':0.0,'rolling_7d_roi':round(roi,2),'target_roi':4.0,'min_judge_spend':150,'time_split_measured':False})
+    return out
