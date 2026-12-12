@@ -227,7 +227,14 @@ def calibrate_tcpl_three_step(
     gross_margin_pct: float | None = None,
     target_net_margin_pct: float = 15.0,
     refund_rate_pct: float = 6.5,
-    under_attribution_rate_pct: float = 40.0,  # Addresses Momcozy S107 30%-50% click-to-site loss!
+    # Platform under-attribution rate u: fraction of real orders Meta fails to report
+    # (attribution window/model loss). Empirical source = order_reconciler discrepancy.
+    # NOTE: S107's ~50% figure is click->site arrival loss (privacy-consent layer) — a
+    # DIFFERENT layer that must NOT be merged into u. Pass it via click_to_site_loss_pct.
+    under_attribution_rate_pct: float = 20.0,
+    # Informational only: S107 meeting-note click->site loss estimate (unverified by BI).
+    # Surfaced in output as a separate-layer warning; never enters the TCPL math.
+    click_to_site_loss_pct: float | None = None,
     ltv_repeat_multiplier: float = 1.25,
     observed_ltv_cac_ratio: float | None = None,
     ltv_credit_ratio: float = 0.30,
@@ -236,11 +243,15 @@ def calibrate_tcpl_three_step(
     """
     Strict 3-Step Financial TCPL Calibration Order (Refund -> Under-Attribution -> LTV),
     preceded by EU VAT-OSS tax stripping when market == 'EU'.
+    Step 2's u is the PLATFORM under-attribution rate (Meta reports fewer conversions than
+    reality), calibrated by 1/(1-u). It is NOT the click->site arrival loss layer.
     """
     mkt = _market_profile(market)
     _bounded_pct("target_net_margin_pct", target_net_margin_pct, 90)
     _bounded_pct("refund_rate_pct", refund_rate_pct, 50)
     _bounded_pct("under_attribution_rate_pct", under_attribution_rate_pct, 75)
+    if click_to_site_loss_pct is not None:
+        _bounded_pct("click_to_site_loss_pct", click_to_site_loss_pct, 95)
     if vat_rate_pct is not None:
         _bounded_pct("vat_rate_pct", vat_rate_pct, 35)
     if observed_ltv_cac_ratio is not None:
@@ -289,6 +300,7 @@ def calibrate_tcpl_three_step(
             "target_net_margin_pct": round(net_m * 100.0, 1),
             "refund_rate_pct": round(refund_r * 100.0, 1),
             "under_attribution_rate_pct": round(u_rate * 100.0, 1),
+            "click_to_site_loss_pct": click_to_site_loss_pct,
             "ltv_repeat_multiplier": ltv_repeat_multiplier,
             "observed_ltv_cac_ratio": observed_ltv_cac_ratio,
         },
@@ -312,10 +324,16 @@ def calibrate_tcpl_three_step(
             "ltv_credit": "LTV_TCPL = min(Breakeven_CPA × 1.10, Real_TCPL × (1 + (LTV_Mult - 1) × CreditRatio))",
         },
         "ltv_credit_applied": ltv_credit_applied,
+        "click_to_site_loss_note": (
+            f"点击→到站丢失约 {click_to_site_loss_pct}% 属隐私授权/落地页承接层（S107 会议口径，未经 BI 复核），"
+            "与平台欠归因 u 是不同层级、不可相加替代；需通过隐私授权与三方归因单独治理，本 TCPL 校准未将其计入。"
+            if click_to_site_loss_pct is not None
+            else None
+        ),
         "executive_guidance": (
             f"在 {mkt['market']} 市场扣除 {round(vat_r*100,1)}% 税与 {round(refund_r*100,1)}% 退款后，真实目标 TCPL 为 "
             f"{mkt['symbol']}{step1_real_tcpl}（LTV 校准后 {mkt['symbol']}{step3_ltv_real_tcpl}）。"
-            f"考虑到 {round(u_rate*100,1)}% 归因丢失（动态容错带 +{tolerance_band_pct}%），"
+            f"考虑到平台欠归因 {round(u_rate*100,1)}%（Meta 回传少记，动态容错带 +{tolerance_band_pct}%），"
             f"Meta 后台显示 CPA 在 {mkt['symbol']}{step2_display_cpa_ceiling} 以内、显示 ROAS ≥ {step2_display_roas_floor}x 均属真实达标，严禁误杀！"
         ),
     }

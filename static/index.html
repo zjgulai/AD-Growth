@@ -153,21 +153,42 @@
             <span class="pill ok" id="pf-status-pill">门禁通过</span>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
-            <div><div class="kpi-label" style="margin-bottom:4px;">规则池标签</div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">Campaign 池标签</div>
               <select id="pf-pool" style="width:100%;" onchange="refreshPreflight()">
                 <option value="TEST">[TEST] 20% 测新池</option>
                 <option value="SCALE">[SCALE] 80% 放量池</option>
-                <option value="HOLD">[HOLD] 大促/PR 保护(防误杀)</option>
+                <option value="RETARGET">[RETARGET] 再营销(独立规则)</option>
+              </select>
+            </div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">Ad 状态标签</div>
+              <select id="pf-adstatus" style="width:100%;" onchange="refreshPreflight()">
+                <option value="">自动(池→状态)</option>
+                <option value="TESTING">[TESTING] 测试中</option>
+                <option value="WINNER">[WINNER] 已晋级</option>
+                <option value="HOLD">[HOLD] 人工豁免(防误杀)</option>
               </select>
             </div>
             <div><div class="kpi-label" style="margin-bottom:4px;">国家站点</div>
               <input type="text" id="pf-cc" value="US" style="width:100%;" onchange="refreshPreflight()" />
             </div>
-            <div><div class="kpi-label" style="margin-bottom:4px;">SKU 型号</div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">SKU 产品线</div>
               <input type="text" id="pf-sku" value="M9" style="width:100%;" onchange="refreshPreflight()" />
             </div>
-            <div><div class="kpi-label" style="margin-bottom:4px;">核心痛点角度</div>
-              <input type="text" id="pf-pain" value="DoubleFit-Comfort" style="width:100%;" onchange="refreshPreflight()" />
+            <div><div class="kpi-label" style="margin-bottom:4px;">素材编号 AD###</div>
+              <input type="text" id="pf-material" value="AD001" style="width:100%;" onchange="refreshPreflight()" />
+            </div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">预算类型</div>
+              <select id="pf-budget" style="width:100%;" onchange="refreshPreflight()">
+                <option value="CBO">CBO 系列共享预算</option>
+                <option value="ABO">ABO 单组独立预算</option>
+                <option value="ASC">ASC 进阶赋能购物</option>
+              </select>
+            </div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">核心 Hook / 痛点</div>
+              <input type="text" id="pf-pain" value="PainPoint-NightFeed" style="width:100%;" onchange="refreshPreflight()" />
+            </div>
+            <div><div class="kpi-label" style="margin-bottom:4px;">剪辑/设计师</div>
+              <input type="text" id="pf-designer" value="Alex" style="width:100%;" onchange="refreshPreflight()" />
             </div>
           </div>
           <div id="pf-output-box"></div>
@@ -179,11 +200,18 @@
             <span class="pill blue" id="rules-anchor-pill">Anchor -</span>
           </div>
           <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
-            <label style="font-size:12.5px;color:var(--ink-secondary);">欠归因丢单率 u(%):
-              <input type="number" id="rules-underattr" value="35" min="0" max="70" step="5" style="width:74px;margin-left:4px;" onchange="refreshMetaRules()" />
+            <label style="font-size:12.5px;color:var(--ink-secondary);">平台欠归因率 u(%):
+              <input type="number" id="rules-underattr" value="20" min="0" max="75" step="5" style="width:74px;margin-left:4px;" onchange="refreshMetaRules()" />
+            </label>
+            <label style="font-size:12.5px;color:var(--ink-secondary);">阈值体系:
+              <select id="rules-profile" style="margin-left:4px;" onchange="refreshMetaRules()">
+                <option value="s104_playbook">S104 自动执行(激进)</option>
+                <option value="s25_aligned">S25 对齐(全通知)</option>
+              </select>
             </label>
             <button class="btn-pill outline-blue sm" onclick="copyCompiledRules()">复制 6 条规则清单</button>
           </div>
+          <div id="rules-warning-box" style="margin-bottom:12px;"></div>
           <div id="rules-list-box" style="display:flex;flex-direction:column;gap:9px;max-height:420px;overflow-y:auto;"></div>
         </div>
       </div>
@@ -433,7 +461,7 @@
           </div>
           <div><div class="kpi-label" style="margin-bottom:4px;">目标净利率 (%)</div><input type="number" id="tcpl-netm" value="15" step="1" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
           <div><div class="kpi-label" style="margin-bottom:4px;">退款率 (%)</div><input type="number" id="tcpl-ref" value="6.5" step="0.5" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
-          <div><div class="kpi-label" style="margin-bottom:4px;">欠归因丢单率 u (%)</div><input type="number" id="tcpl-u" value="50" step="5" min="0" max="75" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
+          <div><div class="kpi-label" style="margin-bottom:4px;">平台欠归因率 u (%)</div><input type="number" id="tcpl-u" value="20" step="5" min="0" max="75" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
           <div><div class="kpi-label" style="margin-bottom:4px;">180天 LTV 倍数</div><input type="number" id="tcpl-ltv" value="1.25" step="0.05" style="width:100%;" onchange="refreshTCPLCalibrator()" /></div>
         </div>
         <div id="tcpl-output-box"></div>

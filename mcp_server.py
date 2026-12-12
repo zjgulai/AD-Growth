@@ -22,7 +22,7 @@ from ad_growth.economics import evaluate_sku_economics_gate
 from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_content
 from ad_growth.kb_bridge import check_ad_agent_bridge_status as bridge_status_lookup, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
-from ad_growth.meta_preflight import build_and_validate_meta_preflight, compile_tcpl_meta_automated_rules
+from ad_growth.meta_preflight import audit_meta_object_names, build_and_validate_meta_preflight, compile_tcpl_meta_automated_rules
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health, parse_third_party_orders_csv, reconcile_meta_vs_real_orders
 from ad_growth.notifier import GrowthAlertNotifier
@@ -115,17 +115,20 @@ def calibrate_tcpl_three_step_tool(
     sku_code: str = "M5",
     market: str = "NA",
     refund_rate_pct: float = 6.5,
-    under_attribution_rate_pct: float = 40.0,
+    under_attribution_rate_pct: float = 20.0,
+    click_to_site_loss_pct: float | None = None,
     target_net_margin_pct: float = 15.0,
     ltv_repeat_multiplier: float = 1.25,
 ) -> str:
     """
     [v4.0 Financial TCPL Calibration] Execute strict NA/EU 3-step calibration (EU VAT-OSS -> Refund ->
-    Dynamic Under-Attribution Band 1/(1-u)-1 -> LTV Credit). Prevents false ad killing under 30-50% click loss.
+    Platform Under-Attribution Band 1/(1-u)-1 -> LTV Credit). u = Meta reporting gap only;
+    click->site loss is a separate layer surfaced via click_to_site_loss_pct (never enters the math).
     """
     res = calibrate_tcpl_three_step(
         sku_code=sku_code, market=market, refund_rate_pct=refund_rate_pct,
         under_attribution_rate_pct=under_attribution_rate_pct,
+        click_to_site_loss_pct=click_to_site_loss_pct,
         target_net_margin_pct=target_net_margin_pct, ltv_repeat_multiplier=ltv_repeat_multiplier,
     )
     return _json(res)
@@ -145,23 +148,48 @@ def compile_meta_preflight_and_rules(
     market: str = "NA",
     country_code: str = "US",
     pool: str = "TEST",
+    ad_status: str | None = None,
     sku_code: str = "M9",
-    pain_angle: str = "DoubleFit-Comfort",
-    under_attribution_rate_pct: float = 35.0,
+    material_id: str = "AD001",
+    hook: str = "PainPoint-NightFeed",
+    under_attribution_rate_pct: float = 20.0,
+    threshold_profile: str = "s104_playbook",
     landing_page_url: str = "https://momcozy.com/products/mobile-flow-m9",
 ) -> str:
     """
-    [v4.0 Meta Launch Pre-Flight & Automated Rules] Validate 3-layer '_' naming ([TEST]/[SCALE]/[HOLD]),
-    lock Meta Dynamic UTM snapshot BEFORE publish, and compile 6 TCPL-calibrated Meta Automated Rules.
+    [v4.0 Meta Launch Pre-Flight & Automated Rules] Generate+validate S105 3-layer naming
+    ([TEST]/[SCALE]/[RETARGET] pools on Campaign, [TESTING]/[WINNER]/[HOLD] status on Ad),
+    lock Meta Dynamic UTM snapshot BEFORE publish, and compile 6 TCPL-calibrated Automated Rules
+    with C25/C26 threshold_profile selection (s104_playbook auto-actions | s25_aligned notify-only).
     """
     preflight = build_and_validate_meta_preflight(
-        market=market, country_code=country_code, pool=pool, sku_code=sku_code,
-        pain_angle=pain_angle, landing_page_url=landing_page_url,
+        market=market, country_code=country_code, pool=pool, ad_status=ad_status,
+        sku_code=sku_code, material_id=material_id, hook=hook, landing_page_url=landing_page_url,
     )
     rules = compile_tcpl_meta_automated_rules(
         sku_code=sku_code, market=market, under_attribution_rate_pct=under_attribution_rate_pct,
+        threshold_profile=threshold_profile,
     )
     return _json({"preflight": preflight, "automated_rules": rules})
+
+
+@mcp.tool()
+def audit_meta_object_names_tool(
+    campaign_name: str,
+    adset_name: str,
+    ad_name: str,
+    expected_tcpl_anchor: int | None = None,
+    expected_pool: str | None = None,
+) -> str:
+    """
+    [v4.0 Meta Naming Audit] Validate EXISTING Meta Campaign/AdSet/Ad names against the S105
+    spec (field counts, enums, <=60 chars, pool/status tag separation, TCPL anchor freshness,
+    HOLD exemption review deadline). Returns Go/No-Go for launch.
+    """
+    return _json(audit_meta_object_names(
+        campaign_name=campaign_name, adset_name=adset_name, ad_name=ad_name,
+        expected_tcpl_anchor=expected_tcpl_anchor, expected_pool=expected_pool,
+    ))
 
 
 # ==================== EXISTING 20 MCP TOOLS ====================

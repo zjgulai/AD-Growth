@@ -68,8 +68,12 @@ async function refreshPreflight() {
     market: globalMarket,
     country_code: document.getElementById("pf-cc")?.value || "US",
     pool: document.getElementById("pf-pool")?.value || "TEST",
+    ad_status: document.getElementById("pf-adstatus")?.value || null,
     sku_code: document.getElementById("pf-sku")?.value || "M9",
-    pain_angle: document.getElementById("pf-pain")?.value || "DoubleFit-Comfort",
+    budget_type: document.getElementById("pf-budget")?.value || "CBO",
+    material_id: document.getElementById("pf-material")?.value || "AD001",
+    hook: document.getElementById("pf-pain")?.value || "PainPoint-NightFeed",
+    designer: document.getElementById("pf-designer")?.value || "Alex",
   };
   const res = await (await fetch("/api/v4/meta-preflight", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
@@ -77,11 +81,13 @@ async function refreshPreflight() {
   const pill = document.getElementById("pf-status-pill");
   pill.className = res.all_checks_passed ? "pill ok" : "pill err";
   pill.textContent = res.all_checks_passed ? "三层命名门禁全绿" : "命名拦截";
+  const lenNote = Object.entries(res.name_lengths || {})
+    .map(([k, v]) => `${k.replace("_name", "")}:${v}字符`).join(" · ");
   document.getElementById("pf-output-box").innerHTML = `
-    <div class="spec-formula" style="margin-bottom:8px;"><strong>Campaign:</strong> ${escapeHtml(res.names.campaign_name)}</div>
+    <div class="spec-formula" style="margin-bottom:8px;"><strong>Campaign:</strong> ${escapeHtml(res.names.campaign_name)} <span style="color:var(--ink-muted);font-size:11px;">(${res.tcpl_anchor} · ${lenNote})</span></div>
     <div class="spec-formula" style="margin-bottom:8px;"><strong>AdSet:</strong> ${escapeHtml(res.names.adset_name)}</div>
-    <div class="spec-formula" style="margin-bottom:8px;"><strong>Ad:</strong> ${escapeHtml(res.names.ad_name)}</div>
-    <div class="kpi-label" style="margin:10px 0 4px;">Meta 动态 UTM (发布前贴入 URL Parameters)</div>
+    <div class="spec-formula" style="margin-bottom:8px;"><strong>Ad:</strong> ${escapeHtml(res.names.ad_name)} ${res.ad_status_tag ? `<span class="pill blue">${escapeHtml(res.ad_status_tag)}</span>` : ""}</div>
+    <div class="kpi-label" style="margin:10px 0 4px;">Meta 动态 UTM (发布前贴入 URL Parameters · 含 ad_id/placement 防篡改主键)</div>
     <div class="spec-formula" style="color:var(--action);margin-bottom:10px;">${escapeHtml(res.meta_dynamic_utm_params)}</div>
     <div class="decision-card warn" style="padding:12px 14px;">
       <div class="decision-body" style="font-size:12.5px;">${escapeHtml(res.critical_launch_warning)}</div>
@@ -93,13 +99,17 @@ async function refreshMetaRules() {
   const payload = {
     sku_code: document.getElementById("pf-sku")?.value || "M5",
     market: globalMarket,
-    under_attribution_rate_pct: parseFloat(document.getElementById("rules-underattr")?.value || "35"),
+    under_attribution_rate_pct: parseFloat(document.getElementById("rules-underattr")?.value || "20"),
+    threshold_profile: document.getElementById("rules-profile")?.value || "s104_playbook",
   };
   const res = await (await fetch("/api/v4/meta-rules-compile", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
   })).json();
   compiledRulesCache = res;
-  document.getElementById("rules-anchor-pill").textContent = `${res.market.market} 显示锚点 ${res.market.symbol}${res.platform_display_tcpl_anchor} (真实 ${res.market.symbol}${res.real_tcpl})`;
+  document.getElementById("rules-anchor-pill").textContent = `${res.market.market} 显示锚点 ${res.market.symbol}${res.platform_display_tcpl_anchor} (真实 ${res.market.symbol}${res.real_tcpl}) · ${res.threshold_profile === "s25_aligned" ? "S25 全通知" : "S104 自动执行"}`;
+  document.getElementById("rules-warning-box").innerHTML = res.conflict_warning
+    ? `<div class="decision-card ${res.threshold_profile === "s25_aligned" ? "ok" : "warn"}" style="padding:10px 14px;"><div class="decision-body" style="font-size:12px;">${escapeHtml(res.conflict_warning)}<br/><span style="color:var(--ink-muted);">${escapeHtml(res.retarget_note || "")}</span></div></div>`
+    : "";
   document.getElementById("rules-list-box").innerHTML = res.rules.map(r => `
     <div class="spec-card" style="padding:12px 14px;gap:6px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -164,7 +174,7 @@ async function refreshTCPLCalibrator() {
     market: globalMarket,
     target_net_margin_pct: parseFloat(document.getElementById("tcpl-netm")?.value || "15"),
     refund_rate_pct: parseFloat(document.getElementById("tcpl-ref")?.value || "6.5"),
-    under_attribution_rate_pct: parseFloat(document.getElementById("tcpl-u")?.value || "50"),
+    under_attribution_rate_pct: parseFloat(document.getElementById("tcpl-u")?.value || "20"),
     ltv_repeat_multiplier: parseFloat(document.getElementById("tcpl-ltv")?.value || "1.25"),
   };
   const res = await (await fetch("/api/v4/tcpl-calibrate", {
@@ -181,8 +191,9 @@ async function refreshTCPLCalibrator() {
       <div class="kpi-tile"><div class="kpi-label">Step 3 LTV 校准后台 CPA</div><div class="kpi-big num" style="font-size:28px;">${sym}${st.step3_ltv_platform_display_cpa}</div><div class="kpi-foot">真实 LTV TCPL ${sym}${st.step3_ltv_calibrated_real_tcpl}</div></div>
     </div>
     <div class="decision-card ok">
-      <div class="decision-tag">S107 归因丢单保护结论 · ${escapeHtml(res.market.insurance_note)}</div>
+      <div class="decision-tag">平台欠归因容错结论 · ${escapeHtml(res.market.insurance_note)}</div>
       <div class="decision-body"><strong>${escapeHtml(res.executive_guidance)}</strong></div>
+      ${res.click_to_site_loss_note ? `<div class="decision-body" style="margin-top:6px;font-size:12px;color:var(--ink-secondary);">${escapeHtml(res.click_to_site_loss_note)}</div>` : ""}
     </div>
   `;
 }

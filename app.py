@@ -19,7 +19,7 @@ from ad_growth.economics import evaluate_sku_economics_gate, list_all_sku_profil
 from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_content
 from ad_growth.kb_bridge import check_ad_agent_bridge_status, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
-from ad_growth.meta_preflight import build_and_validate_meta_preflight, compile_tcpl_meta_automated_rules
+from ad_growth.meta_preflight import audit_meta_object_names, build_and_validate_meta_preflight, compile_tcpl_meta_automated_rules
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health, parse_third_party_orders_csv, reconcile_meta_vs_real_orders
 from ad_growth.notifier import GrowthAlertNotifier
@@ -104,7 +104,8 @@ class TCPLCalibrateRequest(BaseModel):
     gross_margin_pct: float | None = None
     target_net_margin_pct: float = 15.0
     refund_rate_pct: float = 6.5
-    under_attribution_rate_pct: float = 40.0
+    under_attribution_rate_pct: float = 20.0
+    click_to_site_loss_pct: float | None = None
     ltv_repeat_multiplier: float = 1.25
     vat_rate_pct: float | None = None
 
@@ -113,22 +114,43 @@ class MetaPreflightRequest(BaseModel):
     market: str = "NA"
     country_code: str = "US"
     pool: str = "TEST"
-    objective: str = "CONV"
+    ad_status: str | None = None
+    objective: str = "Purchase"
     sku_code: str = "M9"
-    audience: str = "Broad-Moms-25-40"
-    pain_angle: str = "DoubleFit-Comfort"
-    creative_format: str = "UGC-Demo"
-    creator_code: str = "Studio01"
-    version: str = "V1"
+    budget_type: str = "CBO"
+    tcpl_anchor_usd: float | None = None
+    audience_type: str = "BROAD"
+    audience_desc: str | None = None
+    placement: str = "Auto"
+    attribution_window: str = "7d1d"
+    batch: str = "B01"
+    material_id: str = "AD001"
+    creative_format: str = "VID"
+    hook: str | None = None
+    size: str = "4x5"
+    designer: str | None = None
+    # legacy aliases (mapped onto the S105 fields when the new ones are absent)
+    audience: str | None = None
+    pain_angle: str | None = None
+    creator_code: str | None = None
     landing_page_url: str = "https://momcozy.com/products/mobile-flow-m9"
+
+
+class MetaAuditNamesRequest(BaseModel):
+    campaign_name: str
+    adset_name: str
+    ad_name: str
+    expected_tcpl_anchor: int | None = None
+    expected_pool: str | None = None
 
 
 class MetaRulesCompileRequest(BaseModel):
     sku_code: str = "M5"
     market: str = "NA"
     tcpl_override: float | None = None
-    under_attribution_rate_pct: float = 35.0
+    under_attribution_rate_pct: float = 20.0
     refund_rate_pct: float = 6.5
+    threshold_profile: str = "s104_playbook"
 
 class T6MonitorRequest(BaseModel):
     market: str = "ALL"
@@ -393,6 +415,7 @@ async def api_v4_tcpl_calibrate(req: TCPLCalibrateRequest):
             target_net_margin_pct=req.target_net_margin_pct,
             refund_rate_pct=req.refund_rate_pct,
             under_attribution_rate_pct=req.under_attribution_rate_pct,
+            click_to_site_loss_pct=req.click_to_site_loss_pct,
             ltv_repeat_multiplier=req.ltv_repeat_multiplier,
             vat_rate_pct=req.vat_rate_pct,
         )
@@ -419,17 +442,40 @@ async def api_v4_meta_preflight(req: MetaPreflightRequest):
             market=req.market,
             country_code=req.country_code,
             pool=req.pool,
+            ad_status=req.ad_status,
             objective=req.objective,
             sku_code=req.sku_code,
+            budget_type=req.budget_type,
+            tcpl_anchor_usd=req.tcpl_anchor_usd,
+            audience_type=req.audience_type,
+            audience_desc=req.audience_desc,
+            placement=req.placement,
+            attribution_window=req.attribution_window,
+            batch=req.batch,
+            material_id=req.material_id,
+            creative_format=req.creative_format,
+            hook=req.hook,
+            size=req.size,
+            designer=req.designer,
             audience=req.audience,
             pain_angle=req.pain_angle,
-            creative_format=req.creative_format,
             creator_code=req.creator_code,
-            version=req.version,
             landing_page_url=req.landing_page_url,
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.post("/api/v4/meta-audit-names")
+async def api_v4_meta_audit_names(req: MetaAuditNamesRequest):
+    return audit_meta_object_names(
+        campaign_name=req.campaign_name,
+        adset_name=req.adset_name,
+        ad_name=req.ad_name,
+        expected_tcpl_anchor=req.expected_tcpl_anchor,
+        expected_pool=req.expected_pool,
+    )
+
 
 @app.post("/api/v4/meta-rules-compile")
 async def api_v4_meta_rules_compile(req: MetaRulesCompileRequest):
@@ -440,6 +486,7 @@ async def api_v4_meta_rules_compile(req: MetaRulesCompileRequest):
             tcpl_override=req.tcpl_override,
             under_attribution_rate_pct=req.under_attribution_rate_pct,
             refund_rate_pct=req.refund_rate_pct,
+            threshold_profile=req.threshold_profile,
         )
 
     except ValueError as exc:
