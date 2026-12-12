@@ -198,6 +198,22 @@ def _select_sku(spec: dict[str, Any], channel: str = "shopify_dtc") -> dict[str,
     }
 
 
+def parse_competitor_reviews_rows(rows: list[dict[str, Any]], channel: str = "shopify_dtc") -> dict[str, Any]:
+    """Rows-oriented public entry point (v4.6 data-hub adapter contract).
+
+    Accepts canonical-shaped dict rows (competitor/product_name/source/rating/title/body/market/...)
+    and reuses 100% of the CSV pipeline downstream: PII redaction, negative filter, 6 failure
+    clusters, SKU inventory rerouting, counter-pack generation and the PII leak self-check.
+    """
+    buf = io.StringIO()
+    fieldnames = ["review_id", "competitor", "product_name", "source", "rating", "review_date", "title", "body", "verified_purchase", "market"]
+    writer = csv.DictWriter(buf, fieldnames=fieldnames)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k: str(row.get(k) or "") for k in fieldnames})
+    return parse_competitor_reviews_csv(buf.getvalue(), filename="social_voc_rows.csv", channel=channel)
+
+
 def parse_competitor_reviews_csv(raw_bytes_or_text: bytes | str, filename: str = "reviews.csv", channel: str = "shopify_dtc") -> dict[str, Any]:
     """Parse bilingual competitor review CSV, retain only negative evidence, redact PII and build counter packs."""
     text = _decode(raw_bytes_or_text)

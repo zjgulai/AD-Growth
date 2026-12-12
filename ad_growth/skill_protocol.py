@@ -1,4 +1,4 @@
-"""Dynamic SKILL.md / Agent collaboration protocol for the v4.5 live-radar OS."""
+"""Dynamic SKILL.md / Agent collaboration protocol for the v4.6 data-hub OS."""
 from __future__ import annotations
 
 import os
@@ -8,7 +8,7 @@ from typing import Any
 
 from ad_growth.runtime_config import runtime_config
 
-PROTOCOL_VERSION = "4.5.0-live-radar"
+PROTOCOL_VERSION = "4.6.0-data-hub"
 SKILL_PATH = "/skills/momcozy-ad-growth/SKILL.md"
 
 BASE_MCP_TOOLS = [
@@ -32,8 +32,14 @@ V45_MCP_TOOLS = [
     "mine_competitor_negative_reviews_to_counter_pack",
     "export_agent_skill_md_bundle",
 ]
-ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS
-_SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY")
+V46_MCP_TOOLS = [
+    "discover_and_inspect_data_connectors",
+    "execute_budget_guarded_data_collection",
+    "ingest_free_youtube_reddit_voc_to_counter_pack",
+    "calculate_data_stack_unit_economics",
+]
+ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS
+_SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY")
 
 
 def _registered_or_contract_tools() -> tuple[list[str], str]:
@@ -105,6 +111,7 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             "growth_intelligence": ALL_MCP_TOOLS[22:35],
             "causal_os": ALL_MCP_TOOLS[35:39],
             "v45_live_radar": V45_MCP_TOOLS,
+            "v46_data_hub": V46_MCP_TOOLS,
         },
         "workflows": workflows,
         "runtime_context": context,

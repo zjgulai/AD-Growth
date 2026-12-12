@@ -10,6 +10,7 @@ from ad_growth.action_log import evaluate_pending_action_logs, export_action_log
 from ad_growth.budget_constitution import parse_t6_pacing_csv
 from ad_growth.causal_router import build_causal_router
 from ad_growth.live_radar_router import build_live_radar_router
+from ad_growth.data_hub_router import build_data_hub_router
 from ad_growth.v4_planning_router import build_v4_planning_router
 from ad_growth.category_streamer import stream_category_steal_events
 from ad_growth.classifier import HighThroughputAdClassifier
@@ -72,13 +73,14 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="AD-Growth v4.5-live-radar: Entry-C Radar, Multi-Cut, VoC & Skill Protocol OS",
-    version="4.5.0-live-radar",
+    version="4.6.0-data-hub",
     lifespan=lifespan,
 )
 
 app.include_router(build_v4_planning_router(store))
 app.include_router(build_causal_router(store))
 app.include_router(build_live_radar_router(store))
+app.include_router(build_data_hub_router(store))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -105,6 +107,8 @@ HEAVY_POST_PREFIXES = (
     "/api/v4/creators/upload-csv", "/api/v4/creators/reset",
     "/api/v4/sku-health/upload-csv", "/api/v4/sku-health/reset", "/api/v4/causal/upload-geo-csv", "/api/v4/causal/reset", "/api/v4/defense/upload-audience-csv", "/api/v4/defense/upload-fraud-csv", "/api/v4/defense/reset",
     "/api/v4/radar/scan", "/api/v4/voc/upload-csv", "/api/v4/voc/reset",
+    "/api/v4/data-hub/run",
+    "/api/v4/data-hub/social-voc-ingest",
 )
 
 
@@ -143,7 +147,7 @@ async def prod_security_middleware(request: Request, call_next):
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.5.0-live-radar", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.6.0-data-hub", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")

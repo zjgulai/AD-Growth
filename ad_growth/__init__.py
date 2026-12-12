@@ -1,2 +1,2 @@
-"""AD-Growth v4.5-live-radar: Entry-C live radar, multi-cut topology, competitor VoC and remote skill protocol."""
-__version__ = "4.5.0-live-radar"
+"""AD-Growth v4.6-data-hub: executable data router, budget circuit breakers and cross-border connector catalog."""
+__version__ = "4.6.0-data-hub"

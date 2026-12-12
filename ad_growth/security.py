@@ -181,6 +181,7 @@ ADMIN_ONLY_PREFIXES = (
     ("DELETE", "/api/runtime-config/"),
     ("POST", "/api/push-alert"),
     ("POST", "/api/propose-kb-card"),
+    ("PUT", "/api/v4/data-hub/policy"),
 )
 
 OPERATOR_OR_ADMIN_ENDPOINTS = (
@@ -196,6 +197,9 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("POST", "/api/v4/t6-upload-csv"),
     ("POST", "/api/v4/t6-reset"),
     ("POST", "/api/v4/amazon-ppc/upload-csv"),
+    ("POST", "/api/v4/data-hub/run"),
+    ("POST", "/api/v4/data-hub/social-voc-ingest"),
+    ("POST", "/api/v4/data-hub/purge-cache"),
     ("POST", "/api/v4/amazon-ppc/reset"),
     ("POST", "/api/v4/creators/upload-csv"),
     ("POST", "/api/v4/creators/reset"),
