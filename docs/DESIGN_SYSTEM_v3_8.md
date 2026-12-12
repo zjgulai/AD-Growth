@@ -5,7 +5,7 @@ module: frontend
 topic: gallery-design-system
 status: stable
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 owner: self
 source: human+ai
 ---
@@ -78,10 +78,14 @@ Lapis 只用于焦点环、分段控制器选中态和扫描中状态。它不�
 
 ## 5. 工程边界
 
-前端继续保持三文件拆分：
+前端继续保持拆分式资产，禁止回到内联大段脚本或样式：
 
 - `static/index.html`：结构骨架。
 - `static/warroom.css`：设计 token、组件和响应式规则。
-- `static/warroom.js`：状态、API、SSE 和渲染逻辑。
+- `static/warroom.js`：核心状态、API、SSE 和五工作区渲染逻辑。
+- `static/v4.js`：T6、Meta preflight、预算宪法、TCPL 与 Action-Log 面板逻辑。
+- `static/cmdk.js`：Cmd+K 全局命令面板逻辑。
+
+v4.1 新增组件必须沿用同一宪法：KPI 趋势微标只使用细边框语义胶囊；回滚警示使用错误语义色但不大面积铺红；T6 数据源徽章明确区分实测、衍生与示例；Cmd+K 使用居中哑光面板、2px Lapis 焦环、键盘方向键导航，禁止渐变、霓虹和厚重投影。
 
 所有动态 HTML 使用 `escapeHtml`。所有插入 inline handler 字符串参数的动态值使用 `jsStr`。该设计系统只改变信息架构与视觉表达，不授权自动广告账户写入。

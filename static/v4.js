@@ -1,3 +1,14 @@
+  function trendChip(delta, unit = "", goodWhenDown = false, prefix = "", label = "") {
+    if (!latestBatchTrend || !latestBatchTrend.has_previous || !Number.isFinite(Number(delta))) return "";
+    const n = Number(delta);
+    if (n === 0) return `<span class="trend-chip flat">${label ? `${escapeHtml(label)} ` : ""}± ${prefix}0${unit} vs 上批次</span>`;
+    const good = goodWhenDown ? n < 0 : n > 0;
+    const arrow = n > 0 ? "↑" : "↓";
+    const sign = n > 0 ? "+" : "-";
+    return `<span class="trend-chip ${good ? "up" : "down"}">${label ? `${escapeHtml(label)} ` : ""}${arrow} ${sign}${prefix}${Math.abs(n)}${unit} vs 上批次</span>`;
+  }
+
+
 // ==================== v4.0 PHASE 1: NA/EU DUAL-TRACK ENGINES ====================
 let globalMarket = "NA";
 let compiledRulesCache = null;
@@ -42,7 +53,10 @@ function switchSub04(tab, btn) {
 
 async function refreshT6Monitor() {
   const res = await (await fetch(`/api/v4/t6-monitor?market=ALL`)).json();
-  document.getElementById("t6-reallow-pill").textContent = `${res.data_source === "demo_t6_snapshot" ? "示例快照 · " : ""}关停释放可重配 $${res.released_reallocation_pool}`;
+  const modeLabel = res.data_source_mode === "uploaded_t6_csv" ? "实测 T6 CSV" : (res.data_source_mode === "derived_from_meta_csv" ? "衍生自 Meta 实测" : "示例快照");
+  const sourcePill = document.getElementById("t6-source-pill");
+  if (sourcePill) sourcePill.textContent = `${modeLabel} · ${res.source_label || ""}`;
+  document.getElementById("t6-reallow-pill").textContent = `${modeLabel} · 关停释放可重配 $${res.released_reallocation_pool}`;
   document.getElementById("t6-tracks-container").innerHTML = res.tracks.map(t => {
     const cls = t.severity === "P0" ? "err" : (t.severity === "P1" ? "warn" : "ok");
     const anoHtml = t.anomalies.length
@@ -200,7 +214,95 @@ async function refreshTCPLCalibrator() {
   `;
 }
 
-async function refreshActionLogs(){const r=await (await fetch('/api/v4/action-logs')).json();document.getElementById('actionlog-list').innerHTML=(r.logs||[]).map(x=>`<div class="decision-card ${x.review_status==='ROLLBACK_REQUIRED'?'err':'ok'}"><div class="decision-title">${escapeHtml(x.ad_id)} · ${escapeHtml(x.review_status)}</div><div class="decision-body">${escapeHtml(x.action_detail||'')}<br/>${escapeHtml(x.rollback_reason||'')}</div>${x.review_status==='ROLLBACK_REQUIRED'?`<button class="btn-pill outline-blue sm" onclick="resolveRollback('${jsStr(x.log_id)}')">确认已回滚</button>`:''}</div>`).join('')||'<div class="kpi-foot">暂无留痕</div>'}
-async function resolveRollback(id){await fetch(`/api/v4/action-logs/${id}/resolve-rollback`,{method:'POST'});refreshActionLogs()}
-async function uploadT6Csv(){const f=document.getElementById('t6-file').files[0];if(!f)return;const fd=new FormData();fd.append('file',f);await fetch('/api/v4/t6-upload-csv',{method:'POST',body:fd});refreshT6Monitor()}
-async function resetT6(){await fetch('/api/v4/t6-reset',{method:'POST'});refreshT6Monitor()}
+let actionLogStatus = "all";
+function filterActionLogs(status, btn) {
+  actionLogStatus = status;
+  document.querySelectorAll("#actionlog-filter-seg .seg-item").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  refreshActionLogs();
+}
+async function refreshActionLogs() {
+  const resp = await fetch(`/api/v4/action-logs?status=${encodeURIComponent(actionLogStatus)}`);
+  const r = await resp.json();
+  latestActionSummary = r;
+  updateRollbackAlertPill();
+  document.getElementById("actionlog-list").innerHTML = (r.logs || []).map(x => {
+    const cls = x.review_status === "ROLLBACK_REQUIRED" ? "err" : (x.review_status === "PENDING_REVIEW" ? "warn" : "ok");
+    return `<div class="decision-card ${cls}">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div><div class="decision-tag">${escapeHtml(x.priority)} · ${escapeHtml(x.operator)} · ${escapeHtml(x.created_at)}</div>
+        <div class="decision-title">${escapeHtml(x.ad_id)} · ${escapeHtml(x.review_status)}</div></div>
+        <span class="pill">基线 CPA $${x.baseline_cpa_usd} · ROAS ${x.baseline_roas}x</span>
+      </div>
+      <div class="decision-body"><strong>动作：</strong>${escapeHtml(x.action_detail || "")}<br/><strong>复核：</strong>${escapeHtml(x.rollback_reason || "等待下一批次 Meta 实测数据复核")}</div>
+      ${x.review_status === "ROLLBACK_REQUIRED" && currentUserRole !== "guest" ? `<button class="btn-pill outline-blue sm" onclick="resolveRollback('${jsStr(x.log_id)}')">确认已回滚</button>` : ""}
+    </div>`;
+  }).join("") || '<div class="kpi-foot">暂无留痕</div>';
+}
+async function resolveRollback(id) {
+  const resp = await fetch(`/api/v4/action-logs/${id}/resolve-rollback`, { method: "POST" });
+  if (!resp.ok) { showToast("确认回滚失败"); return; }
+  showToast("已确认回滚");
+  refreshActionLogs();
+}
+function openActionLogTab() {
+  switchView("tickets");
+  const order = ["g0g8", "t6", "preflight", "actionlog"];
+  const btn = document.querySelectorAll("#sub-02-seg .seg-item")[order.indexOf("actionlog")];
+  switchSub02("actionlog", btn);
+}
+async function uploadT6Csv() {
+  const f = document.getElementById("t6-file").files[0];
+  if (!f) { showToast("请先选择 T6 CSV"); return; }
+  const fd = new FormData(); fd.append("file", f);
+  const resp = await fetch("/api/v4/t6-upload-csv", { method: "POST", body: fd });
+  const data = await readJsonOrToast(resp, "上传 T6 实测 CSV");
+  if (!data) return;
+  showToast(`已接入 ${data.tracks_count} 条 T6 实测渠道`);
+  refreshT6Monitor();
+}
+async function resetT6() {
+  const resp = await fetch("/api/v4/t6-reset", { method: "POST" });
+  const data = await readJsonOrToast(resp, "恢复 T6 默认数据");
+  if (!data) return;
+  showToast("已恢复 T6 数据源优先级");
+  refreshT6Monitor();
+}
+
+  async function markTicketExecuted(adId) {
+    if (!latestDiag) return;
+    const t = latestDiag.tickets.find(x => x.ad_id === adId);
+    if (!t) { showToast("未找到对应工单"); return; }
+    const fn = t.funnel_snapshot || {};
+    const payload = {
+      ad_id: t.ad_id,
+      sku_code: t.sku_code,
+      channel: t.channel,
+      campaign_role: t.campaign_role,
+      priority: t.priority,
+      automation_level: t.automation_level,
+      anomaly: t.five_part_contract["1_anomaly"],
+      root_cause_layer: t.five_part_contract["3_root_cause"],
+      action_type: "manual_single_variable",
+      action_detail: t.five_part_contract["4_smallest_action"],
+      baseline_spend_usd: fn.spend_usd || 0,
+      baseline_cpa_usd: fn.cpa_usd || 0,
+      baseline_roas: fn.roas || 0,
+      market: "NA",
+    };
+    const resp = await fetch("/api/v4/action-logs", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+    });
+    const data = await readJsonOrToast(resp, "写入21列留痕");
+    if (!data) return;
+    showToast(`已写入 Action-Log：${data.log_id}`);
+    if (typeof refreshActionLogs === "function") refreshActionLogs();
+  }
+
+  function updateRollbackAlertPill() {
+    const pill = document.getElementById("rollback-alert-pill");
+    if (!pill) return;
+    const cnt = Number(latestActionSummary?.rollback_required_count ?? latestDiag?.rollback_alerts?.rollback_required_count ?? 0);
+    pill.style.display = cnt > 0 ? "" : "none";
+    pill.textContent = `需回滚 ${cnt} 条`;
+  }

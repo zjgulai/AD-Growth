@@ -5,7 +5,7 @@ module: ad-growth
 topic: execution-tickets
 status: stable
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 owner: self
 source: human+ai
 ---
@@ -73,3 +73,8 @@ source: human+ai
 | AG-1403 | P0 | `static/login.html`, `static/index.html`, `static/warroom.js` | Apple gallery login page, nav-right role capsule and logout, guest write-control hiding | Done |
 | AG-1404 | P0 | `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `.env.prod.example`, `deploy/backup_duckdb.sh` | Single-worker non-root container, host-nginx/caddy-edge dual-mode delivery, SSE flush config, 14-day backup | Done |
 | AG-1405 | P1 | `tests/test_step14_prod_security.py` | Fourteen production security, RBAC, rate-limit, SSRF/LFI, write-lock, design and container contract tests | Done |
+| AG-1501 | P0 | `ad_growth/storage.py`, `ad_growth/action_log.py` | Meta batch snapshots, exact trend deltas, strict 21-column action ledger and automatic rollback review | Done |
+| AG-1502 | P0 | `ad_growth/budget_constitution.py`, `app.py` | Real T6 CSV ingestion, Meta-derived fallback, explicit demo baseline, upload/reset/sample APIs | Done |
+| AG-1503 | P0 | `ad_growth/kb_bridge.py`, `ad_growth/config.py`, `.env.prod.example` | Local/cloud/local-fallback AD-Agent draft-PR priority bridge with staging-only guardrail | Done |
+| AG-1504 | P0 | `static/index.html`, `static/warroom.js`, `static/v4.js`, `static/cmdk.js` | KPI trend chips, rollback pill, ticket execution buttons, Action-Log UI, T6 controls and full Cmd+K palette | Done |
+| AG-1505 | P1 | `tests/test_step15_v41_workbench.py` | Ten v4.1 acceptance tests covering trends, rollback CSV, T6 fallback, cloud PR mock, RBAC, caps, MCP, frontend and concurrent writes | Done |

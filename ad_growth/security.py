@@ -1,5 +1,5 @@
 """
-Production Security Layer for AD-Growth v4.0-prod (Tencent Cloud Docker Ready)
+Production Security Layer for AD-Growth v4.1-workbench (Tencent Cloud Docker Ready)
 - Zero extra third-party deps (stdlib hmac/hashlib/ipaddress/socket + FastAPI + httpx).
 - Private-by-Default HMAC-SHA256 Signed HttpOnly Session Cookie with Admin / Operator / Guest RBAC.
 - Time-bounded Guest accounts (auto-expire by YYYY-MM-DD) for invited visitors.

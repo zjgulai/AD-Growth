@@ -499,8 +499,15 @@ class AdGrowthStore:
         import datetime as dt, uuid
         spend=sum(float(a.spend_usd or 0) for a in perf_rows); rev=sum(float(a.revenue_usd or 0) for a in perf_rows); conv=sum(int(a.conversions or 0) for a in perf_rows)
         lp_rows=[a for a in perf_rows if float(a.lpv_rate_pct or 0)>0]; lp=sum(float(a.lpv_rate_pct)*float(a.spend_usd or 0) for a in lp_rows)/max(1e-9,sum(float(a.spend_usd or 0) for a in lp_rows)) if lp_rows else 0.0
-        fx=float(runtime_config.get_params().get('usd_to_rmb_fx',7.2)); row={"batch_id":"BATCH-"+dt.datetime.now().strftime("%Y%m%d-%H%M%S")+"-"+uuid.uuid4().hex[:4],"created_at":dt.datetime.now().isoformat(timespec="microseconds"),"source_filename":report_dict.get("filename",""),"detected_currency":report_dict.get("detected_currency","USD"),"ads_count":len(perf_rows),"total_spend_usd":round(spend,2),"total_revenue_usd":round(rev,2),"total_conversions":conv,"exec_roas":round(rev/max(1e-9,spend),3),"ceo_halo_mer":round((rev*1.15)/max(1e-9,spend),3),"ceo_full_cac_rmb":round((spend*fx)/max(1,conv),2),"avg_lpv_rate_pct":round(lp,2),"summary_json":json.dumps(account_summary or report_dict,ensure_ascii=False)}
+        fx=float(runtime_config.get_params().get('usd_to_rmb_fx',7.2)); row={"batch_id":"","created_at":dt.datetime.now().isoformat(timespec="microseconds"),"source_filename":report_dict.get("filename",""),"detected_currency":report_dict.get("detected_currency","USD"),"ads_count":len(perf_rows),"total_spend_usd":round(spend,2),"total_revenue_usd":round(rev,2),"total_conversions":conv,"exec_roas":round(rev/max(1e-9,spend),3),"ceo_halo_mer":round((rev*1.15)/max(1e-9,spend),3),"ceo_full_cac_rmb":round((spend*fx)/max(1,conv),2),"avg_lpv_rate_pct":round(lp,2),"summary_json":json.dumps(account_summary or report_dict,ensure_ascii=False)}
         with DB_WRITE_LOCK,self._conn() as con:
+            stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+            for _ in range(32):
+                candidate="BATCH-"+stamp+"-"+uuid.uuid4().hex[:4]
+                if not con.execute('SELECT 1 FROM meta_performance_batches WHERE batch_id=?',[candidate]).fetchone():
+                    row["batch_id"]=candidate; break
+            else:
+                raise RuntimeError('Unable to allocate unique meta batch id')
             con.execute('INSERT INTO meta_performance_batches VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',list(row.values()))
             con.execute('DELETE FROM meta_performance_batches WHERE batch_id IN (SELECT batch_id FROM meta_performance_batches ORDER BY created_at DESC OFFSET 30)')
         return row
@@ -522,6 +529,11 @@ class AdGrowthStore:
         q+=' ORDER BY created_at DESC LIMIT ?'; args.append(int(limit))
         with self._conn() as con:
             cur=con.execute(q,args); cols=[d[0] for d in cur.description]; return [dict(zip(cols,r)) for r in cur.fetchall()]
+    def get_action_log(self,log_id):
+        with self._conn() as con:
+            cur=con.execute('SELECT * FROM action_logs WHERE log_id=?',[log_id]); row=cur.fetchone()
+            if not row: return None
+            cols=[d[0] for d in cur.description]; return dict(zip(cols,row))
     def update_action_log_review(self,log_id,status,checked_at='',post_cpa=None,reason=''):
         with DB_WRITE_LOCK,self._conn() as con: con.execute('UPDATE action_logs SET review_status=?,review_checked_at=?,post_cpa_usd=?,rollback_reason=? WHERE log_id=?',[status,checked_at,post_cpa,reason,log_id])
     def save_t6_channels(self,tracks,filename=''):

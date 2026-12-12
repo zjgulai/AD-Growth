@@ -7,6 +7,7 @@ Strictly adheres to AD-Agent/src/kb_audit.py & src/kb_ops/ingest.py safety contr
 4. Hard staging guardrail: ONLY writes inside AD-Agent/staging/... (explicitly blocks cards/ or traversal).
 5. Automatically runs local AD-Agent/src/kb_audit.py via AD-Agent's own .venv Python and records full audit evidence.
 """
+import base64
 import datetime
 import hashlib
 import json
@@ -16,8 +17,10 @@ import shlex
 import subprocess
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any
+import httpx
 from ad_growth.config import settings
 from ad_growth.runtime_config import runtime_config
 from ad_growth.storage import AdGrowthStore
@@ -336,8 +339,8 @@ topic: {slug}
 status: draft
 created: {today}
 updated: {today}
-owner: ad-growth-engine-v3.5
-source: {_yaml_double_quoted(f"AD-Growth v3.5 Dual-Brain Pipeline | Preset: {active_preset_name} ({today})")}
+owner: ad-growth-engine-v4.1
+source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {active_preset_name} ({today})")}
 ---
 
 ## 核心问题
@@ -410,6 +413,27 @@ source: {_yaml_double_quoted(f"AD-Growth v3.5 Dual-Brain Pipeline | Preset: {act
         ],
     }
 
+
+
+    if (
+        not staging_dir
+        and not dry_run
+        and not bridge_info.get("connected")
+        and settings.ad_agent_github_token
+        and settings.ad_agent_github_repo
+    ):
+        return propose_card_via_github_pr(
+            store,
+            competitor=competitor,
+            pain_point=pain_point,
+            staging_subdir=staging_subdir or settings.ad_agent_staging_subdir,
+            card_md=card_md,
+            ontology_payload=ontology_payload,
+            slug=slug,
+            content_hash=content_hash,
+            local_audit=local_audit,
+        )
+
     if dry_run:
         return {
             "status": "dry_run_preview",
@@ -453,7 +477,7 @@ source: {_yaml_double_quoted(f"AD-Growth v3.5 Dual-Brain Pipeline | Preset: {act
         "stage": "distilled",
         "human_review_required": True,
         "source_repo": "AD-Growth",
-        "source_version": "3.5.0",
+        "source_version": "4.1.0-workbench",
         "active_preset": active_preset_name,
         "content_sha256": content_hash,
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
@@ -482,23 +506,136 @@ source: {_yaml_double_quoted(f"AD-Growth v3.5 Dual-Brain Pipeline | Preset: {act
     }
 
 
-def propose_card_via_github_pr(store, competitor="Eufy", pain_point=None, staging_subdir="staging/ad-growth") -> dict:
-    """Creates a draft GitHub PR containing the validated staging artifacts; never writes cards/."""
-    import httpx
+
+def propose_card_via_github_pr(
+    store,
+    competitor: str = "Eufy",
+    pain_point: str | None = None,
+    staging_subdir: str = "staging/ad-growth",
+    *,
+    card_md: str | None = None,
+    ontology_payload: dict[str, Any] | None = None,
+    slug: str | None = None,
+    content_hash: str | None = None,
+    local_audit: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Creates a draft GitHub PR with validated staging artifacts; the cards/ boundary remains fail-closed."""
     rel = _sanitize_staging_subdir(staging_subdir)
-    preview = propose_knowledge_card_to_staging(store, competitor=competitor, pain_point=pain_point, staging_subdir=staging_subdir, run_audit=False, dry_run=True)
-    if not preview.get("kb_audit_passed"):
-        return {"status":"blocked_by_local_precheck","errors":preview.get("kb_audit_errors",[])}
-    token, repo, base = settings.ad_agent_github_token, settings.ad_agent_github_repo, settings.ad_agent_github_base_branch
-    if not token or not repo: raise ValueError("AD_AGENT_GITHUB_TOKEN and AD_AGENT_GITHUB_REPO are required")
-    slug = Path(preview["planned_markdown_path"]).name[:-3]; branch = f"staging/ad-growth-{slug[:34]}"
-    headers={"Authorization":f"Bearer {token}","Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}; api=f"https://api.github.com/repos/{repo}"
-    with httpx.Client(timeout=20,headers=headers) as c:
-        sha=c.get(f"{api}/git/ref/heads/{base}").json()["object"]["sha"]
-        c.post(f"{api}/git/refs",json={"ref":f"refs/heads/{branch}","sha":sha}).raise_for_status()
-        files={Path(preview["planned_markdown_path"]).name:preview["card_markdown_preview"],Path(preview["planned_markdown_path"]).name[:-3]+".graph.json":json.dumps(preview["ontology_preview"],ensure_ascii=False,indent=2),Path(preview["planned_markdown_path"]).name[:-3]+".manifest.json":json.dumps({"schema":"ad-agent-staging-manifest/v1","human_review_required":True},ensure_ascii=False,indent=2)}
-        for name,text in files.items():
-            import base64
-            c.put(f"{api}/contents/{rel.as_posix()}/{name}",json={"message":f"stage {name}","branch":branch,"content":base64.b64encode(text.encode()).decode()}).raise_for_status()
-        pr=c.post(f"{api}/pulls",json={"title":f"Staging: {competitor} counter-card","head":branch,"base":base,"draft":True,"body":"Generated by AD-Growth v4.1 workbench."}).json()
-    return {"status":"cloud_github_draft_pr_created","bridge_mode":"cloud_github_draft_pr","github_repo":repo,"branch":branch,"pr_number":pr.get("number"),"pr_url":pr.get("html_url"),"draft":pr.get("draft",True)}
+    if card_md is None or ontology_payload is None or slug is None or content_hash is None:
+        preview = propose_knowledge_card_to_staging(
+            store=store,
+            competitor=competitor,
+            pain_point=pain_point,
+            staging_dir=str(Path(settings.ad_agent_fallback_staging_dir) / "_cloud_preview"),
+            run_audit=False,
+            dry_run=True,
+        )
+        if not preview.get("kb_audit_passed"):
+            return {"status": "blocked_by_local_precheck", "errors": preview.get("kb_audit_errors", [])}
+        card_md = preview["card_markdown_preview"]
+        ontology_payload = preview["ontology_preview"]
+        md_name = Path(preview["planned_markdown_path"]).name
+        slug = md_name[:-3]
+        content_hash = md_name.rsplit("-", 1)[-1].replace(".md", "")
+        hash_suffix = f"-{content_hash}"
+        if slug.endswith(hash_suffix):
+            slug = slug[:-len(hash_suffix)]
+        local_audit = {"passed": preview["kb_audit_passed"], "errors": preview.get("kb_audit_errors", [])}
+
+    token = settings.ad_agent_github_token
+    repo = settings.ad_agent_github_repo
+    base = settings.ad_agent_github_base_branch or "main"
+    if not token or not repo:
+        raise ValueError("AD_AGENT_GITHUB_TOKEN and AD_AGENT_GITHUB_REPO are required for cloud_github_draft_pr")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("AD_AGENT_GITHUB_REPO must use owner/repo format")
+
+    audit = local_audit or validate_ad_agent_card(card_md)
+    if not audit.get("passed"):
+        return {"status": "blocked_by_local_precheck", "errors": audit.get("errors", [])}
+
+    branch = f"staging/ad-growth-{re.sub(r'[^a-z0-9-]+', '-', slug.lower())[:44]}-{content_hash[:8]}"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    api = f"https://api.github.com/repos/{repo}"
+    md_name = f"{slug}-{content_hash}.md" if not slug.endswith(content_hash) else f"{slug}.md"
+    stem = md_name[:-3]
+    manifest = {
+        "schema": "ad-agent-staging-manifest/v1",
+        "stage": "distilled",
+        "human_review_required": True,
+        "source_repo": "AD-Growth",
+        "source_version": "4.1.0-workbench",
+        "content_sha256": content_hash,
+        "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "card_file": md_name,
+        "ontology_file": f"{stem}.graph.json",
+        "local_precheck": audit,
+    }
+    files = {
+        md_name: card_md,
+        f"{stem}.graph.json": json.dumps(ontology_payload, ensure_ascii=False, indent=2),
+        f"{stem}.manifest.json": json.dumps(manifest, ensure_ascii=False, indent=2),
+    }
+
+    with httpx.Client(timeout=20.0, headers=headers) as client:
+        ref_resp = client.get(f"{api}/git/ref/heads/{urllib.parse.quote(base, safe='')}")
+        ref_resp.raise_for_status()
+        base_sha = ref_resp.json()["object"]["sha"]
+        branch_resp = client.post(f"{api}/git/refs", json={"ref": f"refs/heads/{branch}", "sha": base_sha})
+        branch_exists = branch_resp.status_code == 422
+        if not branch_exists:
+            branch_resp.raise_for_status()
+        for name, text in files.items():
+            encoded = base64.b64encode(text.encode("utf-8")).decode("ascii")
+            content_path = f"{rel.as_posix()}/{name}"
+            payload = {"message": f"stage {name}", "branch": branch, "content": encoded}
+            if branch_exists:
+                existing = client.get(f"{api}/contents/{content_path}?ref={urllib.parse.quote(branch, safe='')}")
+                if existing.status_code == 200 and isinstance(existing.json(), dict) and existing.json().get("sha"):
+                    payload["sha"] = existing.json()["sha"]
+            put_resp = client.put(f"{api}/contents/{content_path}", json=payload)
+            put_resp.raise_for_status()
+        pr_resp = client.post(
+            f"{api}/pulls",
+            json={
+                "title": f"Staging: {competitor} counter-card",
+                "head": branch,
+                "base": base,
+                "draft": True,
+                "body": "Generated by AD-Growth v4.1 workbench. Human review is required before merge.",
+            },
+        )
+        idempotent_hit = False
+        if pr_resp.status_code == 422:
+            owner = repo.split("/", 1)[0]
+            head_query = urllib.parse.quote(f"{owner}:{branch}", safe="")
+            existing_prs = client.get(f"{api}/pulls?head={head_query}&state=open")
+            existing_prs.raise_for_status()
+            prs = existing_prs.json()
+            if not prs:
+                raise ValueError("GitHub branch exists but no open draft PR was found for idempotent cloud delivery")
+            pr = prs[0]
+            idempotent_hit = True
+        else:
+            pr_resp.raise_for_status()
+            pr = pr_resp.json()
+
+    return {
+        "status": "idempotent_hit" if idempotent_hit else "cloud_github_draft_pr_created",
+        "bridge_mode": "cloud_github_draft_pr",
+        "ad_agent_connected": False,
+        "github_repo": repo,
+        "base_branch": base,
+        "branch": branch,
+        "staging_subdir": rel.as_posix(),
+        "files_written": sorted(files),
+        "pr_number": pr.get("number"),
+        "pr_url": pr.get("html_url"),
+        "draft": pr.get("draft", True),
+        "kb_audit_passed": audit.get("passed", False),
+        "human_review_required": True,
+    }

@@ -394,6 +394,8 @@ DEFAULT_T6_CHANNELS: list[dict[str, Any]] = [
 def run_t6_dual_track_monitor(
     channels: list[dict[str, Any]] | None = None,
     market_filter: str = "ALL",
+    data_source_mode: str | None = None,
+    source_label: str | None = None,
 ) -> dict[str, Any]:
     """
     S108 T6 Dual-Track Monitor (MON/ANO/ACT):
@@ -493,12 +495,14 @@ def run_t6_dual_track_monitor(
         "p0_alerts": sum(1 for r in results if r["severity"] == "P0"),
         "released_reallocation_pool": round(released_reallocation_budget, 2),
         "reserve_pool_rule": "重配释放预算仅在常规 88% 矩阵内部腾挪，绝不动用 12% 机动金。",
-        "data_source": "demo_t6_snapshot" if channels is None else "caller_supplied_channels",
+        "data_source": "demo_t6_snapshot" if channels is None else (data_source_mode or "caller_supplied_channels"),
+        "data_source_mode": data_source_mode or ("demo_baseline" if channels is None else "caller_supplied_channels"),
+        "source_label": source_label or ("explicit demo baseline" if channels is None else "caller supplied T6 channel payload"),
         "tracks": results,
     }
 
 def parse_t6_pacing_csv(raw_bytes_or_text, filename="t6.csv"):
-    import csv, io
+    import csv, io, math
     raw=raw_bytes_or_text if isinstance(raw_bytes_or_text,(bytes,bytearray)) else bytes(str(raw_bytes_or_text),'utf-8')
     for enc in ('utf-8-sig','gb18030'):
         try: text=raw.decode(enc); break
@@ -511,7 +515,11 @@ def parse_t6_pacing_csv(raw_bytes_or_text, filename="t6.csv"):
         cid=d.get('channel_id','')
         if not cid or '合计' in cid or 'total' in cid.lower(): continue
         try:
-            out.append({'channel_id':cid,'market':d.get('market','NA').upper(),'phase':d.get('phase','peak').lower(),'expected_daily_spend':float(d.get('expected_daily_spend') or 0),'actual_daily_spend':float(d.get('actual_daily_spend') or 0),'spend_by_14h_pct':float(d.get('spend_by_14h_pct') or 0),'spend_00_06h_pct':float(d.get('spend_00_06h_pct') or 0),'rolling_7d_roi':float(d.get('rolling_7d_roi') or 0),'target_roi':float(d.get('target_roi') or 1),'min_judge_spend':float(d.get('min_judge_spend') or 150)})
+            row={'channel_id':cid,'market':d.get('market','NA').upper(),'phase':d.get('phase','peak').lower(),'expected_daily_spend':float(d.get('expected_daily_spend') or 0),'actual_daily_spend':float(d.get('actual_daily_spend') or 0),'spend_by_14h_pct':float(d.get('spend_by_14h_pct') or 0),'spend_00_06h_pct':float(d.get('spend_00_06h_pct') or 0),'rolling_7d_roi':float(d.get('rolling_7d_roi') or 0),'target_roi':float(d.get('target_roi') or 1),'min_judge_spend':float(d.get('min_judge_spend') or 150)}
+            numeric_keys=('expected_daily_spend','actual_daily_spend','spend_by_14h_pct','spend_00_06h_pct','rolling_7d_roi','target_roi','min_judge_spend')
+            if any(not math.isfinite(row[k]) or row[k] < 0 for k in numeric_keys) or row['target_roi'] <= 0 or row['spend_by_14h_pct'] > 100 or row['spend_00_06h_pct'] > 100:
+                raise ValueError('non-finite or out-of-range numeric value')
+            out.append(row)
         except ValueError: raise ValueError(f'T6 CSV numeric parse failed: {filename}')
     if not out: raise ValueError('T6 CSV contains no valid channel rows')
     return out

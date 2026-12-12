@@ -1,6 +1,6 @@
 """
-Momcozy AD-Growth v3.8 Dual-Brain MCP Server (Claude Desktop / Cursor Ready)
-Exposes 27 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Momcozy AD-Growth v4.1 Workbench MCP Server (Claude Desktop / Cursor Ready)
+Exposes 28 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -771,12 +771,12 @@ async def push_feishu_dingtalk_alert(dry_run: bool = False) -> str:
 
 @mcp.tool()
 def get_meta_batch_trends(limit: int = 10) -> str:
-    """List Meta CSV batch history and latest week-over-week deltas."""
+    """List Meta CSV batch history and latest batch-vs-previous-batch deltas."""
     return _json({"batches":store.list_meta_batches(limit),"trend":store.compute_latest_batch_trend()})
 @mcp.tool()
-def record_executed_ticket_action(ad_id: str, sku_code: str, channel: str, priority: str, action_detail: str, baseline_cpa_usd: float, baseline_roas: float, market: str = "NA", operator: str = "mcp-agent") -> str:
+def record_executed_ticket_action(ad_id: str, sku_code: str, channel: str, priority: str, action_detail: str, baseline_cpa_usd: float, baseline_roas: float, baseline_spend_usd: float = 0.0, market: str = "NA", operator: str = "mcp-agent") -> str:
     """Record an executed ticket into the 21-column action log."""
-    return _json(record_ticket_execution(store,{"ad_id":ad_id,"sku_code":sku_code,"channel":channel,"priority":priority,"action_detail":action_detail,"baseline_cpa_usd":baseline_cpa_usd,"baseline_roas":baseline_roas,"market":market},operator))
+    return _json(record_ticket_execution(store,{"ad_id":ad_id,"sku_code":sku_code,"channel":channel,"priority":priority,"action_detail":action_detail,"baseline_cpa_usd":baseline_cpa_usd,"baseline_roas":baseline_roas,"baseline_spend_usd":baseline_spend_usd,"market":market},operator))
 @mcp.tool()
 def list_action_logs_and_rollbacks(status: str = "all", evaluate_now: bool = True) -> str:
     """List action logs, optionally re-evaluating pending rollback reviews against current Meta rows."""
@@ -784,7 +784,8 @@ def list_action_logs_and_rollbacks(status: str = "all", evaluate_now: bool = Tru
     if evaluate_now:
         ads,_=store.load_meta_performance_ads(); reviews=evaluate_pending_action_logs(store,ads or [])
     logs=store.list_action_logs(status,100)
-    return _json({"reviews":reviews,"logs":logs,"rollback_required_count":sum(1 for x in logs if x.get('review_status')=='ROLLBACK_REQUIRED')})
+    rollback_count=len(store.list_action_logs("ROLLBACK_REQUIRED",100000))
+    return _json({"reviews":reviews,"logs":logs,"rollback_required_count":rollback_count})
 
 if __name__ == "__main__":
     mcp.run()

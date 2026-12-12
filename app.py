@@ -66,8 +66,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.0-prod: NA/EU Dual-Track Maternal Growth OS",
-    version="4.0.0-prod",
+    title="AD-Growth v4.1-workbench: Team Growth Operating System",
+    version="4.1.0-workbench",
     lifespan=lifespan,
 )
 
@@ -127,7 +127,7 @@ async def prod_security_middleware(request: Request, call_next):
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.0.0-prod", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.1.0-workbench", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")
@@ -406,16 +406,27 @@ async def api_v4_history_batches():
     return {"batches":store.list_meta_batches(12),"trend":store.compute_latest_batch_trend()}
 @app.get('/api/v4/action-logs')
 async def api_v4_action_logs(status: str = Query('all')):
-    logs=store.list_action_logs(status,100); return {"logs":logs,"rollback_required_count":sum(1 for x in logs if x.get('review_status')=='ROLLBACK_REQUIRED')}
+    logs=store.list_action_logs(status,100)
+    rollback_count=len(store.list_action_logs('ROLLBACK_REQUIRED',100000))
+    return {"logs":logs,"rollback_required_count":rollback_count}
 @app.post('/api/v4/action-logs')
 async def api_v4_record_action(req: ActionLogRequest, request: Request):
-    user=get_current_user(request) or {"username":"anonymous"}; return record_ticket_execution(store,req.model_dump(),user['username'])
+    user=get_current_user(request) or {"username":"anonymous"}
+    try:
+        return record_ticket_execution(store,req.model_dump(),user['username'])
+    except ValueError as exc:
+        return JSONResponse({"error":str(exc)},status_code=400)
 @app.post('/api/v4/action-logs/{log_id}/resolve-rollback')
 async def api_v4_resolve_rollback(log_id: str):
-    store.update_action_log_review(log_id,'ROLLED_BACK',reason='人工确认已执行回滚'); return {"status":"rolled_back","log_id":log_id}
+    import datetime as dt
+    row=store.get_action_log(log_id)
+    if not row: return JSONResponse({"error":"Action-Log not found"},status_code=404)
+    if row.get('review_status')!='ROLLBACK_REQUIRED':
+        return JSONResponse({"error":"only ROLLBACK_REQUIRED logs can be resolved as rolled back","review_status":row.get('review_status')},status_code=409)
+    store.update_action_log_review(log_id,'ROLLED_BACK',dt.datetime.now().isoformat(timespec="seconds"),reason='人工确认已执行回滚'); return {"status":"rolled_back","log_id":log_id}
 @app.get('/api/v4/action-logs/export-csv')
 async def api_v4_export_action_logs():
-    return PlainTextResponse(export_action_logs_csv(store.list_action_logs('all',1000)),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="action_logs_21col.csv"'})
+    return PlainTextResponse(export_action_logs_csv(store.list_action_logs('all',100000)),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="action_logs_21col.csv"'})
 @app.post('/api/v4/t6-upload-csv')
 async def api_v4_upload_t6(file: UploadFile = File(...)):
     fn=file.filename or 't6.csv'
@@ -436,6 +447,9 @@ async def api_upload_meta_csv(
     file: UploadFile = File(...),
     daily_budget_usd: float = Query(1500.0),
 ):
+    filename = file.filename or "meta_ads_export.csv"
+    if not filename.lower().endswith(".csv"):
+        return JSONResponse({"error": "Meta 报表仅支持 .csv 文件"}, status_code=400)
     # Check the spooled upload size before materializing it in memory.
     file.file.seek(0, 2)
     upload_size = file.file.tell()
@@ -446,7 +460,7 @@ async def api_upload_meta_csv(
     try:
         perf_rows, report = parse_meta_ads_manager_csv(
             raw_bytes_or_text=raw_bytes,
-            filename=file.filename or "meta_ads_export.csv",
+            filename=filename,
             existing_message_match_map=store.lookup_message_match_map(),
             historical_peak_ctr_map=store.lookup_historical_peak_ctr_map(),
         )
@@ -540,6 +554,9 @@ async def api_v3_diagnose(req: DiagnosisRequest):
         data_source_meta=audit_meta,
     )
     diag["l0_reconciliation"] = live_rec
+    diag["trend"] = store.compute_latest_batch_trend()
+    rollback_logs = store.list_action_logs("ROLLBACK_REQUIRED", 100)
+    diag["rollback_alerts"] = {"rollback_required_count": len(rollback_logs), "logs": rollback_logs[:10]}
     return diag
 
 
@@ -587,13 +604,27 @@ async def api_v4_t6_monitor(market: str = Query("ALL", description="ALL | NA | E
     mode="uploaded_t6_csv"; label=meta.get("source_filename","uploaded") if meta else "uploaded"
     if channels is None:
         ads,_=store.load_meta_performance_ads(); channels=derive_t6_channels_from_meta_ads(ads) if ads else None; mode="derived_from_meta_csv" if ads else "demo_baseline"; label="derived from uploaded Meta CSV" if ads else "explicit demo baseline"
-    res=run_t6_dual_track_monitor(channels=channels,market_filter=market); res["data_source_mode"]=mode; res["source_label"]=label; return res
+    return run_t6_dual_track_monitor(channels=channels, market_filter=market, data_source_mode=mode, source_label=label)
 
 @app.post("/api/v4/t6-monitor")
 async def api_v4_t6_monitor_post(req: T6MonitorRequest):
     if req.market.upper() not in {"ALL", "NA", "EU"}:
         return JSONResponse({"error": "market must be ALL, NA or EU"}, status_code=400)
-    return run_t6_dual_track_monitor(channels=req.channels, market_filter=req.market)
+    if req.channels is not None:
+        return run_t6_dual_track_monitor(
+            channels=req.channels,
+            market_filter=req.market,
+            data_source_mode="caller_supplied_channels",
+            source_label="caller supplied T6 channel payload",
+        )
+    channels, meta = store.load_t6_channels()
+    mode = "uploaded_t6_csv"; label = meta.get("source_filename", "uploaded") if meta else "uploaded"
+    if channels is None:
+        ads, _ = store.load_meta_performance_ads()
+        channels = derive_t6_channels_from_meta_ads(ads) if ads else None
+        mode = "derived_from_meta_csv" if ads else "demo_baseline"
+        label = "derived from uploaded Meta CSV" if ads else "explicit demo baseline"
+    return run_t6_dual_track_monitor(channels=channels, market_filter=req.market, data_source_mode=mode, source_label=label)
 
 
 @app.post("/api/v4/meta-preflight")
@@ -731,6 +762,8 @@ async def api_propose_kb_card(
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": f"AD-Agent cloud/local bridge failed: {type(exc).__name__}"}, status_code=502)
 
 
 @app.get("/api/telemetry")
@@ -802,5 +835,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v3.8 Gallery Decision OS running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v4.1 Workbench OS running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

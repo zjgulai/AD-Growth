@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momcozy AD-Growth v3.8 · 母婴增长决策画廊</title>
+  <title>Momcozy AD-Growth v4.1 · 母婴增长工作台</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
   <link rel="stylesheet" href="/static/warroom.css" />
 </head>
 <body>
@@ -16,7 +17,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v4.0 NA/EU OS</div>
+        <div class="brand-ver">v4.1 Workbench OS</div>
       </div>
     </div>
 
@@ -65,6 +66,7 @@
           <span>AD-GROWTH / FIELD NOTES</span>
           <span>01 / 05</span>
           <span class="pill ok" id="brief-l0-pill">L0 G2 追踪正常</span>
+          <button type="button" class="pill err rollback-alert-pill" id="rollback-alert-pill" style="display:none" onclick="openActionLogTab()">需回滚 0 条</button>
         </div>
         <h1 class="field-title">今日增长决策总览。</h1>
         <p class="field-sub">去噪聚焦母婴投放最关键的四个经营数字与三条最高优先级动作。全口径与执行口径一键隔离对账。</p>
@@ -145,7 +147,7 @@
           </div>
           <span class="tile-hd-mono">铁律：重配释放预算严禁动用 12% 机动金</span>
         </div>
-        <div style="display:flex;gap:8px;margin-bottom:12px;"><input type="file" id="t6-file" accept=".csv"/><button class="btn-pill outline-blue sm" onclick="uploadT6Csv()">上传 T6 实测</button><a class="btn-pill outline-blue sm" href="/api/v4/sample-t6-csv">下载样本</a><button class="btn-pill outline-blue sm" onclick="resetT6()">恢复默认</button><span class="pill blue" id="t6-source-pill">演示基线</span></div><div id="t6-tracks-container"></div>
+        <div id="t6-write-controls" style="display:flex;gap:8px;margin-bottom:12px;"><input type="file" id="t6-file" accept=".csv"/><button class="btn-pill outline-blue sm" onclick="uploadT6Csv()">上传 T6 实测</button><a class="btn-pill outline-blue sm" href="/api/v4/sample-t6-csv">下载样本</a><button class="btn-pill outline-blue sm" onclick="resetT6()">恢复默认</button><span class="pill blue" id="t6-source-pill">演示基线</span></div><div id="t6-tracks-container"></div>
       </div>
     </div>
 
@@ -221,7 +223,7 @@
       </div>
     </div>
 
-    <div id="sub-02-actionlog" style="display:none;"><div class="tile-card"><div class="tile-hd"><span class="tile-hd-title">21列 Action-Log &amp; 自动回滚复核</span><button class="btn-pill outline-blue sm" onclick="window.open('/api/v4/action-logs/export-csv')">导出 21列 CSV</button></div><div id="actionlog-list"></div></div></div>
+    <div id="sub-02-actionlog" style="display:none;"><div class="tile-card"><div class="tile-hd"><span class="tile-hd-title">21列 Action-Log &amp; 自动回滚复核</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><div class="segmented" id="actionlog-filter-seg"><button class="seg-item active" onclick="filterActionLogs('all',this)">全部</button><button class="seg-item" onclick="filterActionLogs('PENDING_REVIEW',this)">待复核</button><button class="seg-item" onclick="filterActionLogs('ROLLBACK_REQUIRED',this)">需回滚</button></div><button class="btn-pill outline-blue sm" onclick="window.open('/api/v4/action-logs/export-csv')">导出 21列 CSV</button></div></div><div id="actionlog-list"></div></div></div>
     <div id="sub-02-g0g8">
 
     <!-- Side-by-Side Minimalist Upload Trays -->
@@ -639,9 +641,10 @@
   </div>
 </div>
 
-<div class="cmdk-overlay" id="cmdk-overlay" onclick="closeCmdK()"><div class="cmdk-panel" onclick="event.stopPropagation()"><input id="cmdk-input" class="cmdk-input" placeholder="搜索工作区、SKU、参数或动作…"/><div id="cmdk-results"></div></div></div>
+<div class="cmdk-overlay" id="cmdk-overlay" onclick="closeCmdK()"><div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="全局命令面板" onclick="event.stopPropagation()"><input id="cmdk-input" class="cmdk-input" aria-label="搜索命令" placeholder="搜索工作区、SKU、参数或动作…"/><div id="cmdk-results"></div></div></div>
 <div class="toast" id="toast">已保存</div>
 <script src="/static/warroom.js"></script>
 <script src="/static/v4.js"></script>
+<script src="/static/cmdk.js"></script>
 </body>
 </html>

@@ -16,6 +16,9 @@
   let draftParams = {};
   let draftSkus = {};
   let drawerRawText = "";
+  let latestBatchTrend = null;
+  let latestActionSummary = null;
+  let currentUserRole = null;
 
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, ch => ({
@@ -82,6 +85,7 @@
     document.getElementById("cal-ceo").classList.toggle("active", mode === "ceo_rmb");
     document.getElementById("cal-exec").classList.toggle("active", mode === "exec_usd");
     renderBriefView();
+    updateRollbackAlertPill();
   }
 
   function setChannel(ch, btn) {
@@ -146,22 +150,22 @@
         <div class="kpi-tile">
           <div class="kpi-label">CEO 全域 Halo MER</div>
           <div class="kpi-big num" style="color:${acc.ceo_halo_mer >= c.ceo_mer_benchmark ? 'var(--ok-ink)' : 'var(--err-ink)'}">${acc.ceo_halo_mer}x</div>
-          <div class="kpi-foot">${escapeHtml(acc.ceo_roas_band)} · 含 Amazon 外溢 ${c.amazon_halo_multiplier}x</div>
+          <div class="kpi-foot">${escapeHtml(acc.ceo_roas_band)} · 含 Amazon 外溢 ${c.amazon_halo_multiplier}x ${trendChip(latestBatchTrend?.delta_ceo_halo_mer, "x")}</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">全口径新客 CAC (RMB)</div>
           <div class="kpi-big num" style="color:${acc.ceo_full_cac_rmb <= c.ceo_cac_ceiling_rmb ? 'var(--ink)' : 'var(--warn-ink)'}">¥${acc.ceo_full_cac_rmb}</div>
-          <div class="kpi-foot">CEO 上限 ≤ ¥${c.ceo_cac_ceiling_rmb} · LTV/CAC ${c.ltv_to_cac_ratio}x</div>
+          <div class="kpi-foot">CEO 上限 ≤ ¥${c.ceo_cac_ceiling_rmb} · LTV/CAC ${c.ltv_to_cac_ratio}x ${trendChip(latestBatchTrend?.delta_ceo_full_cac_rmb, "", true, "¥")}</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">今日 P0 必办告警</div>
           <div class="kpi-big num" style="color:${p0Cnt > 0 ? 'var(--err-ink)' : 'var(--ok-ink)'}">${p0Cnt}</div>
-          <div class="kpi-foot">共诊断 ${acc.ads_evaluated} 条在投广告 · 落地页断层 ${latestMismatches.length} 条</div>
+          <div class="kpi-foot">共诊断 ${acc.ads_evaluated} 条在投广告 · 落地页断层 ${latestMismatches.length} 条 ${trendChip(latestBatchTrend?.delta_lpv_rate_pct, "%", false, "", "LPV")}</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">L0 G2 三方订单差异率</div>
           <div class="kpi-big num" style="color:${l0.p0_halt ? 'var(--err-ink)' : 'var(--ink)'}">${l0.metrics.order_discrepancy_pct}%</div>
-          <div class="kpi-foot">${rec ? `实测 ${rec.platform.toUpperCase()} · ${rec.direction}` : "默认基线 · 可上传真实订单表"}</div>
+          <div class="kpi-foot">${rec ? `实测 ${rec.platform.toUpperCase()} · ${rec.direction}` : "默认基线 · 可上传真实订单表"} ${trendChip(latestBatchTrend?.delta_lpv_rate_pct, "%", false, "", "LPV")}</div>
         </div>
       `;
     } else {
@@ -170,22 +174,22 @@
         <div class="kpi-tile">
           <div class="kpi-label">平台直接归因 ROAS (USD)</div>
           <div class="kpi-big num" style="color:var(--action)">${acc.exec_aggregate_roas}x</div>
-          <div class="kpi-foot">花 $${acc.total_spend_usd} / 销 $${acc.total_revenue_usd} (SUM铁律)</div>
+          <div class="kpi-foot">花 $${acc.total_spend_usd} / 销 $${acc.total_revenue_usd} (SUM铁律) ${trendChip(latestBatchTrend?.delta_exec_roas, "x")}</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">${econ.sku.sku_code} 考核锚点 TCPL</div>
           <div class="kpi-big num">$${u.tcpl_anchor_usd}</div>
-          <div class="kpi-foot">保本 CPA $${u.breakeven_cpa_usd} · 止血 &lt; ${u.ad_stop_loss_roas_2d}x</div>
+          <div class="kpi-foot">保本 CPA $${u.breakeven_cpa_usd} · 止血 &lt; ${u.ad_stop_loss_roas_2d}x ${trendChip(latestBatchTrend?.delta_lpv_rate_pct, "%", false, "", "LPV")}</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">${selectedChannel} 净毛利率</div>
           <div class="kpi-big num" style="color:${econ.margin_locked ? 'var(--err-ink)' : 'var(--ok-ink)'}">${u.effective_margin_pct}%</div>
-          <div class="kpi-foot">渠道目标 ROAS ≥ ${u.target_roas}x</div>
+          <div class="kpi-foot">渠道目标 ROAS ≥ ${u.target_roas}x ${trendChip(latestBatchTrend?.delta_exec_roas, "x", false, "", "ROAS")}</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">Testing 池空余槽位</div>
           <div class="kpi-big num">${sm.open_slots_available} <span style="font-size:18px;color:var(--ink-muted)">/ ${sm.max_testing_slots}</span></div>
-          <div class="kpi-foot">Day 7 Fair Share 淘汰线 $${sm.day7_fair_share_min_spend_usd}</div>
+          <div class="kpi-foot">Day 7 Fair Share 淘汰线 $${sm.day7_fair_share_min_spend_usd} ${trendChip(latestBatchTrend?.delta_lpv_rate_pct, "%", false, "", "LPV")}</div>
         </div>
       `;
     }
@@ -249,6 +253,7 @@
     renderTicketsCards();
   }
 
+
   function renderTicketsCards() {
     if (!latestDiag) return;
     const p = runtimeConfigData ? runtimeConfigData.params : { g5_hook_3s_min_pct: 25, g5_link_ctr_min_pct: 0.8, g5_fatigue_frequency_max: 5, g6_lpv_rate_min_pct: 70, g6_atc_rate_min_pct: 3, g6_ic_to_atc_min_pct: 60 };
@@ -305,6 +310,7 @@
             <div class="kpi-label" style="margin-bottom:5px;color:${pCls === 'err' ? 'var(--err-ink)' : 'var(--action)'};">④ 单变量最小执行动作</div>
             <div style="font-size:14px;font-weight:700;margin-bottom:8px;">${escapeHtml(fp["4_smallest_action"])}</div>
             <div style="font-size:12.5px;color:var(--ink-secondary);"><strong>⑤ 影响预估与 72h 回滚线：</strong>${escapeHtml(fp["5_impact_and_review"])}</div>
+            ${currentUserRole !== "guest" ? `<div style="margin-top:10px;"><button class="btn-pill outline-blue sm" data-requires-write="operator" onclick="markTicketExecuted('${jsStr(t.ad_id)}')">标记已执行（写入21列留痕）</button></div>` : ""}
           </div>
         </div>
       </div>`;
@@ -761,7 +767,7 @@
     const sku = document.getElementById("sel-sku")?.value || "M5";
     const budget = parseFloat(document.getElementById("inp-budget")?.value || "1500");
 
-    const [slotRes, diagRes, wsRes, mmRes] = await Promise.all([
+    const [slotRes, diagRes, wsRes, mmRes, histRes, actionRes] = await Promise.all([
       fetch("/api/slot-scheduler", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ total_daily_budget_usd: budget, sku_code: sku, channel: selectedChannel, active_testing_ads: 2 })
@@ -771,18 +777,23 @@
         body: JSON.stringify({ daily_budget_usd: budget, simulate_p0_halt: simulateP0 })
       }).then(r => r.json()),
       fetch("/api/whitespace").then(r => r.json()),
-      fetch("/api/mismatches").then(r => r.json())
+      fetch("/api/mismatches").then(r => r.json()),
+      fetch("/api/v4/history-batches").then(r => r.json()).catch(err => { console.error("history batch load failed", err); return { trend: null }; }),
+      fetch("/api/v4/action-logs").then(r => r.json()).catch(err => { console.error("action log load failed", err); return { rollback_required_count: 0, logs: [] }; })
     ]);
 
     latestSlotPlan = slotRes;
     latestDiag = diagRes;
     latestWhitespace = wsRes;
     latestMismatches = mmRes;
+    latestBatchTrend = histRes.trend || diagRes.trend || null;
+    latestActionSummary = actionRes;
 
     const p0Cnt = diagRes.tickets.filter(t => t.priority.includes("P0")).length;
     document.getElementById("nav-p0-badge").textContent = p0Cnt;
 
     renderBriefView();
+    updateRollbackAlertPill();
     renderUploadAuditHeaders(diagRes);
     renderTicketsCards();
     renderPlannerView();
@@ -918,6 +929,7 @@
       const data = await resp.json();
       if (!data.auth_enabled || !data.user) return null;
       const user = data.user;
+      currentUserRole = user.role;
       const badge = document.getElementById("nav-user-badge");
       if (badge) {
         const roleNames = { admin: "Admin", operator: "Operator", guest: "VIP Guest" };
@@ -927,6 +939,7 @@
       const logoutBtn = document.getElementById("nav-logout-btn");
       if (logoutBtn) logoutBtn.style.display = "";
       if (user.role === "guest") applyGuestWriteGuards();
+      renderTicketsCards();
       return user;
     } catch (_) {
       return null;
@@ -938,7 +951,7 @@
     const writeOnclickFns = [
       "saveRuntimeConfig", "saveCurrentAsCustomPreset", "resetAllConfigDefaults", "discardConfigEdits",
       "proposeKBCard", "triggerWebhookAlert", "resetMetaSnapshot", "resetOrdersReconciliation",
-      "applyPresetUI", "deleteCustomPresetUI",
+      "applyPresetUI", "deleteCustomPresetUI", "markTicketExecuted", "resolveRollback", "uploadT6Csv", "resetT6",
     ];
     writeOnclickFns.forEach(fn => {
       document.querySelectorAll(`button[onclick*="${fn}"], a[onclick*="${fn}"]`).forEach(el => {
@@ -946,6 +959,8 @@
       });
     });
     document.querySelectorAll("label.file-pill").forEach(el => { el.style.display = "none"; });
+    const t6Controls = document.getElementById("t6-write-controls");
+    if (t6Controls) t6Controls.style.display = "none";
     const dock = document.getElementById("save-dock");
     if (dock) dock.style.display = "none";
     ["meta-dropzone", "orders-dropzone"].forEach(id => {
@@ -968,5 +983,3 @@
     await loadRuntimeConfig();
     await refreshLeftBrain();
   })();
-
-function openCmdK(){document.getElementById('cmdk-overlay').classList.add('open');const i=document.getElementById('cmdk-input');i.focus();renderCmdK('')}function closeCmdK(){document.getElementById('cmdk-overlay').classList.remove('open')}function renderCmdK(q){const items=[['01 今日决策','brief'],['02 诊断与对账','tickets'],['03 品类情报','category'],['04 货盘与排期','planner'],['05 参数口径','config'],['导出本周战报','report'],['上传 Meta CSV','tickets']];const out=items.filter(x=>x[0].toLowerCase().includes(q.toLowerCase()));document.getElementById('cmdk-results').innerHTML=out.map((x,i)=>`<div class="cmdk-item ${i===0?'active':''}" onclick="cmdkGo('${x[1]}')">${escapeHtml(x[0])}</div>`).join('')}function cmdkGo(x){closeCmdK();if(x==='report')exportWeeklyReport();else switchView(x)}document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCmdK()}if(e.key==='Escape')closeCmdK()});document.addEventListener('input',e=>{if(e.target&&e.target.id==='cmdk-input')renderCmdK(e.target.value)});

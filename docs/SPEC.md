@@ -5,7 +5,7 @@ module: ad-growth
 topic: technical-specification
 status: stable
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 owner: self
 source: human+ai
 ---
@@ -36,6 +36,15 @@ The engine must not generate claims that a product cures, prevents, or treats ma
 4. **T6 monitor**: pace and rolling seven-day ROI are evaluated together. Surge, stall, front-loading, and night-spike anomalies map to bounded ACT instructions. Demo channel data is explicitly labeled and caller-supplied channel input is supported for future CSV connectors.
 5. **Meta preflight**: the system generates compliant three-layer names and dynamic UTM strings before publish. It compiles six TCPL-anchored rule specifications for human application; it does not write to ad accounts.
 6. **Navigation containment**: the v3.8 five-step top navigation remains fixed. v4.0 capability is contained in secondary Lapis segments inside diagnostics/reconciliation and inventory/scheduling.
+
+## v4.1 workbench operating-loop extension
+
+1. **Batch time series**: Meta CSV imports persist `meta_performance_batches` snapshots with spend, revenue, conversions, Exec ROAS, CEO Halo MER, CEO full CAC, weighted LPV rate, and summary JSON. Only the newest thirty batches are retained. `compute_latest_batch_trend` compares the newest two batches without inferring direction incorrectly.
+2. **21-column action ledger**: executed ticket records use exactly `ACTION_LOG_21_COLUMNS` and start as `PENDING_REVIEW`. When later Meta evidence exists, CPA degradation of at least 20% or ROAS degradation of at most -20% becomes `ROLLBACK_REQUIRED`; otherwise the review becomes `PASSED`. Operators can mark rollback completion and export the ledger as UTF-8-BOM CSV.
+3. **T6 evidence priority**: uploaded T6 pacing CSV outranks tracks derived from uploaded Meta Ads Manager CSV, which outranks the explicitly labeled demo baseline. T6 upload enforces `.csv`, 10MB, UTF-8-BOM/GB18030 decoding, Chinese/English headers, and no fabricated time-split anomalies for derived data.
+4. **Cloud staging priority**: AD-Agent card delivery prefers a connected local repository, then creates a draft GitHub pull request containing `.md`, `.graph.json`, and `.manifest.json` under `staging/ad-growth/`, then falls back to local staging. `cards/` and traversal remain fail-closed.
+5. **Workbench containment**: latest-batch KPI trend chips, the rollback pill, ticket execution buttons, T6 controls, Action-Log filtering, and Cmd+K are implemented in split static assets. The top navigation remains exactly five `.nav-link` buttons, guest users do not see write controls, and the zero-gradient visual constitution remains binding.
+6. **RBAC and concurrency**: Action-Log writes, rollback resolution, and T6 mutation are operator/admin write operations; guests receive 403. DuckDB writes remain serialized through `DB_WRITE_LOCK`.
 
 ## v3.0 dual-brain extension
 
