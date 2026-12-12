@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momcozy AD-Growth v4.1 · 母婴增长工作台</title>
+  <title>Momcozy AD-Growth v4.2 · 母婴增长内容合规工作台</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
   <link rel="stylesheet" href="/static/warroom.css" />
 </head>
@@ -17,7 +17,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v4.1 Workbench OS</div>
+        <div class="brand-ver">v4.2 Content OS</div>
       </div>
     </div>
 
@@ -304,6 +304,16 @@
       </div>
     </div>
 
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+      <div class="segmented" id="sub-03-seg">
+        <button class="seg-item active" onclick="switchSub03('matrix', this)">全品类实时矩阵 &amp; 断层红榜</button>
+        <button class="seg-item" onclick="switchSub03('content', this)">NA/EU 双轨内容工厂 &amp; 6-8s 说服链</button>
+        <button class="seg-item" onclick="switchSub03('compliance', this)">四道 P0 合规否决闸审计器 (Veto Gate)</button>
+      </div>
+      <span class="tile-hd-mono">TRUSTBRIEF FACTS · INDEPENDENT VETO · HUMAN FINAL REVIEW</span>
+    </div>
+
+    <div id="sub-03-matrix">
     <!-- Live Matrix Museum Tile -->
     <div class="tile-card">
       <div class="tile-hd">
@@ -399,6 +409,150 @@
           </thead>
           <tbody id="mismatch-tbody"></tbody>
         </table>
+      </div>
+    </div>
+    </div>
+
+    <div id="sub-03-content" style="display:none;">
+      <div class="tile-card">
+        <div class="tile-hd">
+          <div>
+            <span class="tile-hd-title">NA/EU 双轨内容工厂：TrustBrief 事实底座 → Hook → 广告 → Listing</span>
+            <span class="pill blue" style="margin-left:8px;">DETERMINISTIC · NO INVENTED PARAMS</span>
+          </div>
+          <span class="tile-hd-mono">英文 Hook ≤12 词 · 利益点 ≤2 · 机器初筛仅供参考</span>
+        </div>
+
+        <div class="content-control-grid">
+          <div>
+            <div class="kpi-label" style="margin-bottom:5px;">目标市场</div>
+            <div class="segmented" id="cf-market-seg">
+              <button class="seg-item active" id="cf-mkt-na" onclick="setContentFactoryMarket('NA')">NA 北美 (FDA/FTC)</button>
+              <button class="seg-item" id="cf-mkt-eu" onclick="setContentFactoryMarket('EU')">EU 欧洲 (CE/MDR/VAT)</button>
+            </div>
+          </div>
+          <div>
+            <div class="kpi-label" style="margin-bottom:5px;">SKU</div>
+            <select id="cf-sku" style="width:100%;">
+              <option value="M5">M5 All-in-One DoubleFit</option>
+              <option value="M9">M9 Mobile Flow App Flagship</option>
+              <option value="S12_PRO">S12 Pro Dual-Cup</option>
+              <option value="AIR_1">Air 1 Ultra-Slim</option>
+              <option value="V2">V2 Pocket Portable</option>
+              <option value="JELLY_BRA">Jelly Strip Nursing Bra</option>
+            </select>
+          </div>
+          <div>
+            <div class="kpi-label" style="margin-bottom:5px;">母婴人群切片</div>
+            <select id="cf-persona" style="width:100%;">
+              <option value="first_time_expecting">一胎孕晚期准妈妈</option>
+              <option value="second_time_working" selected>二胎职场背奶妈妈</option>
+              <option value="gift_buyer">送礼家人/伴侣/闺蜜</option>
+            </select>
+          </div>
+          <div>
+            <div class="kpi-label" style="margin-bottom:5px;">痛点主轴</div>
+            <select id="cf-pain" style="width:100%;">
+              <option value="noise_discretion">静音隐蔽/噪音尴尬</option>
+              <option value="pain_anxiety">疼痛吸力焦虑</option>
+              <option value="assembly_friction">组装复杂焦虑</option>
+              <option value="time_poverty">时间贫困</option>
+              <option value="leak_protection">弯腰抱娃防漏</option>
+              <option value="gift_confidence">送礼决策信心</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0 18px;">
+          <label class="check-pill"><input type="checkbox" id="cf-ugc" /> 达人 UGC 素材</label>
+          <label class="check-pill"><input type="checkbox" id="cf-infant" /> 婴儿/新生儿出镜</label>
+          <label class="check-pill" id="cf-save-wrap"><input type="checkbox" id="cf-save" /> 保存审计留痕</label>
+          <button class="btn-pill primary" onclick="generateTrustContentPackUI()">生成双轨内容包</button>
+          <span class="pill warn">婴儿出镜永不自动放行</span>
+        </div>
+
+        <div id="cf-output-box"></div>
+      </div>
+    </div>
+
+    <div id="sub-03-compliance" style="display:none;">
+      <div class="tile-card">
+        <div class="tile-hd">
+          <div>
+            <span class="tile-hd-title">四道 P0 合规否决闸审计器</span>
+            <span class="pill err" style="margin-left:8px;">VETO CANNOT BE OFFSET</span>
+          </div>
+          <span class="tile-hd-mono">G1 事实 · G2 基调 · G3 披露 · G4 医疗/婴儿</span>
+        </div>
+
+        <div class="content-control-grid">
+          <div>
+            <div class="kpi-label" style="margin-bottom:5px;">目标市场</div>
+            <div class="segmented" id="cmp-market-seg">
+              <button class="seg-item active" id="cmp-mkt-na" onclick="setComplianceMarket('NA')">NA 北美 (FDA/FTC)</button>
+              <button class="seg-item" id="cmp-mkt-eu" onclick="setComplianceMarket('EU')">EU 欧洲 (CE/MDR/VAT)</button>
+            </div>
+          </div>
+          <div>
+            <div class="kpi-label" style="margin-bottom:5px;">SKU</div>
+            <select id="cmp-sku" style="width:100%;">
+              <option value="M5">M5</option>
+              <option value="M9">M9</option>
+              <option value="S12_PRO">S12 Pro</option>
+              <option value="AIR_1">Air 1</option>
+              <option value="V2">V2</option>
+              <option value="JELLY_BRA">Jelly Bra</option>
+            </select>
+          </div>
+          <div>
+            <div class="kpi-label" style="margin-bottom:5px;">资产类型</div>
+            <select id="cmp-asset" style="width:100%;">
+              <option value="paid_ad_script">付费广告脚本</option>
+              <option value="creator_ugc_brief">达人 UGC Brief</option>
+              <option value="amazon_listing">Amazon Listing/PDP</option>
+              <option value="landing_page_copy">落地页首屏文案</option>
+              <option value="knowledge_card_markdown">知识库卡片 Markdown</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+            <label class="check-pill"><input type="checkbox" id="cmp-ugc" /> UGC</label>
+            <label class="check-pill"><input type="checkbox" id="cmp-infant" /> 婴儿出镜</label>
+            <label class="check-pill" id="cmp-save-wrap"><input type="checkbox" id="cmp-save" /> 留痕</label>
+          </div>
+        </div>
+
+        <div class="grid-2" style="align-items:start;">
+          <div>
+            <div class="kpi-label" style="margin-bottom:6px;">待审文案</div>
+            <textarea id="cmp-text" class="audit-textarea" rows="10" placeholder="粘贴 TikTok Hook、广告正文、Amazon Bullet 或落地页首屏文案…"></textarea>
+          </div>
+          <div>
+            <div class="kpi-label" style="margin-bottom:6px;">视觉/分镜备注（可选）</div>
+            <textarea id="cmp-visual" class="audit-textarea" rows="10" placeholder="例如：妈妈独处吸乳；如出现 infant/newborn/baby latching，将强制人工终审…"></textarea>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 18px;">
+          <button class="btn-pill primary" onclick="runComplianceAuditUI()">执行四道 P0 门禁初筛</button>
+          <button class="btn-pill" onclick="fillComplianceSample('pass_na')">✅ 合规北美脚本</button>
+          <button class="btn-pill" onclick="fillComplianceSample('medical_fda')">🚨 违规医疗乳腺炎+FDA Approved</button>
+          <button class="btn-pill" onclick="fillComplianceSample('eu_mismatch_green')">🚨 欧盟错投美国$0医保+洗绿词</button>
+          <button class="btn-pill" onclick="fillComplianceSample('infant_review')">👶 婴儿出镜强制人审样例</button>
+          <button class="btn-pill outline-blue" onclick="refreshComplianceLogs()">刷新留痕</button>
+        </div>
+
+        <div id="cmp-result-box"></div>
+
+        <div class="tile-card" style="margin-top:18px;margin-bottom:0;background:var(--surface-muted);">
+          <div class="tile-hd">
+            <span class="tile-hd-title">合规审计留痕</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="cmp-log-market" onchange="refreshComplianceLogs()"><option value="all">全部市场</option><option value="NA">NA</option><option value="EU">EU</option></select>
+              <select id="cmp-log-sku" onchange="refreshComplianceLogs()"><option value="all">全部 SKU</option><option value="M5">M5</option><option value="M9">M9</option><option value="S12_PRO">S12_PRO</option><option value="AIR_1">AIR_1</option><option value="V2">V2</option><option value="JELLY_BRA">JELLY_BRA</option></select>
+            </div>
+          </div>
+          <div id="cmp-logs-box" style="overflow-x:auto;"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -542,7 +696,7 @@
       <div>
         <div class="field-eyebrow"><span>DESIGN.MD SPEC · SINGLE SOURCE OF TRUTH</span><span>05 / 05</span></div>
         <h1 class="field-title">参数、预设与公式口径。</h1>
-        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 20 个 MCP 工具。</p>
+        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 31 个 MCP 工具。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-pill" onclick="resetAllConfigDefaults()">全部恢复默认</button>
@@ -645,6 +799,7 @@
 <div class="toast" id="toast">已保存</div>
 <script src="/static/warroom.js"></script>
 <script src="/static/v4.js"></script>
+<script src="/static/content_compliance.js"></script>
 <script src="/static/cmdk.js"></script>
 </body>
 </html>

@@ -292,6 +292,17 @@ def check_ad_agent_bridge_status(target_repo_path: str = "", staging_subdir: str
     }
 
 
+def _counter_sku_code(counter_line: str) -> str:
+    text = str(counter_line or "").upper().replace("-", " ")
+    patterns = [
+        ("AIR 1", "AIR_1"), ("AIR_1", "AIR_1"),
+        ("S12", "S12_PRO"), ("M9", "M9"), ("M5", "M5"),
+        ("V2", "V2"), ("JELLY", "JELLY_BRA"),
+    ]
+    hits = [(text.find(pattern), sku) for pattern, sku in patterns if text.find(pattern) >= 0]
+    return min(hits)[1] if hits else "M5"
+
+
 def propose_knowledge_card_to_staging(
     store: AdGrowthStore,
     competitor: str = "Eufy",
@@ -301,6 +312,7 @@ def propose_knowledge_card_to_staging(
     staging_subdir: str = "",
     run_audit: bool | None = None,
     dry_run: bool = False,
+    custom_notes: str = "",
 ) -> dict[str, Any]:
     competitor = (competitor or "Eufy").strip()
     if not competitor or len(competitor) > 120:
@@ -339,8 +351,8 @@ topic: {slug}
 status: draft
 created: {today}
 updated: {today}
-owner: ad-growth-engine-v4.1
-source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {active_preset_name} ({today})")}
+owner: ad-growth-engine-v4.2
+source: {_yaml_double_quoted(f"AD-Growth v4.2 Content Pipeline | Preset: {active_preset_name} ({today})")}
 ---
 
 ## 核心问题
@@ -374,6 +386,27 @@ source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {acti
     local_audit = validate_ad_agent_card(card_md)
     content_hash = hashlib.sha256(card_md.encode("utf-8")).hexdigest()[:16]
 
+    from ad_growth.compliance_gate import audit_creative_compliance, BLOCKED_VETO
+
+    compliance_verdict = audit_creative_compliance(
+        card_md + ("\n" + str(custom_notes) if custom_notes else ""),
+        market="NA",
+        sku_code=_counter_sku_code(counter_sku),
+        asset_type="knowledge_card_markdown",
+    )
+    if compliance_verdict["verdict"] == BLOCKED_VETO:
+        return {
+            "status": "blocked_by_compliance_veto",
+            "bridge_mode": "not_dispatched",
+            "ad_agent_connected": False,
+            "kb_audit_passed": False,
+            "kb_audit_errors": local_audit["errors"],
+            "external_kb_audit": {"executed": False, "reason": "Blocked by v4.2 four-gate compliance veto before staging/PR dispatch"},
+            "compliance_verdict": compliance_verdict,
+            "compliance_audit": compliance_verdict,
+            "card_markdown_preview": card_md,
+        }
+
     # Resolve destination: explicit staging_dir (used by isolated unit tests) OR cross-repo bridge
     if staging_dir:
         explicit_parts = [p.lower() for p in Path(staging_dir).parts]
@@ -404,6 +437,7 @@ source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {acti
         "schema_version": "0.1.1",
         "staging_state": "distilled",
         "review_required": True,
+        "compliance_gate": compliance_verdict,
         "nodes": [
             {"@type": "ad:Competitor", "id": f"comp:{competitor.lower()}", "label": competitor},
             {"@type": "ad:Product", "id": f"prod:{counter_sku}", "label": counter_sku},
@@ -432,6 +466,7 @@ source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {acti
             slug=slug,
             content_hash=content_hash,
             local_audit=local_audit,
+            compliance_sku_code=_counter_sku_code(counter_sku),
         )
 
     if dry_run:
@@ -446,6 +481,8 @@ source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {acti
             "external_kb_audit": {"executed": False, "reason": "dry_run=True"},
             "card_markdown_preview": card_md,
             "ontology_preview": ontology_payload,
+            "compliance_verdict": compliance_verdict,
+            "compliance_audit": compliance_verdict,
         }
 
     if not local_audit["passed"]:
@@ -457,6 +494,8 @@ source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {acti
             "kb_audit_errors": local_audit["errors"],
             "external_kb_audit": {"executed": False, "reason": "Blocked fail-closed before disk write"},
             "card_markdown_preview": card_md,
+            "compliance_verdict": compliance_verdict,
+            "compliance_audit": compliance_verdict,
         }
 
     out_root.mkdir(parents=True, exist_ok=True)
@@ -477,13 +516,15 @@ source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {acti
         "stage": "distilled",
         "human_review_required": True,
         "source_repo": "AD-Growth",
-        "source_version": "4.1.0-workbench",
+        "source_version": "4.2.0-content",
         "active_preset": active_preset_name,
         "content_sha256": content_hash,
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "card_file": md_path.name,
         "ontology_file": graph_path.name,
         "local_precheck": local_audit,
+        "v42_compliance_verdict": compliance_verdict,
+        "compliance_audit": compliance_verdict,
         "external_kb_audit": external_audit,
     }
     manifest_path.write_text(json.dumps(manifest_payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -503,6 +544,8 @@ source: {_yaml_double_quoted(f"AD-Growth v4.1 Workbench Pipeline | Preset: {acti
         "staging_manifest_path": str(manifest_path),
         "card_markdown_preview": card_md,
         "ontology_preview": ontology_payload,
+        "compliance_verdict": compliance_verdict,
+        "compliance_audit": compliance_verdict,
     }
 
 
@@ -518,6 +561,7 @@ def propose_card_via_github_pr(
     slug: str | None = None,
     content_hash: str | None = None,
     local_audit: dict[str, Any] | None = None,
+    compliance_sku_code: str | None = None,
 ) -> dict[str, Any]:
     """Creates a draft GitHub PR with validated staging artifacts; the cards/ boundary remains fail-closed."""
     rel = _sanitize_staging_subdir(staging_subdir)
@@ -541,6 +585,7 @@ def propose_card_via_github_pr(
         if slug.endswith(hash_suffix):
             slug = slug[:-len(hash_suffix)]
         local_audit = {"passed": preview["kb_audit_passed"], "errors": preview.get("kb_audit_errors", [])}
+        compliance_sku_code = compliance_sku_code or preview.get("compliance_verdict", {}).get("sku_code")
 
     token = settings.ad_agent_github_token
     repo = settings.ad_agent_github_repo
@@ -553,6 +598,24 @@ def propose_card_via_github_pr(
     audit = local_audit or validate_ad_agent_card(card_md)
     if not audit.get("passed"):
         return {"status": "blocked_by_local_precheck", "errors": audit.get("errors", [])}
+
+    from ad_growth.compliance_gate import audit_creative_compliance, BLOCKED_VETO
+
+    compliance_verdict = audit_creative_compliance(
+        card_md,
+        market="NA",
+        sku_code=(compliance_sku_code or "M5"),
+        asset_type="knowledge_card_markdown",
+    )
+    if compliance_verdict["verdict"] == BLOCKED_VETO:
+        return {
+            "status": "blocked_by_compliance_veto",
+            "bridge_mode": "not_dispatched",
+            "compliance_verdict": compliance_verdict,
+            "compliance_audit": compliance_verdict,
+            "kb_audit_passed": False,
+            "human_review_required": True,
+        }
 
     branch = f"staging/ad-growth-{re.sub(r'[^a-z0-9-]+', '-', slug.lower())[:44]}-{content_hash[:8]}"
     headers = {
@@ -568,12 +631,14 @@ def propose_card_via_github_pr(
         "stage": "distilled",
         "human_review_required": True,
         "source_repo": "AD-Growth",
-        "source_version": "4.1.0-workbench",
+        "source_version": "4.2.0-content",
         "content_sha256": content_hash,
         "created_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "card_file": md_name,
         "ontology_file": f"{stem}.graph.json",
         "local_precheck": audit,
+        "v42_compliance_verdict": compliance_verdict,
+        "compliance_audit": compliance_verdict,
     }
     files = {
         md_name: card_md,
@@ -606,7 +671,7 @@ def propose_card_via_github_pr(
                 "head": branch,
                 "base": base,
                 "draft": True,
-                "body": "Generated by AD-Growth v4.1 workbench. Human review is required before merge.",
+                "body": "Generated by AD-Growth v4.2 content workbench. Human review is required before merge.",
             },
         )
         idempotent_hit = False
@@ -637,5 +702,7 @@ def propose_card_via_github_pr(
         "pr_url": pr.get("html_url"),
         "draft": pr.get("draft", True),
         "kb_audit_passed": audit.get("passed", False),
+        "compliance_verdict": compliance_verdict,
+        "compliance_audit": compliance_verdict,
         "human_review_required": True,
     }

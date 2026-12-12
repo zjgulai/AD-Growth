@@ -1,6 +1,6 @@
 """
-Momcozy AD-Growth v4.1 Workbench MCP Server (Claude Desktop / Cursor Ready)
-Exposes 28 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Momcozy AD-Growth v4.2 Content MCP Server (Claude Desktop / Cursor Ready)
+Exposes 31 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -31,7 +31,7 @@ from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v4.1")
+mcp = FastMCP("Momcozy-AD-Growth-v4.2")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
@@ -786,6 +786,58 @@ def list_action_logs_and_rollbacks(status: str = "all", evaluate_now: bool = Tru
     logs=store.list_action_logs(status,100)
     rollback_count=len(store.list_action_logs("ROLLBACK_REQUIRED",100000))
     return _json({"reviews":reviews,"logs":logs,"rollback_required_count":rollback_count})
+
+
+@mcp.tool()
+def generate_na_eu_trust_content_pack(
+    sku_code: str = "M5",
+    market: str = "NA",
+    persona_slice: str = "second_time_working",
+    pain_angle: str = "noise_discretion",
+    competitor: str = "Elvie",
+    is_creator_ugc: bool = False,
+    infant_on_camera: bool = False,
+) -> str:
+    """Generate the deterministic TrustBrief + TikTok hook matrix + 4D ad copy + Amazon persuasion chain, screened by G1-G4."""
+    from ad_growth.content_factory import generate_trust_content_pack
+
+    try:
+        return _json(generate_trust_content_pack(sku_code=sku_code, market=market, persona_slice=persona_slice, pain_angle=pain_angle, competitor=competitor, is_creator_ugc=is_creator_ugc, infant_on_camera=infant_on_camera))
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
+
+
+@mcp.tool()
+def audit_creative_four_stage_veto_gate(
+    text: str,
+    market: str = "NA",
+    sku_code: str = "M5",
+    is_creator_ugc: bool = False,
+    infant_on_camera: bool = False,
+    visual_notes: str = "",
+) -> str:
+    """Audit creative text through the four independent P0 veto gates G1-G4."""
+    from ad_growth.compliance_gate import audit_creative_compliance
+
+    try:
+        return _json(audit_creative_compliance(text, market=market, sku_code=sku_code, asset_type="paid_ad_script", is_creator_ugc=is_creator_ugc, infant_on_camera=infant_on_camera, visual_notes=visual_notes))
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
+
+
+@mcp.tool()
+def generate_amazon_listing_persuasion_chain(
+    sku_code: str = "M9",
+    market: str = "NA",
+    persona_slice: str = "first_time_expecting",
+) -> str:
+    """Generate a persona-distinct Amazon Listing/PDP 6-8s persuasion chain, interruption questions, title and five bullets."""
+    from ad_growth.content_factory import generate_amazon_listing_persuasion_chain
+
+    try:
+        return _json(generate_amazon_listing_persuasion_chain(sku_code=sku_code, market=market, persona_slice=persona_slice))
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
 
 if __name__ == "__main__":
     mcp.run()

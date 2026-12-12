@@ -318,7 +318,7 @@ def test_mcp_v41_new_tools_end_to_end(tmp_path, monkeypatch):
     listed = json.loads(mcp_server.list_action_logs_and_rollbacks(status="all", evaluate_now=False))
     assert listed["rollback_required_count"] == 0
     assert any(x["log_id"] == row["log_id"] for x in listed["logs"])
-    assert len(mcp_server.mcp._tool_manager._tools) == 28
+    assert len(mcp_server.mcp._tool_manager._tools) == 31
 
 
 # 8. Frontend contract: five nav links, split assets, zero neon, Cmd+K and Action-Log hooks.
@@ -330,8 +330,8 @@ def test_v41_preserves_5_step_nav_split_assets_and_zero_neon_contract():
     css = (REPO_ROOT / "static" / "warroom.css").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") <= 3  # external split assets only; no inline application script
-    assert 'src="/static/warroom.js"' in html and 'src="/static/v4.js"></script>' in html and 'src="/static/cmdk.js"></script>' in html
+    assert html.count("<script") <= 4  # external split assets only; no inline application script
+    assert 'src="/static/warroom.js"' in html and 'src="/static/v4.js"></script>' in html and 'src="/static/content_compliance.js"></script>' in html and 'src="/static/cmdk.js"></script>' in html
     assert "linear-gradient" not in css and "radial-gradient" not in css
     assert "cmdk-overlay" in html and "cmdk-trigger" in html
     assert "sub-02-actionlog" in html and "rollback-alert-pill" in html

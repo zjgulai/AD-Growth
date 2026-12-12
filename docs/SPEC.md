@@ -46,6 +46,16 @@ The engine must not generate claims that a product cures, prevents, or treats ma
 5. **Workbench containment**: latest-batch KPI trend chips, the rollback pill, ticket execution buttons, T6 controls, Action-Log filtering, and Cmd+K are implemented in split static assets. The top navigation remains exactly five `.nav-link` buttons, guest users do not see write controls, and the zero-gradient visual constitution remains binding.
 6. **RBAC and concurrency**: Action-Log writes, rollback resolution, and T6 mutation are operator/admin write operations; guests receive 403. DuckDB writes remain serialized through `DB_WRITE_LOCK`.
 
+## v4.2 content factory and compliance-veto extension
+
+1. **Deterministic TrustBriefs**: `SKU_TRUST_FACTS` binds each of the six maternal SKUs to objective product facts. The generator omits unverified numeric fields instead of inventing them. NA copy uses FDA-registered/FDA-cleared context, IBCLC-informed support, FTC disclosure, and eligible insurance self-check language. EU copy uses CE/MDR positioning, LFGB/BPA-free material language, VAT-transparent pricing, localized disclosure, and never imports US insurance mechanisms.
+2. **Content factory output**: `generate_trust_content_pack` returns a TrustBrief, three TikTok 3-second hooks, four-dimensional paid-ad copy, visual do-not-shoot guidance, and an Amazon Listing/PDP 6-8s persuasion chain. Hook text is hard-limited to 12 English words and at most two benefit tags. Personas are deterministic slices for first-time expecting parents, second-time working mothers, and gift buyers.
+3. **Four independent serial vetoes**: G1 checks fact anchoring and market mismatch; G2 checks mom-shaming, authenticity, focus, dignity, and privacy; G3 checks FTC/GDPR creator disclosure and EU unsupported green claims; G4 checks medical-treatment lexicon and infant/newborn camera escalation. Any blocked gate yields `BLOCKED_VETO`. Infant presence yields `HUMAN_FINAL_REVIEW_REQUIRED` when no gate is blocked and never automatic pass.
+4. **Machine-screen boundary**: `can_publish_auto` is always false. The verdict is preliminary screening evidence for humans, not publishing authorization.
+5. **Persistence and RBAC**: compliance preview is read-only compute available to guests. `save_audit` and `save_log` are runtime-enforced operator/admin write operations and persist to DuckDB `compliance_audit_logs` inside `DB_WRITE_LOCK`. The endpoints are also inside the heavy POST rate-limit surface.
+6. **KB bridge fail-close**: local staging and cloud GitHub draft-PR dispatch audit generated Markdown before writing. `BLOCKED_VETO` returns `blocked_by_compliance_veto` before disk or GitHub mutation.
+7. **Frontend containment**: content generation and audit tools live inside secondary Lapis segments under `03 品类情报`; top navigation remains exactly five `.nav-link` buttons, `cmdk.js` remains the final script, and zero-gradient visual rules remain binding.
+
 ## v3.0 dual-brain extension
 
 v3.0 combines the existing market-intelligence engine with AD-Agent-style operating rules.

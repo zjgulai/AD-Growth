@@ -198,6 +198,11 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
 )
 
 
+def can_persist_compliance_audit(role: str) -> bool:
+    """v4.2 audit endpoints are mixed-use: previews are read-only compute, persistence is operator/admin."""
+    return role in {"operator", "admin"}
+
+
 def check_route_authorization(method: str, path: str, role: str) -> bool:
     m = method.upper()
     if role == "admin":

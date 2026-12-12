@@ -961,6 +961,10 @@
     document.querySelectorAll("label.file-pill").forEach(el => { el.style.display = "none"; });
     const t6Controls = document.getElementById("t6-write-controls");
     if (t6Controls) t6Controls.style.display = "none";
+    ["cf-save-wrap", "cmp-save-wrap"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
     const dock = document.getElementById("save-dock");
     if (dock) dock.style.display = "none";
     ["meta-dropzone", "orders-dropzone"].forEach(id => {

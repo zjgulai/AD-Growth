@@ -12,6 +12,9 @@
       { title: "T6 双轨异常监控", subtitle: "02 子标签", action: "sub02:t6", keywords: "pacing roi csv" },
       { title: "Meta 命名 / UTM / 规则编译", subtitle: "02 子标签", action: "sub02:preflight", keywords: "utm automated rules" },
       { title: "21列 Action-Log 回滚复核", subtitle: "02 子标签", action: "sub02:actionlog", keywords: "rollback audit csv" },
+      { title: "打开 NA/EU 双轨内容工厂", subtitle: "03 子标签", action: "sub03:content", keywords: "trustbrief tiktok hook content factory 内容工厂" },
+      { title: "打开四道 P0 合规否决闸审计器", subtitle: "03 子标签", action: "sub03:compliance", keywords: "g1 g2 g3 g4 fda ftc gdpr veto 合规" },
+      { title: "生成 Amazon Listing 6-8s 说服链", subtitle: "高频动作", action: "action:generate_listing", keywords: "amazon listing bullets persuasion chain pdp" },
       { title: "SKU 货盘与 80/20 槽位", subtitle: "04 子标签", action: "sub04:slots", keywords: "testing scaling" },
       { title: "T1–T2 月度预算宪法", subtitle: "04 子标签", action: "sub04:budget", keywords: "reserve platform allocation" },
       { title: "TCPL 三步校准", subtitle: "04 子标签", action: "sub04:tcpl", keywords: "vat refund attribution ltv" },
@@ -88,11 +91,18 @@
     const btn = document.querySelectorAll("#sub-04-seg .seg-item")[order.indexOf(tab)];
     if (typeof switchSub04 === "function") switchSub04(tab, btn);
   }
+  function activateSub03(tab) {
+    switchView("category");
+    const order = ["matrix", "content", "compliance"];
+    const btn = document.querySelectorAll("#sub-03-seg .seg-item")[order.indexOf(tab)];
+    if (typeof switchSub03 === "function") switchSub03(tab, btn);
+  }
 
   function runCmdKAction(action) {
     const [kind, value] = action.split(/:(.+)/);
     if (kind === "view") switchView(value);
     else if (kind === "sub02") activateSub02(value);
+    else if (kind === "sub03") activateSub03(value);
     else if (kind === "sub04") activateSub04(value);
     else if (kind === "sku") {
       switchView("planner");
@@ -121,6 +131,10 @@
       setTimeout(() => document.getElementById("t6-file")?.click(), 80);
     }
     else if (kind === "action" && value === "export_action_logs") window.open("/api/v4/action-logs/export-csv");
+    else if (kind === "action" && value === "generate_listing") {
+      activateSub03("content");
+      setTimeout(() => { if (typeof generateTrustContentPackUI === "function") generateTrustContentPackUI(); }, 120);
+    }
   }
 
   document.addEventListener("keydown", e => {

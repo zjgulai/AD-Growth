@@ -119,8 +119,25 @@ class AdGrowthStore:
                 CREATE TABLE IF NOT EXISTS t6_channel_snapshots (
                     snap_id INTEGER PRIMARY KEY, source_filename VARCHAR, uploaded_at VARCHAR, tracks_json VARCHAR
                 );
+                CREATE TABLE IF NOT EXISTS compliance_audit_logs (
+                    audit_id VARCHAR PRIMARY KEY, created_at VARCHAR, operator VARCHAR, market VARCHAR,
+                    sku_code VARCHAR, asset_type VARCHAR, verdict VARCHAR, infant_escalation BOOLEAN,
+                    blocked_gates_json VARCHAR, snippet VARCHAR, can_publish_auto BOOLEAN,
+                    blocking_gates_json VARCHAR, gates_json VARCHAR, input_snippet VARCHAR,
+                    source VARCHAR, is_creator_ugc BOOLEAN, infant_on_camera BOOLEAN
+                );
                 """
             )
+            existing = {r[1] for r in con.execute("PRAGMA table_info('compliance_audit_logs')").fetchall()}
+            compliance_columns = {
+                "operator": "VARCHAR", "infant_escalation": "BOOLEAN", "blocked_gates_json": "VARCHAR",
+                "snippet": "VARCHAR", "can_publish_auto": "BOOLEAN", "blocking_gates_json": "VARCHAR",
+                "gates_json": "VARCHAR", "input_snippet": "VARCHAR", "source": "VARCHAR",
+                "is_creator_ugc": "BOOLEAN", "infant_on_camera": "BOOLEAN",
+            }
+            for column, column_type in compliance_columns.items():
+                if column not in existing:
+                    con.execute(f"ALTER TABLE compliance_audit_logs ADD COLUMN {column} {column_type}")
 
     def save_l0_reconciliation(self, report_dict: dict[str, Any]) -> None:
         with DB_WRITE_LOCK, self._conn() as con:
@@ -458,17 +475,17 @@ class AdGrowthStore:
         brand, headline, _body, _visual, pain, persona, _hook, _fmt, days, counter_sku = row
         scripts = {
             "cold_shield_heating": {
-                "hook_0_3s": "Split-screen: $350 bulky heated pump receipt vs Momcozy M9 soft DoubleFit silicone + Milk-Boost app curve pouring 160ml.",
-                "voiceover": "Before dropping $350 on a heavy heated pump, watch how pillowy DoubleFit silicone seals naturally with body warmth—and your FSA/Insurance covers it!",
-                "lp_requirement": "Hero H1 must highlight 'DoubleFit Zero-Pinch Comfort + Check $0 Insurance Eligibility' above Add-to-Cart.",
+                "hook_0_3s": "Split-screen: $350 bulky heated pump receipt vs Momcozy M9 soft silicone + Milk-Boost app rhythm pouring a verified 150ml cup.",
+                "voiceover": "Before dropping $350 on a heavy heated pump, watch how soft food-grade silicone seals naturally with body warmth—and your FSA/Insurance eligibility can be checked transparently!",
+                "lp_requirement": "Hero H1 must highlight 'M9 App Rhythm Comfort + Check Insurance Eligibility' above Add-to-Cart.",
             },
             "noise_discretion": {
-                "hook_0_3s": "Decibel meter at 39dB on an office desk during a live client call, followed by pouring a full 150ml collector cup (no overflow).",
-                "voiceover": "Whisper-quiet for back-to-work Zoom calls, WITHOUT sacrificing full 5oz capacity or leaking when you bend down for your laptop bag.",
-                "lp_requirement": "Dedicated Return-to-Work LP featuring 40dB acoustic proof + FSA/HSA instant reimbursement badge.",
+                "hook_0_3s": "Decibel meter below the verified 42dB Air 1 ceiling on an office desk during a live client call, followed by a sealed collector-cup pour with no overflow.",
+                "voiceover": "Low-noise for back-to-work Zoom calls, without leaking when you bend down for your laptop bag.",
+                "lp_requirement": "Dedicated Return-to-Work LP featuring verified low-noise acoustic proof + FSA/HSA instant reimbursement badge.",
             },
             "low_supply_suction": {
-                "hook_0_3s": "Mom cutting the cord—leaving heavy blue wall tubing on the counter while holding 0.27lb Momcozy V2 hitting 280mmHg hospital-grade suction.",
+                "hook_0_3s": "Mom cutting the cord—leaving heavy blue wall tubing on the counter while holding a pocket-portable Momcozy pump built for hospital-grade emptying positioning.",
                 "voiceover": "Exclusive pumpers don't have to stay chained to an outlet to protect their supply. Same hospital-grade emptiness, 100% pocket-portable.",
                 "lp_requirement": "Include suction mmHg comparison chart + Aeroflow 60-second insurance verification button in hero.",
             },
@@ -545,3 +562,60 @@ class AdGrowthStore:
         return (json.loads(r[2]),{"source_filename":r[0],"uploaded_at":r[1]}) if r else (None,None)
     def clear_t6_channels(self):
         with DB_WRITE_LOCK,self._conn() as con: con.execute('DELETE FROM t6_channel_snapshots')
+
+    def insert_compliance_audit_log(self, row):
+        cols = [
+            "audit_id", "created_at", "operator", "market", "sku_code", "asset_type", "verdict",
+            "infant_escalation", "blocked_gates_json", "snippet", "can_publish_auto",
+            "blocking_gates_json", "gates_json", "input_snippet", "source", "is_creator_ugc", "infant_on_camera",
+        ]
+        payload = dict(row)
+        blocked = payload.get("blocked_gates_json", payload.get("blocking_gates_json", payload.get("blocked_gates", payload.get("blocking_gates", []))))
+        gates = payload.get("gates_json", payload.get("gates", {}))
+        snippet = payload.get("snippet", payload.get("input_snippet", ""))
+        infant = payload.get("infant_escalation", payload.get("infant_escalation_triggered", payload.get("infant_on_camera", False)))
+        payload["blocked_gates_json"] = blocked if isinstance(blocked, str) else json.dumps(blocked or [], ensure_ascii=False)
+        payload["blocking_gates_json"] = payload["blocked_gates_json"]
+        payload["gates_json"] = gates if isinstance(gates, str) else json.dumps(gates or {}, ensure_ascii=False)
+        payload["snippet"] = str(snippet or "")[:280]
+        payload["input_snippet"] = payload["snippet"]
+        payload["infant_escalation"] = bool(infant)
+        payload["infant_on_camera"] = bool(payload.get("infant_on_camera", infant))
+        with DB_WRITE_LOCK, self._conn() as con:
+            col_sql = ",".join(cols)
+            con.execute(
+                f"INSERT OR REPLACE INTO compliance_audit_logs ({col_sql}) VALUES (" + ",".join(["?"] * len(cols)) + ")",
+                [payload.get(c) for c in cols],
+            )
+        return payload
+
+    def list_compliance_audit_logs(self, market="all", sku_code="all", limit=30):
+        clauses = []
+        args = []
+        if market and market != "all":
+            clauses.append("market=?")
+            args.append(market)
+        if sku_code and sku_code != "all":
+            clauses.append("sku_code=?")
+            args.append(sku_code)
+        q = "SELECT * FROM compliance_audit_logs"
+        if clauses:
+            q += " WHERE " + " AND ".join(clauses)
+        q += " ORDER BY created_at DESC LIMIT ?"
+        args.append(int(limit))
+        with self._conn() as con:
+            cur = con.execute(q, args)
+            cols = [d[0] for d in cur.description]
+            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+        for row in rows:
+            try:
+                row["blocked_gates"] = json.loads(row.get("blocked_gates_json") or "[]")
+            except Exception:
+                row["blocked_gates"] = []
+            try:
+                row["gates"] = json.loads(row.get("gates_json") or "{}")
+            except Exception:
+                row["gates"] = {}
+            row["blocking_gates"] = list(row["blocked_gates"])
+            row["infant_escalation_triggered"] = bool(row.get("infant_escalation"))
+        return rows

@@ -30,6 +30,7 @@ from ad_growth.security import (
     SESSION_COOKIE_NAME,
     _session_secret,
     authenticate_user,
+    can_persist_compliance_audit,
     check_route_authorization,
     create_session_token,
     extract_client_ip,
@@ -66,8 +67,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.1-workbench: Team Growth Operating System",
-    version="4.1.0-workbench",
+    title="AD-Growth v4.2-content: NA/EU Trust Content & Compliance OS",
+    version="4.2.0-content",
     lifespan=lifespan,
 )
 
@@ -91,6 +92,8 @@ HEAVY_POST_PREFIXES = (
     "/api/run-entry-b",
     "/api/upload-",
     "/api/push-alert",
+    "/api/v4/content/",
+    "/api/v4/compliance/audit",
 )
 
 
@@ -127,7 +130,7 @@ async def prod_security_middleware(request: Request, call_next):
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.1.0-workbench", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.2.0-content", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")
@@ -401,6 +404,57 @@ class ActionLogRequest(BaseModel):
     root_cause_layer: str = ""
     action_type: str = "manual_single_variable"
 
+
+class ContentGenerateRequest(BaseModel):
+    sku_code: str = "M5"
+    market: str = "NA"
+    persona_slice: str | None = None
+    pain_angle: str | None = None
+    competitor: str = "Elvie"
+    # Backward-compatible aliases from the first v4.2 frontend draft.
+    maternal_persona: str | None = None
+    pain_point_focus: str | None = None
+    is_creator_ugc: bool = False
+    infant_on_camera: bool = False
+    save_audit: bool = False
+
+
+class ComplianceAuditRequest(BaseModel):
+    text: str
+    market: str = "NA"
+    sku_code: str = "M5"
+    asset_type: str = "paid_ad_script"
+    is_creator_ugc: bool = False
+    infant_on_camera: bool = False
+    visual_notes: str = ""
+    save_log: bool = False
+
+
+def _persist_compliance_verdict(verdict: dict[str, Any], operator: str, source: str) -> dict[str, Any]:
+    import datetime as dt
+    import uuid
+
+    row = {
+        "audit_id": "AUD-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6],
+        "created_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "market": verdict.get("market", ""),
+        "sku_code": verdict.get("sku_code", ""),
+        "asset_type": verdict.get("asset_type", ""),
+        "verdict": verdict.get("verdict", ""),
+        "can_publish_auto": bool(verdict.get("can_publish_auto")),
+        "blocked_gates_json": verdict.get("blocked_gates") or verdict.get("blocking_gates", []),
+        "blocking_gates_json": verdict.get("blocking_gates", []),
+        "gates_json": verdict.get("gates", {}),
+        "snippet": verdict.get("snippet", "")[:280],
+        "input_snippet": verdict.get("snippet", "")[:280],
+        "operator": operator,
+        "source": source,
+        "is_creator_ugc": bool(verdict.get("is_creator_ugc", False)),
+        "infant_escalation": bool(verdict.get("infant_escalation_triggered", False)),
+        "infant_on_camera": bool(verdict.get("infant_escalation_triggered", False)),
+    }
+    return store.insert_compliance_audit_log(row)
+
 @app.get('/api/v4/history-batches')
 async def api_v4_history_batches():
     return {"batches":store.list_meta_batches(12),"trend":store.compute_latest_batch_trend()}
@@ -441,6 +495,76 @@ async def api_v4_reset_t6(): store.clear_t6_channels(); return {"status":"cleare
 @app.get('/api/v4/sample-t6-csv')
 async def api_v4_sample_t6():
     return PlainTextResponse((BASE_DIR/'data/sample_t6_pacing_real.csv').read_text(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="sample_t6_pacing_real.csv"'})
+
+
+@app.post("/api/v4/content/generate")
+async def api_v4_content_generate(req: ContentGenerateRequest, request: Request):
+    from ad_growth.content_factory import generate_trust_content_pack
+
+    user = get_current_user(request) or {"username": "anonymous", "role": "guest"}
+    if req.save_audit and not can_persist_compliance_audit(user.get("role", "guest")):
+        return JSONResponse({"error": "Saving compliance audit logs requires operator/admin role"}, status_code=403)
+    try:
+        pack = generate_trust_content_pack(
+            sku_code=req.sku_code,
+            market=req.market,
+            persona_slice=req.persona_slice or req.maternal_persona or "second_time_working",
+            pain_angle=req.pain_angle or req.pain_point_focus or "noise_discretion",
+            competitor=req.competitor,
+            is_creator_ugc=req.is_creator_ugc,
+            infant_on_camera=req.infant_on_camera,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    if req.save_audit:
+        row = _persist_compliance_verdict(pack["compliance_verdict"], user.get("username", "unknown"), "content_factory")
+        pack["audit_log_id"] = row["audit_id"]
+        pack["audit_saved"] = True
+    else:
+        pack["audit_saved"] = False
+    return pack
+
+
+@app.post("/api/v4/compliance/audit")
+async def api_v4_compliance_audit(req: ComplianceAuditRequest, request: Request):
+    from ad_growth.compliance_gate import audit_creative_compliance
+
+    user = get_current_user(request) or {"username": "anonymous", "role": "guest"}
+    if req.save_log and not can_persist_compliance_audit(user.get("role", "guest")):
+        return JSONResponse({"error": "Saving compliance audit logs requires operator/admin role"}, status_code=403)
+    if len(req.text) > 50000 or len(req.visual_notes) > 10000:
+        return JSONResponse({"error": "text must be <=50000 chars and visual_notes <=10000 chars"}, status_code=400)
+    try:
+        verdict = audit_creative_compliance(
+            req.text,
+            market=req.market,
+            sku_code=req.sku_code,
+            asset_type=req.asset_type,
+            is_creator_ugc=req.is_creator_ugc,
+            infant_on_camera=req.infant_on_camera,
+            visual_notes=req.visual_notes,
+        )
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    verdict["audit_saved"] = False
+    if req.save_log:
+        row = _persist_compliance_verdict(verdict, user.get("username", "unknown"), "compliance_auditor")
+        verdict["audit_log_id"] = row["audit_id"]
+        verdict["audit_saved"] = True
+    return verdict
+
+
+@app.get("/api/v4/compliance/logs")
+async def api_v4_compliance_logs(market: str = Query("all"), sku_code: str = Query("all"), limit: int = Query(30, ge=1, le=200)):
+    logs = store.list_compliance_audit_logs(market=market, sku_code=sku_code, limit=limit)
+    return {"logs": logs, "count": len(logs), "market": market, "sku_code": sku_code}
+
+
+@app.get("/api/v4/content/personas-and-facts")
+async def api_v4_content_personas_and_facts():
+    from ad_growth.content_factory import list_personas_and_fact_base
+
+    return list_personas_and_fact_base()
 
 @app.post("/api/upload-meta-csv")
 async def api_upload_meta_csv(
@@ -835,5 +959,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v4.1 Workbench OS running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v4.2 Content OS running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

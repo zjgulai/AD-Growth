@@ -78,3 +78,8 @@ source: human+ai
 | AG-1503 | P0 | `ad_growth/kb_bridge.py`, `ad_growth/config.py`, `.env.prod.example` | Local/cloud/local-fallback AD-Agent draft-PR priority bridge with staging-only guardrail | Done |
 | AG-1504 | P0 | `static/index.html`, `static/warroom.js`, `static/v4.js`, `static/cmdk.js` | KPI trend chips, rollback pill, ticket execution buttons, Action-Log UI, T6 controls and full Cmd+K palette | Done |
 | AG-1505 | P1 | `tests/test_step15_v41_workbench.py` | Ten v4.1 acceptance tests covering trends, rollback CSV, T6 fallback, cloud PR mock, RBAC, caps, MCP, frontend and concurrent writes | Done |
+| AG-1601 | P0 | `ad_growth/content_factory.py` | Six-SKU TrustBrief fact base, NA/EU hooks, 4D ad copy, persona-specific Amazon 6-8s persuasion chains | Done |
+| AG-1602 | P0 | `ad_growth/compliance_gate.py` | Four independent P0 veto gates with medical/FDA, EU mismatch, greenwashing, mom-shaming, disclosure and infant escalation | Done |
+| AG-1603 | P0 | `app.py`, `ad_growth/storage.py`, `ad_growth/security.py`, `ad_growth/kb_bridge.py` | Compliance audit APIs, DuckDB audit logs, mixed preview/save RBAC and KB staging fail-close integration | Done |
+| AG-1604 | P0 | `static/index.html`, `static/content_compliance.js`, `static/warroom.css`, `static/cmdk.js` | 03 category secondary segments, content factory UI, compliance auditor, audit logs and Cmd+K entries | Done |
+| AG-1605 | P1 | `tests/test_step16_v42_content_compliance.py`, `mcp_server.py` | Ten v4.2 acceptance tests and exact 31-tool MCP expansion | Done |
