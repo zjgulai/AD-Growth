@@ -12,12 +12,16 @@
       { title: "T6 双轨异常监控", subtitle: "02 子标签", action: "sub02:t6", keywords: "pacing roi csv" },
       { title: "Meta 命名 / UTM / 规则编译", subtitle: "02 子标签", action: "sub02:preflight", keywords: "utm automated rules" },
       { title: "21列 Action-Log 回滚复核", subtitle: "02 子标签", action: "sub02:actionlog", keywords: "rollback audit csv" },
+      { title: "打开 Amazon 搜索词四层分流器", subtitle: "02 子标签", action: "sub02:amazonppc", keywords: "amazon ppc search term negative exact harvest a10 亚马逊 否词" },
       { title: "打开 NA/EU 双轨内容工厂", subtitle: "03 子标签", action: "sub03:content", keywords: "trustbrief tiktok hook content factory 内容工厂" },
       { title: "打开四道 P0 合规否决闸审计器", subtitle: "03 子标签", action: "sub03:compliance", keywords: "g1 g2 g3 g4 fda ftc gdpr veto 合规" },
       { title: "生成 Amazon Listing 6-8s 说服链", subtitle: "高频动作", action: "action:generate_listing", keywords: "amazon listing bullets persuasion chain pdp" },
       { title: "SKU 货盘与 80/20 槽位", subtitle: "04 子标签", action: "sub04:slots", keywords: "testing scaling" },
       { title: "T1–T2 月度预算宪法", subtitle: "04 子标签", action: "sub04:budget", keywords: "reserve platform allocation" },
       { title: "TCPL 三步校准", subtitle: "04 子标签", action: "sub04:tcpl", keywords: "vat refund attribution ltv" },
+      { title: "打开 SKU S/A/B/C 健康度扫描", subtitle: "04 子标签", action: "sub04:skuhealth", keywords: "sku health s abc degraded honest 毛利 库存" },
+      { title: "打开 TikTok 达人 NetCVR 排毒台", subtitle: "04 子标签", action: "sub04:creators", keywords: "creator netcvr refund detox spark brief 达人 退货" },
+      { title: "生成合规达人 Brief", subtitle: "高频动作", action: "sub04:creators", keywords: "influencer brief gdpr ftc ad disclosure" },
       { title: "导出本周战报 PDF", subtitle: "高频动作", action: "action:export_report", keywords: "report pdf executive" },
       { title: "导出 21列 Action-Log CSV", subtitle: "高频动作", action: "action:export_action_logs", keywords: "action log csv" },
     ];
@@ -25,6 +29,9 @@
       items.push(
         { title: "上传 Meta 报表 CSV", subtitle: "高频动作", action: "action:upload_meta", keywords: "meta csv upload" },
         { title: "上传 T6 实测 CSV", subtitle: "高频动作", action: "action:upload_t6", keywords: "t6 upload pacing" },
+        { title: "上传 Amazon 搜索词报告", subtitle: "高频动作", action: "action:upload_amazon_ppc", keywords: "amazon ppc csv upload search term" },
+        { title: "上传达人 NetCVR CSV", subtitle: "高频动作", action: "action:upload_creator", keywords: "creator tiktok affiliate csv upload" },
+        { title: "上传 SKU 健康度 CSV", subtitle: "高频动作", action: "action:upload_sku_health", keywords: "sku health csv upload cogs inventory" },
       );
     }
     if (runtimeConfigData) {
@@ -81,13 +88,13 @@
 
   function activateSub02(tab) {
     switchView("tickets");
-    const order = ["g0g8", "t6", "preflight", "actionlog"];
+    const order = ["g0g8", "t6", "preflight", "actionlog", "amazonppc"];
     const btn = document.querySelectorAll("#sub-02-seg .seg-item")[order.indexOf(tab)];
     if (typeof switchSub02 === "function") switchSub02(tab, btn);
   }
   function activateSub04(tab) {
     switchView("planner");
-    const order = ["slots", "budget", "tcpl"];
+    const order = ["slots", "budget", "tcpl", "skuhealth", "creators"];
     const btn = document.querySelectorAll("#sub-04-seg .seg-item")[order.indexOf(tab)];
     if (typeof switchSub04 === "function") switchSub04(tab, btn);
   }
@@ -129,6 +136,18 @@
     else if (kind === "action" && value === "upload_t6") {
       activateSub02("t6");
       setTimeout(() => document.getElementById("t6-file")?.click(), 80);
+    }
+    else if (kind === "action" && value === "upload_amazon_ppc") {
+      activateSub02("amazonppc");
+      setTimeout(() => document.getElementById("amz-file")?.click(), 80);
+    }
+    else if (kind === "action" && value === "upload_creator") {
+      activateSub04("creators");
+      setTimeout(() => document.getElementById("creator-file")?.click(), 80);
+    }
+    else if (kind === "action" && value === "upload_sku_health") {
+      activateSub04("skuhealth");
+      setTimeout(() => document.getElementById("sku-file")?.click(), 80);
     }
     else if (kind === "action" && value === "export_action_logs") window.open("/api/v4/action-logs/export-csv");
     else if (kind === "action" && value === "generate_listing") {

@@ -195,6 +195,12 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("POST", "/api/v4/action-logs"),
     ("POST", "/api/v4/t6-upload-csv"),
     ("POST", "/api/v4/t6-reset"),
+    ("POST", "/api/v4/amazon-ppc/upload-csv"),
+    ("POST", "/api/v4/amazon-ppc/reset"),
+    ("POST", "/api/v4/creators/upload-csv"),
+    ("POST", "/api/v4/creators/reset"),
+    ("POST", "/api/v4/sku-health/upload-csv"),
+    ("POST", "/api/v4/sku-health/reset"),
 )
 
 

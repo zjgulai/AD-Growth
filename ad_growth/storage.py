@@ -119,6 +119,15 @@ class AdGrowthStore:
                 CREATE TABLE IF NOT EXISTS t6_channel_snapshots (
                     snap_id INTEGER PRIMARY KEY, source_filename VARCHAR, uploaded_at VARCHAR, tracks_json VARCHAR
                 );
+                CREATE TABLE IF NOT EXISTS amazon_search_term_snapshots (
+                    snap_id INTEGER PRIMARY KEY, source_filename VARCHAR, uploaded_at VARCHAR, result_json VARCHAR
+                );
+                CREATE TABLE IF NOT EXISTS creator_affiliate_snapshots (
+                    snap_id INTEGER PRIMARY KEY, source_filename VARCHAR, uploaded_at VARCHAR, result_json VARCHAR
+                );
+                CREATE TABLE IF NOT EXISTS sku_health_snapshots (
+                    snap_id INTEGER PRIMARY KEY, source_filename VARCHAR, uploaded_at VARCHAR, result_json VARCHAR
+                );
                 CREATE TABLE IF NOT EXISTS compliance_audit_logs (
                     audit_id VARCHAR PRIMARY KEY, created_at VARCHAR, operator VARCHAR, market VARCHAR,
                     sku_code VARCHAR, asset_type VARCHAR, verdict VARCHAR, infant_escalation BOOLEAN,
@@ -562,6 +571,46 @@ class AdGrowthStore:
         return (json.loads(r[2]),{"source_filename":r[0],"uploaded_at":r[1]}) if r else (None,None)
     def clear_t6_channels(self):
         with DB_WRITE_LOCK,self._conn() as con: con.execute('DELETE FROM t6_channel_snapshots')
+
+    def _save_singleton_snapshot(self, table, result, filename=''):
+        import datetime as dt
+        if table not in {'amazon_search_term_snapshots','creator_affiliate_snapshots','sku_health_snapshots'}:
+            raise ValueError('unsupported snapshot table')
+        with DB_WRITE_LOCK,self._conn() as con:
+            con.execute(f'DELETE FROM {table}')
+            con.execute(f'INSERT INTO {table} VALUES (1,?,?,?)',[filename,dt.datetime.now().isoformat(timespec='seconds'),json.dumps(result,ensure_ascii=False,allow_nan=False)])
+
+    def _load_singleton_snapshot(self, table):
+        if table not in {'amazon_search_term_snapshots','creator_affiliate_snapshots','sku_health_snapshots'}:
+            raise ValueError('unsupported snapshot table')
+        with self._conn() as con: r=con.execute(f'SELECT source_filename,uploaded_at,result_json FROM {table} WHERE snap_id=1').fetchone()
+        return (json.loads(r[2]),{'source_filename':r[0],'uploaded_at':r[1]}) if r else (None,None)
+
+    def _clear_singleton_snapshot(self, table):
+        if table not in {'amazon_search_term_snapshots','creator_affiliate_snapshots','sku_health_snapshots'}:
+            raise ValueError('unsupported snapshot table')
+        with DB_WRITE_LOCK,self._conn() as con: con.execute(f'DELETE FROM {table}')
+
+    def save_amazon_ppc_analysis(self,result,filename=''):
+        self._save_singleton_snapshot('amazon_search_term_snapshots',result,filename)
+    def load_amazon_ppc_analysis(self):
+        return self._load_singleton_snapshot('amazon_search_term_snapshots')
+    def clear_amazon_ppc_analysis(self):
+        self._clear_singleton_snapshot('amazon_search_term_snapshots')
+
+    def save_creator_affiliate_analysis(self,result,filename=''):
+        self._save_singleton_snapshot('creator_affiliate_snapshots',result,filename)
+    def load_creator_affiliate_analysis(self):
+        return self._load_singleton_snapshot('creator_affiliate_snapshots')
+    def clear_creator_affiliate_analysis(self):
+        self._clear_singleton_snapshot('creator_affiliate_snapshots')
+
+    def save_sku_health_analysis(self,result,filename=''):
+        self._save_singleton_snapshot('sku_health_snapshots',result,filename)
+    def load_sku_health_analysis(self):
+        return self._load_singleton_snapshot('sku_health_snapshots')
+    def clear_sku_health_analysis(self):
+        self._clear_singleton_snapshot('sku_health_snapshots')
 
     def insert_compliance_audit_log(self, row):
         cols = [

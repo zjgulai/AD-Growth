@@ -3,7 +3,7 @@ Step 16 / v4.2-content acceptance tests.
 
 Covers the four independent P0 compliance veto gates, the deterministic NA/EU
 TrustBrief content factory, persona-distinct Amazon persuasion chains, KB staging
-veto enforcement, mixed-role audit persistence RBAC, 31-tool MCP expansion, and
+veto enforcement, mixed-role audit persistence RBAC, 35-tool MCP expansion, and
 the split-frontend / five-step navigation contract.
 """
 import json
@@ -242,11 +242,11 @@ def test_rbac_allows_guest_preview_but_blocks_guest_saving_audit_logs(prod_env, 
     assert rows[0]["operator"] == OPERATOR["username"]
 
 
-# 9. MCP registry is exactly 31 tools and the three v4.2 tools are functional.
-def test_mcp_31_tools_registered_and_v42_tools_functional(tmp_path, monkeypatch):
+# 9. MCP registry is exactly 35 tools and the three v4.2 tools are functional.
+def test_mcp_35_tools_registered_and_v42_tools_functional(tmp_path, monkeypatch):
     st = mk_store(tmp_path / "mcp-v42.duckdb")
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 31
+    assert len(mcp_server.mcp._tool_manager._tools) == 35
 
     pack = json.loads(mcp_server.generate_na_eu_trust_content_pack("M5", "NA", "first_time_expecting"))
     assert pack["compliance_verdict"]["verdict"] == PASS_PRELIMINARY_SCREEN
@@ -273,7 +273,7 @@ def test_v42_preserves_5_step_nav_split_js_and_zero_gradient_contract():
     cmdk = (REPO_ROOT / "static" / "cmdk.js").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") == 4
+    assert html.count("<script") == 5
     assert html.index('src="/static/content_compliance.js"') < html.index('src="/static/cmdk.js"')
     assert 'id="sub-03-seg"' in html
     assert 'id="sub-03-content"' in html and 'id="sub-03-compliance"' in html

@@ -83,3 +83,9 @@ source: human+ai
 | AG-1603 | P0 | `app.py`, `ad_growth/storage.py`, `ad_growth/security.py`, `ad_growth/kb_bridge.py` | Compliance audit APIs, DuckDB audit logs, mixed preview/save RBAC and KB staging fail-close integration | Done |
 | AG-1604 | P0 | `static/index.html`, `static/content_compliance.js`, `static/warroom.css`, `static/cmdk.js` | 03 category secondary segments, content factory UI, compliance auditor, audit logs and Cmd+K entries | Done |
 | AG-1605 | P1 | `tests/test_step16_v42_content_compliance.py`, `mcp_server.py` | Ten v4.2 acceptance tests and exact 31-tool MCP expansion | Done |
+| AG-1701 | P0 | `ad_growth/amazon_ppc.py`, `data/sample_amazon_search_terms_14d.csv` | Bilingual Amazon search-term parser, Bayesian kappa=20 four-layer routing, brand bid-max and A10 Top3 downshift | Done |
+| AG-1702 | P0 | `ad_growth/creator_affiliate.py`, `data/sample_tiktok_creators_detox.csv` | NetCVR refund detox, VAT-aware contribution, coupon-leak detection, three-tier creator routing and compliant briefs | Done |
+| AG-1703 | P0 | `ad_growth/sku_health.py`, `data/sample_sku_health_full.csv`, `data/sample_sku_health_partial_no_cogs.csv` | Fixed-weight S/A/B/C health grading, GWP price-cut discipline and honest velocity-only degradation | Done |
+| AG-1704 | P0 | `app.py`, `ad_growth/storage.py`, `ad_growth/security.py`, `ad_growth/omnichannel_service.py` | DuckDB snapshots, upload/summary/reset/sample/brief APIs, RBAC, 10MB upload and heavy rate-limit integration | Done |
+| AG-1705 | P0 | `static/index.html`, `static/omnichannel.js`, `static/v4.js`, `static/cmdk.js`, `static/warroom.css` | 02/04 secondary omnichannel panels, overflow-safe tables, Cmd+K registration and five-step navigation preservation | Done |
+| AG-1706 | P1 | `tests/test_step17_v43_omnichannel.py`, `mcp_server.py` | Ten v4.3 acceptance tests and exact 35-tool MCP expansion | Done |

@@ -23,6 +23,7 @@ from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager
 from ad_growth.meta_preflight import audit_meta_object_names, build_and_validate_meta_preflight, compile_tcpl_meta_automated_rules
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health, parse_third_party_orders_csv, reconcile_meta_vs_real_orders
+from ad_growth.omnichannel_service import amazon_ppc_summary, creator_brief_payload, creator_summary, process_amazon_ppc_upload, process_creator_upload, process_sku_health_upload, sku_health_summary
 from ad_growth.notifier import GrowthAlertNotifier
 from ad_growth.report_exporter import build_weekly_executive_snapshot
 from ad_growth.runtime_config import runtime_config
@@ -67,8 +68,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.2-content: NA/EU Trust Content & Compliance OS",
-    version="4.2.0-content",
+    title="AD-Growth v4.3-omnichannel: Amazon PPC, Creator NetCVR & SKU Health OS",
+    version="4.3.0-omnichannel",
     lifespan=lifespan,
 )
 
@@ -94,6 +95,9 @@ HEAVY_POST_PREFIXES = (
     "/api/push-alert",
     "/api/v4/content/",
     "/api/v4/compliance/audit",
+    "/api/v4/amazon-ppc/upload-csv", "/api/v4/amazon-ppc/reset",
+    "/api/v4/creators/upload-csv", "/api/v4/creators/reset",
+    "/api/v4/sku-health/upload-csv", "/api/v4/sku-health/reset",
 )
 
 
@@ -130,7 +134,7 @@ async def prod_security_middleware(request: Request, call_next):
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.2.0-content", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.3.0-omnichannel", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")
@@ -495,6 +499,37 @@ async def api_v4_reset_t6(): store.clear_t6_channels(); return {"status":"cleare
 @app.get('/api/v4/sample-t6-csv')
 async def api_v4_sample_t6():
     return PlainTextResponse((BASE_DIR/'data/sample_t6_pacing_real.csv').read_text(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="sample_t6_pacing_real.csv"'})
+
+
+class InfluencerBriefRequest(BaseModel): creator_handle: str = "@mom_creator"; sku_code: str = "M5"; market: str = "NA"; persona_slice: str = "second_time_working"
+
+
+@app.get('/api/v4/amazon-ppc/summary')
+async def api_v4_amazon_ppc_summary(): return amazon_ppc_summary(store)
+@app.post('/api/v4/amazon-ppc/upload-csv')
+async def api_v4_amazon_ppc_upload(file: UploadFile = File(...), target_acos_pct: float = 25.0, sku_code: str = 'M5', market: str = 'NA', tiktok_external_daily_clicks: int = 0): return await process_amazon_ppc_upload(store,file,target_acos_pct,sku_code,market,tiktok_external_daily_clicks)
+@app.post('/api/v4/amazon-ppc/reset')
+async def api_v4_amazon_ppc_reset(): store.clear_amazon_ppc_analysis(); return {'status':'cleared'}
+@app.get('/api/v4/amazon-ppc/sample-csv')
+async def api_v4_amazon_ppc_sample(): return PlainTextResponse((BASE_DIR/'data/sample_amazon_search_terms_14d.csv').read_text(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="sample_amazon_search_terms_14d.csv"'})
+@app.get('/api/v4/creators/summary')
+async def api_v4_creators_summary(market: str = 'ALL'): return creator_summary(store,market)
+@app.post('/api/v4/creators/upload-csv')
+async def api_v4_creators_upload(file: UploadFile = File(...), market: str = 'ALL'): return await process_creator_upload(store,file,market)
+@app.post('/api/v4/creators/reset')
+async def api_v4_creators_reset(): store.clear_creator_affiliate_analysis(); return {'status':'cleared'}
+@app.get('/api/v4/creators/sample-csv')
+async def api_v4_creators_sample(): return PlainTextResponse((BASE_DIR/'data/sample_tiktok_creators_detox.csv').read_text(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="sample_tiktok_creators_detox.csv"'})
+@app.post('/api/v4/creators/brief')
+async def api_v4_creators_brief(req: InfluencerBriefRequest): return creator_brief_payload(req.creator_handle,req.sku_code,req.market,req.persona_slice)
+@app.get('/api/v4/sku-health/summary')
+async def api_v4_sku_health_summary(): return sku_health_summary(store)
+@app.post('/api/v4/sku-health/upload-csv')
+async def api_v4_sku_health_upload(file: UploadFile = File(...)): return await process_sku_health_upload(store,file)
+@app.post('/api/v4/sku-health/reset')
+async def api_v4_sku_health_reset(): store.clear_sku_health_analysis(); return {'status':'cleared'}
+@app.get('/api/v4/sku-health/sample-csv')
+async def api_v4_sku_health_sample(sample: str = 'full', mode: str | None = None): selector=(mode or sample); fn='sample_sku_health_partial_no_cogs.csv' if selector.startswith('partial') else 'sample_sku_health_full.csv'; return PlainTextResponse((BASE_DIR/'data'/fn).read_text(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':f'attachment; filename="{fn}"'})
 
 
 @app.post("/api/v4/content/generate")
@@ -959,5 +994,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v4.2 Content OS running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v4.3 Omnichannel OS running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

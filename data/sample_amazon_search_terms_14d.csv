@@ -1,0 +1,7 @@
+Customer Search Term,Campaign Name,Ad Group Name,Match Type,Impressions,Clicks,Spend,14 Day Total Sales,14 Day Total Orders (#),Start Date,End Date,Organic Rank,In Keyword Matrix,SKU,Market
+wearable breast pump for work,US-M5-AutoResearch,G1,BROAD,5000,80,96,420,3,2026-11-15,2026-11-28,,false,M5,NA
+hospital grade breast pump,US-M5-AutoResearch,G1,BROAD,900,12,21.60,0,0,2026-11-15,2026-11-28,,false,M5,NA
+bad leaking pump,US-M5-AutoResearch,G1,BROAD,1800,35,70,0,0,2026-11-15,2026-11-28,,false,M5,NA
+hands free breast pump,US-M5-Manual,G2,PHRASE,2500,20,40,50,1,2026-11-15,2026-11-28,2,true,M5,NA
+momcozy m5 pump,US-M5-Brand,G3,EXACT,1000,30,30,600,3,2026-11-15,2026-11-28,1,true,M5,NA
+Total,,,,,,,,,,,,,,

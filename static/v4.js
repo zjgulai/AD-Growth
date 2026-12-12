@@ -36,7 +36,9 @@ function switchSub02(tab, btn) {
   document.getElementById("sub-02-t6").style.display = tab === "t6" ? "block" : "none";
   document.getElementById("sub-02-preflight").style.display = tab === "preflight" ? "block" : "none";
   document.getElementById("sub-02-actionlog").style.display = tab === "actionlog" ? "block" : "none";
+  document.getElementById("sub-02-amazonppc").style.display = tab === "amazonppc" ? "block" : "none";
   if (tab === "actionlog") refreshActionLogs();
+  if (tab === "amazonppc" && typeof refreshAmazonPpc === "function") refreshAmazonPpc();
   if (tab === "t6") refreshT6Monitor();
   if (tab === "preflight") { refreshPreflight(); refreshMetaRules(); }
 }
@@ -47,8 +49,12 @@ function switchSub04(tab, btn) {
   document.getElementById("sub-04-slots").style.display = tab === "slots" ? "block" : "none";
   document.getElementById("sub-04-budget").style.display = tab === "budget" ? "block" : "none";
   document.getElementById("sub-04-tcpl").style.display = tab === "tcpl" ? "block" : "none";
+  document.getElementById("sub-04-skuhealth").style.display = tab === "skuhealth" ? "block" : "none";
+  document.getElementById("sub-04-creators").style.display = tab === "creators" ? "block" : "none";
   if (tab === "budget") refreshBudgetConstitution();
   if (tab === "tcpl") refreshTCPLCalibrator();
+  if (tab === "skuhealth" && typeof refreshSkuHealth === "function") refreshSkuHealth();
+  if (tab === "creators" && typeof refreshCreators === "function") refreshCreators();
 }
 
 async function refreshT6Monitor() {
@@ -247,7 +253,7 @@ async function resolveRollback(id) {
 }
 function openActionLogTab() {
   switchView("tickets");
-  const order = ["g0g8", "t6", "preflight", "actionlog"];
+  const order = ["g0g8", "t6", "preflight", "actionlog", "amazonppc"];
   const btn = document.querySelectorAll("#sub-02-seg .seg-item")[order.indexOf("actionlog")];
   switchSub02("actionlog", btn);
 }

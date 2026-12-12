@@ -1,0 +1,6 @@
+sku_code,display_name,units_sold_30d,revenue_30d,cogs_per_unit,ad_and_channel_fee_pct,inventory_dos,inventory_rate_pct,return_rate_pct,avg_rating,tiktok_net_margin_pct
+M5,M5 Wearable Pump,520,104000,80,18,55,95,6,4.8,30
+M9,M9 Hospital Pump,180,48600,125,22,42,92,7,4.65,24
+AIR_1,Air 1 Pump,180,45000,130,24,35,91,8,4.5,22
+S12_PRO,S12 Pro Pump,200,28000,82,28,28,90,10,4.3,18
+JELLY_BRA,Jelly Strip Bra,260,14300,42,31,140,94,16,3.8,10

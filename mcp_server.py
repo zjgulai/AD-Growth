@@ -1,6 +1,6 @@
 """
-Momcozy AD-Growth v4.2 Content MCP Server (Claude Desktop / Cursor Ready)
-Exposes 31 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Momcozy AD-Growth v4.3 Omnichannel MCP Server (Claude Desktop / Cursor Ready)
+Exposes 35 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -31,7 +31,7 @@ from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v4.2")
+mcp = FastMCP("Momcozy-AD-Growth-v4.3")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
@@ -838,6 +838,103 @@ def generate_amazon_listing_persuasion_chain(
         return _json(generate_amazon_listing_persuasion_chain(sku_code=sku_code, market=market, persona_slice=persona_slice))
     except ValueError as exc:
         return _json({"status": "error", "error": str(exc)})
+
+
+
+def _read_local_csv_for_mcp(csv_path: str, max_bytes: int, label: str) -> tuple[bytes, str]:
+    target = Path(csv_path).expanduser().resolve()
+    if target.suffix.lower() != ".csv":
+        raise ValueError(f"{label} only accepts .csv files")
+    if not target.is_file():
+        raise ValueError(f"{label} CSV file not found: {target}")
+    if target.stat().st_size > max_bytes:
+        raise ValueError(f"{label} CSV exceeds the 10MB safety limit")
+    return target.read_bytes(), target.name
+
+
+@mcp.tool()
+def analyze_amazon_search_terms_csv(
+    csv_path: str = "",
+    target_acos_pct: float = 25.0,
+    sku_code: str = "M5",
+    market: str = "NA",
+    tiktok_external_daily_clicks: int = 0,
+    reset: bool = False,
+) -> str:
+    """Analyze Amazon search terms into harvest/expand/negative/observe layers with Bayesian kappa=20 protection and A10 synergy."""
+    from ad_growth.amazon_ppc import MAX_AMAZON_PPC_CSV_BYTES, analyze_amazon_search_term_report
+    from ad_growth.omnichannel_service import amazon_ppc_summary
+
+    try:
+        if reset:
+            store.clear_amazon_ppc_analysis()
+        if not csv_path:
+            return _json(amazon_ppc_summary(store))
+        raw, filename = _read_local_csv_for_mcp(csv_path, MAX_AMAZON_PPC_CSV_BYTES, "Amazon search term")
+        result = analyze_amazon_search_term_report(raw, filename=filename, target_acos_pct=target_acos_pct, sku_code=sku_code, market=market, tiktok_external_daily_clicks=tiktok_external_daily_clicks)
+        store.save_amazon_ppc_analysis(result, filename=filename)
+        return _json({**result, "data_source_mode": "mcp_csv_path", "source_filename": filename})
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
+
+
+@mcp.tool()
+def evaluate_creator_affiliate_detox_csv(csv_path: str = "", market: str = "ALL", reset: bool = False) -> str:
+    """Evaluate TikTok/affiliate creators through NetCVR, VAT-aware retained contribution, coupon-leak detection and three-tier detox routing."""
+    from ad_growth.creator_affiliate import MAX_CREATOR_CSV_BYTES, evaluate_creator_affiliate_csv
+    from ad_growth.omnichannel_service import creator_summary
+
+    try:
+        if reset:
+            store.clear_creator_affiliate_analysis()
+        if not csv_path:
+            return _json(creator_summary(store, market=market))
+        raw, filename = _read_local_csv_for_mcp(csv_path, MAX_CREATOR_CSV_BYTES, "Creator affiliate")
+        result = evaluate_creator_affiliate_csv(raw, filename=filename, market=market)
+        store.save_creator_affiliate_analysis(result, filename=filename)
+        return _json({**result, "data_source_mode": "mcp_csv_path", "source_filename": filename})
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
+
+
+@mcp.tool()
+def scan_sku_health_sabc_with_degradation(csv_path: str = "", reset: bool = False) -> str:
+    """Scan maternal SKU health with fixed velocity/margin/inventory/reputation weights or honest DEGRADED_VELOCITY_ONLY fallback."""
+    from ad_growth.omnichannel_service import sku_health_summary
+    from ad_growth.sku_health import MAX_SKU_HEALTH_CSV_BYTES, scan_sku_health_csv
+
+    try:
+        if reset:
+            store.clear_sku_health_analysis()
+        if not csv_path:
+            return _json(sku_health_summary(store))
+        raw, filename = _read_local_csv_for_mcp(csv_path, MAX_SKU_HEALTH_CSV_BYTES, "SKU health")
+        result = scan_sku_health_csv(raw, filename=filename)
+        store.save_sku_health_analysis(result, filename=filename)
+        return _json({**result, "data_source_mode": "mcp_csv_path", "source_filename": filename})
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
+
+
+# Backward-compatible Python aliases; FastMCP registers only the four canonical v4.3 tool names above.
+evaluate_creator_net_cvr_detox = evaluate_creator_affiliate_detox_csv
+scan_sku_health_sabc = scan_sku_health_sabc_with_degradation
+
+@mcp.tool()
+def generate_compliant_influencer_brief(
+    creator_handle: str = "@mom_creator",
+    sku_code: str = "M5",
+    market: str = "NA",
+    persona_slice: str = "second_time_working",
+) -> str:
+    """Generate a NA/EU compliant influencer brief with localized disclosure, GDPR/usage-rights language and G1-G4 preliminary screening."""
+    from ad_growth.creator_affiliate import build_compliant_influencer_brief
+
+    try:
+        return _json(build_compliant_influencer_brief(creator_handle=creator_handle, sku_code=sku_code, market=market, persona_slice=persona_slice))
+    except ValueError as exc:
+        return _json({"status": "error", "error": str(exc)})
+
 
 if __name__ == "__main__":
     mcp.run()

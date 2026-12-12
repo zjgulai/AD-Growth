@@ -525,3 +525,19 @@ textarea:focus{outline:2px solid var(--focus-ring);outline-offset:2px;border-col
 .content-split .hook-grid{grid-template-columns:1fr}
 .copy-inline-btn{margin-top:8px;align-self:flex-start}
 @media (max-width:1024px){.content-control-grid,.content-split,.hook-grid,.copy-grid,.gate-grid{grid-template-columns:1fr}.chain-step,.bullet-slot{grid-template-columns:1fr;gap:3px}}
+
+/* v4.3 omnichannel panels */
+.omni-panel{min-width:0}
+.omni-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.omni-controls input[type="file"]{max-width:250px;font-size:12px}
+.omni-controls input[type="number"]{width:82px}
+.omni-metric-grid{margin-bottom:16px}
+.table-scroll{overflow-x:auto;max-width:100%}
+.table-scroll table{min-width:860px}
+.omni-panel td{vertical-align:top}
+@media (max-width:700px){
+  .omni-controls{align-items:flex-start}
+  .omni-controls input[type="file"]{max-width:100%;width:100%}
+  .table-scroll table{min-width:760px}
+}
+.omni-panel.omni-drop-active{border-color:var(--action);outline:2px solid var(--action-soft);outline-offset:2px}
