@@ -16,6 +16,9 @@ class Settings:
     input_cost_per_1m: float = float(os.getenv("INPUT_COST_PER_1M", "0.075"))
     output_cost_per_1m: float = float(os.getenv("OUTPUT_COST_PER_1M", "0.30"))
     apify_api_token: str = os.getenv("APIFY_API_TOKEN", "").strip()
+    scrapecreators_api_key: str = os.getenv("SCRAPECREATORS_API_KEY", "").strip()
+    tikhub_api_key: str = os.getenv("TIKHUB_API_KEY", "").strip()
+    skill_discovery_token: str = os.getenv("SKILL_DISCOVERY_TOKEN", "").strip()
     live_lp_fetch: bool = os.getenv("LIVE_LP_FETCH", "false").lower() == "true"
     duckdb_path: str = os.getenv("DUCKDB_PATH", "data/ad_growth.duckdb")
     enable_multimodal_enrich: bool = os.getenv("ENABLE_MULTIMODAL_ENRICH", "true").lower() == "true"

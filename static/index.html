@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momcozy AD-Growth v4.4 · 母婴因果增长工作台</title>
+  <title>Momcozy AD-Growth v4.5 · 母婴实时雷达增长工作台</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
   <link rel="stylesheet" href="/static/warroom.css" />
 </head>
@@ -17,7 +17,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v4.4 Causal OS</div>
+        <div class="brand-ver">v4.5 Live Radar</div>
       </div>
     </div>
 
@@ -41,6 +41,7 @@
     </nav>
 
     <div class="nav-right">
+    <button class="btn-pill sm" id="skill-md-btn" onclick="openSkillProtocolDrawer()">SKILL.md</button>
     <button class="cmdk-trigger" id="cmdk-trigger" onclick="openCmdK()">⌘K</button>
       <div class="segmented" title="亮色画廊 / Lapis 哑光暗色切换">
         <button class="seg-item active" id="theme-light" onclick="setTheme('light')">Light</button>
@@ -386,6 +387,8 @@
         <button class="seg-item active" onclick="switchSub03('matrix', this)">全品类实时矩阵 &amp; 断层红榜</button>
         <button class="seg-item" onclick="switchSub03('content', this)">NA/EU 双轨内容工厂 &amp; 6-8s 说服链</button>
         <button class="seg-item" onclick="switchSub03('compliance', this)">四道 P0 合规否决闸审计器 (Veto Gate)</button>
+        <button class="seg-item" onclick="switchSub03('radar', this)">Entry-C 微美分雷达 &amp; 一拍三剪</button>
+        <button class="seg-item" onclick="switchSub03('voc', this)">竞品差评 VoC 直通车</button>
       </div>
       <span class="tile-hd-mono">TRUSTBRIEF FACTS · INDEPENDENT VETO · HUMAN FINAL REVIEW</span>
     </div>
@@ -632,6 +635,65 @@
         </div>
       </div>
     </div>
+
+    <div id="sub-03-radar" style="display:none;">
+      <div class="tile-card radar-panel">
+        <div class="tile-hd">
+          <div>
+            <span class="tile-hd-title">Entry-C 微美分两级雷达 &amp; 一拍三剪拓扑</span>
+            <span class="pill blue" id="radar-provider-pill" style="margin-left:8px;">DETERMINISTIC REPLAY</span>
+          </div>
+          <span class="tile-hd-mono">STAGE 1 METADATA → EVERGREEN ONLY DEEP DIVE</span>
+        </div>
+        <div class="radar-controls">
+          <label><span class="radar-control-label">竞品域名 / 品牌</span><input id="radar-target-input" value="eufy.com" /></label>
+          <label><span class="radar-control-label">市场</span><select id="radar-market-select"><option value="NA">NA 北美</option><option value="EU">EU 欧洲</option></select></label>
+          <label><span class="radar-control-label">数据源</span><select id="radar-provider-select"><option value="auto">Auto</option><option value="replay">确定性回放</option><option value="scrapecreators">ScrapeCreators</option><option value="tikhub">TikHub</option></select></label>
+          <label><span class="radar-control-label">扫描上限</span><input id="radar-max-ads" type="number" min="1" max="500" value="120" /></label>
+        </div>
+        <div class="radar-action-row">
+          <button class="btn-pill primary" onclick="runEntryCScanUI()">执行两级漏斗扫描</button>
+          <button class="btn-pill" onclick="refreshRadarSummary()">刷新最近雷达</button>
+          <label class="check-pill radar-write-control"><input type="checkbox" id="radar-persist" /> 持久化常青赢家</label>
+          <span class="pill ok" id="radar-scan-status">READY · ZERO EXTERNAL COST</span>
+        </div>
+        <div class="radar-kpi-grid" id="radar-cost-grid"></div>
+        <div class="tile-hd" style="margin-top:18px;">
+          <span class="tile-hd-title">母片 6s / 15s / 30s 拓扑簇</span>
+          <button class="btn-pill outline-blue sm" onclick="openRadarProductionPackDrawer()">查看一次布景·三时长六版位拍摄单</button>
+        </div>
+        <div class="radar-cluster-grid" id="radar-topology-box"></div>
+        <div class="grid-2" style="margin-top:18px;margin-bottom:0;">
+          <div><div class="tile-hd-mono" style="margin-bottom:10px;">常青赢家（仅这些进入 Stage 2）</div><div id="radar-winners-box"></div></div>
+          <div><div class="tile-hd-mono" style="margin-bottom:10px;">短命废片节省清单</div><div id="radar-losers-box"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="sub-03-voc" style="display:none;">
+      <div class="tile-card voc-panel" id="voc-dropzone">
+        <div class="tile-hd">
+          <div>
+            <span class="tile-hd-title">竞品 1–2 星差评 VoC 直通车</span>
+            <span class="pill ok" style="margin-left:8px;">PII REDACTED · TRADEMARK SAFE</span>
+          </div>
+          <span class="tile-hd-mono">INVENTORY LOCK → 3-CUT PACK → AMAZON 6–8S → P0 GATES</span>
+        </div>
+        <div class="radar-action-row">
+          <label class="file-pill outline-blue voc-write-control">上传差评 CSV<input id="voc-file-input" type="file" accept=".csv" style="display:none" onchange="uploadVocCsvInput(event)" /></label>
+          <a class="btn-pill sm" href="/api/v4/voc/sample-csv" download>下载样本 CSV</a>
+          <button class="btn-pill" onclick="refreshVocSummary()">加载内置样本 / 已存快照</button>
+          <button class="btn-pill voc-write-control" onclick="resetVocSnapshotUI()">清除上传快照</button>
+          <span class="pill blue" id="voc-source-pill">SAMPLE BASELINE</span>
+        </div>
+        <div class="radar-kpi-grid" id="voc-summary-grid"></div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div><div class="tile-hd-mono" style="margin-bottom:10px;">脱敏真实痛点原话（≤20 英文词 / ≤35 汉字）</div><div id="voc-quotes-box"></div></div>
+          <div><div class="tile-hd-mono" style="margin-bottom:10px;">库存改派与合规反击包</div><div id="voc-packs-box"></div></div>
+        </div>
+      </div>
+    </div>
+
   </section>
 
   <!-- =========================================================================
@@ -916,6 +978,7 @@
 <script src="/static/content_compliance.js"></script>
 <script src="/static/omnichannel.js"></script>
 <script src="/static/causal_os.js"></script>
+<script src="/static/live_radar.js"></script>
 <script src="/static/cmdk.js"></script>
 </body>
 </html>

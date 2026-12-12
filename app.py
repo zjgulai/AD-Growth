@@ -7,8 +7,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ad_growth.action_log import evaluate_pending_action_logs, export_action_logs_csv, record_ticket_execution
-from ad_growth.budget_constitution import calibrate_tcpl_three_step, compute_budget_constitution, derive_t6_channels_from_meta_ads, parse_t6_pacing_csv, run_t6_dual_track_monitor
+from ad_growth.budget_constitution import parse_t6_pacing_csv
 from ad_growth.causal_router import build_causal_router
+from ad_growth.live_radar_router import build_live_radar_router
+from ad_growth.v4_planning_router import build_v4_planning_router
 from ad_growth.category_streamer import stream_category_steal_events
 from ad_growth.classifier import HighThroughputAdClassifier
 from ad_growth.config import settings
@@ -21,7 +23,6 @@ from ad_growth.economics import evaluate_sku_economics_gate, list_all_sku_profil
 from ad_growth.ingestors import fetch_apify_brand_ads, load_seed_csv, parse_csv_content
 from ad_growth.kb_bridge import check_ad_agent_bridge_status, propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
-from ad_growth.meta_preflight import audit_meta_object_names, build_and_validate_meta_preflight, compile_tcpl_meta_automated_rules
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.order_reconciler import MAX_ORDER_CSV_BYTES, build_live_l0_health, parse_third_party_orders_csv, reconcile_meta_vs_real_orders
 from ad_growth.omnichannel_service import amazon_ppc_summary, creator_brief_payload, creator_summary, process_amazon_ppc_upload, process_creator_upload, process_sku_health_upload, sku_health_summary
@@ -40,6 +41,7 @@ from ad_growth.security import (
     is_auth_enabled,
     rate_limiter,
     set_session_cookie,
+    verify_skill_discovery_access,
 )
 from ad_growth.storage import AdGrowthStore
 
@@ -69,12 +71,14 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.4-causal-os: Causal Incrementality, Audience Defense & Trigger Hub OS",
-    version="4.4.0-causal-os",
+    title="AD-Growth v4.5-live-radar: Entry-C Radar, Multi-Cut, VoC & Skill Protocol OS",
+    version="4.5.0-live-radar",
     lifespan=lifespan,
 )
 
+app.include_router(build_v4_planning_router(store))
 app.include_router(build_causal_router(store))
+app.include_router(build_live_radar_router(store))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -100,6 +104,7 @@ HEAVY_POST_PREFIXES = (
     "/api/v4/amazon-ppc/upload-csv", "/api/v4/amazon-ppc/reset",
     "/api/v4/creators/upload-csv", "/api/v4/creators/reset",
     "/api/v4/sku-health/upload-csv", "/api/v4/sku-health/reset", "/api/v4/causal/upload-geo-csv", "/api/v4/causal/reset", "/api/v4/defense/upload-audience-csv", "/api/v4/defense/upload-fraud-csv", "/api/v4/defense/reset",
+    "/api/v4/radar/scan", "/api/v4/voc/upload-csv", "/api/v4/voc/reset",
 )
 
 
@@ -108,16 +113,18 @@ async def prod_security_middleware(request: Request, call_next):
     path = request.url.path
 
     if is_auth_enabled() and path not in AUTH_WHITELIST_PATHS:
-        user = get_current_user(request)
-        if user is None:
-            if path.startswith("/api/"):
-                return JSONResponse({"error": "Authentication required"}, status_code=401)
-            return RedirectResponse("/login", status_code=302)
-        if not check_route_authorization(request.method, path, user["role"]):
-            return JSONResponse(
-                {"error": f"Role '{user['role']}' is not authorized for {request.method} {path}"},
-                status_code=403,
-            )
+        skill_discovery_path = path == "/api/v4/skill-manifest" or path.startswith("/skills/")
+        if not (skill_discovery_path and verify_skill_discovery_access(request)):
+            user = get_current_user(request)
+            if user is None:
+                if path.startswith("/api/") or skill_discovery_path:
+                    return JSONResponse({"error": "Authentication required"}, status_code=401)
+                return RedirectResponse("/login", status_code=302)
+            if not check_route_authorization(request.method, path, user["role"]):
+                return JSONResponse(
+                    {"error": f"Role '{user['role']}' is not authorized for {request.method} {path}"},
+                    status_code=403,
+                )
 
     if request.method.upper() == "POST" and any(path.startswith(pref) for pref in HEAVY_POST_PREFIXES):
         client_ip = extract_client_ip(request)
@@ -136,7 +143,7 @@ async def prod_security_middleware(request: Request, call_next):
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.4.0-causal-os", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.5.0-live-radar", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")
@@ -201,77 +208,6 @@ class DiagnosisRequest(BaseModel):
     purchase_eq: float | None = None
     report_delay_hours: float | None = None
     order_discrepancy_pct: float | None = None
-
-
-class BudgetConstitutionRequest(BaseModel):
-    market: str = "NA"
-    cash_cap: float = 120000.0
-    prev_month_spend: float = 95000.0
-    mom_growth_multiplier: float = 1.25
-    target_gmv: float = 480000.0
-    target_roi: float = 4.2
-    platform_breakeven_roas: float = 2.2
-    historical_roas: float = 3.9
-    inventory_coverage_ratio: float = 1.25
-
-
-class TCPLCalibrateRequest(BaseModel):
-    sku_code: str = "M5"
-    market: str = "NA"
-    gross_margin_pct: float | None = None
-    target_net_margin_pct: float = 15.0
-    refund_rate_pct: float = 6.5
-    under_attribution_rate_pct: float = 20.0
-    click_to_site_loss_pct: float | None = None
-    ltv_repeat_multiplier: float = 1.25
-    vat_rate_pct: float | None = None
-
-
-class MetaPreflightRequest(BaseModel):
-    market: str = "NA"
-    country_code: str = "US"
-    pool: str = "TEST"
-    ad_status: str | None = None
-    objective: str = "Purchase"
-    sku_code: str = "M9"
-    budget_type: str = "CBO"
-    tcpl_anchor_usd: float | None = None
-    audience_type: str = "BROAD"
-    audience_desc: str | None = None
-    placement: str = "Auto"
-    attribution_window: str = "7d1d"
-    batch: str = "B01"
-    material_id: str = "AD001"
-    creative_format: str = "VID"
-    hook: str | None = None
-    size: str = "4x5"
-    designer: str | None = None
-    # legacy aliases (mapped onto the S105 fields when the new ones are absent)
-    audience: str | None = None
-    pain_angle: str | None = None
-    creator_code: str | None = None
-    landing_page_url: str = "https://momcozy.com/products/mobile-flow-m9"
-
-
-class MetaAuditNamesRequest(BaseModel):
-    campaign_name: str
-    adset_name: str
-    ad_name: str
-    expected_tcpl_anchor: int | None = None
-    expected_pool: str | None = None
-
-
-class MetaRulesCompileRequest(BaseModel):
-    sku_code: str = "M5"
-    market: str = "NA"
-    tcpl_override: float | None = None
-    under_attribution_rate_pct: float = 20.0
-    refund_rate_pct: float = 6.5
-    threshold_profile: str = "s104_playbook"
-
-class T6MonitorRequest(BaseModel):
-    market: str = "ALL"
-    channels: list[dict[str, Any]] | None = None
 
 
 class RuntimeConfigPatch(BaseModel):
@@ -720,130 +656,6 @@ async def api_v3_diagnose(req: DiagnosisRequest):
     diag["rollback_alerts"] = {"rollback_required_count": len(rollback_logs), "logs": rollback_logs[:10]}
     return diag
 
-
-# ==================== v4.0 PHASE 1 ENDPOINTS (NA/EU DUAL-TRACK) ====================
-
-@app.post("/api/v4/budget-constitution")
-async def api_v4_budget_constitution(req: BudgetConstitutionRequest):
-    try:
-        return compute_budget_constitution(
-            market=req.market,
-            cash_cap=req.cash_cap,
-            prev_month_spend=req.prev_month_spend,
-            mom_growth_multiplier=req.mom_growth_multiplier,
-            target_gmv=req.target_gmv,
-            target_roi=req.target_roi,
-            platform_breakeven_roas=req.platform_breakeven_roas,
-            historical_roas=req.historical_roas,
-            inventory_coverage_ratio=req.inventory_coverage_ratio,
-        )
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-
-@app.post("/api/v4/tcpl-calibrate")
-async def api_v4_tcpl_calibrate(req: TCPLCalibrateRequest):
-    try:
-        return calibrate_tcpl_three_step(
-            sku_code=req.sku_code,
-            market=req.market,
-            gross_margin_pct=req.gross_margin_pct,
-            target_net_margin_pct=req.target_net_margin_pct,
-            refund_rate_pct=req.refund_rate_pct,
-            under_attribution_rate_pct=req.under_attribution_rate_pct,
-            click_to_site_loss_pct=req.click_to_site_loss_pct,
-            ltv_repeat_multiplier=req.ltv_repeat_multiplier,
-            vat_rate_pct=req.vat_rate_pct,
-        )
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-
-@app.get("/api/v4/t6-monitor")
-async def api_v4_t6_monitor(market: str = Query("ALL", description="ALL | NA | EU")):
-    if market.upper() not in {"ALL", "NA", "EU"}:
-        return JSONResponse({"error": "market must be ALL, NA or EU"}, status_code=400)
-    channels,meta=store.load_t6_channels()
-    mode="uploaded_t6_csv"; label=meta.get("source_filename","uploaded") if meta else "uploaded"
-    if channels is None:
-        ads,_=store.load_meta_performance_ads(); channels=derive_t6_channels_from_meta_ads(ads) if ads else None; mode="derived_from_meta_csv" if ads else "demo_baseline"; label="derived from uploaded Meta CSV" if ads else "explicit demo baseline"
-    return run_t6_dual_track_monitor(channels=channels, market_filter=market, data_source_mode=mode, source_label=label)
-
-@app.post("/api/v4/t6-monitor")
-async def api_v4_t6_monitor_post(req: T6MonitorRequest):
-    if req.market.upper() not in {"ALL", "NA", "EU"}:
-        return JSONResponse({"error": "market must be ALL, NA or EU"}, status_code=400)
-    if req.channels is not None:
-        return run_t6_dual_track_monitor(
-            channels=req.channels,
-            market_filter=req.market,
-            data_source_mode="caller_supplied_channels",
-            source_label="caller supplied T6 channel payload",
-        )
-    channels, meta = store.load_t6_channels()
-    mode = "uploaded_t6_csv"; label = meta.get("source_filename", "uploaded") if meta else "uploaded"
-    if channels is None:
-        ads, _ = store.load_meta_performance_ads()
-        channels = derive_t6_channels_from_meta_ads(ads) if ads else None
-        mode = "derived_from_meta_csv" if ads else "demo_baseline"
-        label = "derived from uploaded Meta CSV" if ads else "explicit demo baseline"
-    return run_t6_dual_track_monitor(channels=channels, market_filter=req.market, data_source_mode=mode, source_label=label)
-
-
-@app.post("/api/v4/meta-preflight")
-async def api_v4_meta_preflight(req: MetaPreflightRequest):
-    try:
-        return build_and_validate_meta_preflight(
-            market=req.market,
-            country_code=req.country_code,
-            pool=req.pool,
-            ad_status=req.ad_status,
-            objective=req.objective,
-            sku_code=req.sku_code,
-            budget_type=req.budget_type,
-            tcpl_anchor_usd=req.tcpl_anchor_usd,
-            audience_type=req.audience_type,
-            audience_desc=req.audience_desc,
-            placement=req.placement,
-            attribution_window=req.attribution_window,
-            batch=req.batch,
-            material_id=req.material_id,
-            creative_format=req.creative_format,
-            hook=req.hook,
-            size=req.size,
-            designer=req.designer,
-            audience=req.audience,
-            pain_angle=req.pain_angle,
-            creator_code=req.creator_code,
-            landing_page_url=req.landing_page_url,
-        )
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
-
-
-@app.post("/api/v4/meta-audit-names")
-async def api_v4_meta_audit_names(req: MetaAuditNamesRequest):
-    return audit_meta_object_names(
-        campaign_name=req.campaign_name,
-        adset_name=req.adset_name,
-        ad_name=req.ad_name,
-        expected_tcpl_anchor=req.expected_tcpl_anchor,
-        expected_pool=req.expected_pool,
-    )
-
-
-@app.post("/api/v4/meta-rules-compile")
-async def api_v4_meta_rules_compile(req: MetaRulesCompileRequest):
-    try:
-        return compile_tcpl_meta_automated_rules(
-            sku_code=req.sku_code,
-            market=req.market,
-            tcpl_override=req.tcpl_override,
-            under_attribution_rate_pct=req.under_attribution_rate_pct,
-            refund_rate_pct=req.refund_rate_pct,
-            threshold_profile=req.threshold_profile,
-        )
-
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=400)
 
 @app.post("/api/upload-orders-csv")
 async def api_upload_orders_csv(

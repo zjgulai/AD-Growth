@@ -5,7 +5,7 @@ module: ad-growth
 topic: technical-specification
 status: stable
 created: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-13
 owner: self
 source: human+ai
 ---
@@ -79,6 +79,16 @@ The engine must not generate claims that a product cures, prevents, or treats ma
 8. **Persistence and API boundary**: causal and defense snapshots live in dedicated DuckDB rows managed by `ad_growth/causal_store.py`; orchestration lives in `causal_service.py`; endpoints live in `causal_router.py`. `GET /api/v4/trigger-hub`, `/api/v4/causal/summary`, and `/api/v4/defense/summary` are guest-readable. Upload/reset endpoints are operator/admin writes with `.csv` and 10MB validation. Sample endpoints remain read-only.
 9. **MCP contract**: `ad_growth/causal_mcp_tools.py` registers exactly four tools: `evaluate_geo_did_incrementality_csv`, `optimize_hill_marginal_roas_allocation`, `audit_t4_audience_freshness_and_click_fraud`, and `run_cross_domain_trigger_hub`, bringing the registry from 35 to exactly 39 tools.
 10. **Frontend containment**: top navigation remains exactly five `.nav-link` buttons. `01 今日决策` has three secondary segments: `今日经营总览`, `跨域异常路由 & 冲突仲裁 (Trigger Hub)`, and `geo-DiD 真实增量 & Hill 边际分配`. `02 诊断与对账` adds `T4 人群新鲜度锁 & 反欺诈雷达`. `static/causal_os.js` is a separate split asset, Cmd+K registers the three panels, all tables use overflow containers, and zero-gradient Light/Dark styling remains binding.
+
+## v4.5 live-radar, multi-cut, VoC, and skill-protocol extension
+
+1. **Entry-C cost funnel**: `ad_growth/live_radar.py` exposes `run_entry_c_two_stage_radar(store, *, competitor_domain_or_brand="eufy.com", market="NA", provider="auto", max_ads=120, persist_winners=False)`. Stage 1 scans metadata; Stage 2 classifies and audits only ads meeting the runtime evergreen threshold. `cost_receipt` separates production-equivalent `data_api_calls`/`data_api_cost_usd`, measured provider traffic `actual_external_data_api_calls`/`actual_external_cost_usd`, `estimated_llm_tokens`/`estimated_llm_cost_usd`, and `multimodal_waste_saved_pct`.
+2. **Live provider safety**: optional ScrapeCreators `/v1/facebook/adLibrary/search/ads` and TikHub `/api/v1/tiktok/ads/search_ads` adapters use header credentials, cursor/page pagination, market country mapping, and `safe_fetch_bytes`; TikHub uses the controlled POST extension. Private, loopback, local, and cloud-metadata targets are rejected. Replay mode is deterministic, labeled, zero-external-cost, and provider failure marks `provider_used=deterministic_replay` rather than masquerading as live data.
+3. **Multi-cut topology**: `analyze_multi_cut_topology` clusters same-brand mother shoots by hints, normalized hook roots, or 3-gram Jaccard at `dedup_shingle_threshold`; reports duration/placement matrices and leverage ratio. `build_one_shoot_three_cuts_pack` returns one-set props/lighting, 6s/15s/30s timelines, anti-disparagement rules, and per-cut P0 compliance verdicts.
+4. **VoC closed loop**: `parse_competitor_reviews_csv` accepts bilingual columns, extracts `rating <=2` or explicit negative complaints, redacts email/phone/handle PII, enforces concise verbatim evidence, maps six failure clusters, applies inventory/margin rerouting, and returns three-cut scripts, Amazon 6-8s objection handling, testing-slot recommendations, and compliance badges.
+5. **SKILL.md discovery**: `/skills/momcozy-ad-growth/SKILL.md`, `/skills/momcozy-ad-growth/workflows/{morning-patrol|competitor-raid|voc-counter|causal-arbitration}.md`, and `/api/v4/skill-manifest` expose version `4.5.0-live-radar`, active preset, runtime context, and exactly 43 MCP tools. Header token or session-cookie authentication is required in production; query tokens are forbidden and secret values are never rendered.
+6. **Persistence and API boundary**: `live_radar_store.py` owns `entry_c_radar_runs` and `competitor_voc_snapshots`; `live_radar_router.py` owns radar scan/summary, VoC summary/upload/reset/sample, and skill endpoints. Scan/upload/reset are operator/admin heavy POSTs; summaries remain guest-readable.
+7. **MCP and frontend contract**: `live_radar_mcp_tools.py` registers exactly `run_entry_c_micro_cent_radar`, `build_one_shoot_three_cuts_production_pack`, `mine_competitor_negative_reviews_to_counter_pack`, and `export_agent_skill_md_bundle`, bringing the total from 39 to 43. `03 品类情报` gains `Entry-C 微美分雷达 & 一拍三剪` and `竞品差评 VoC 直通车`; `.nav-right` gains a non-`.nav-link` `SKILL.md` pill; the top navigation remains exactly five buttons and `static/live_radar.js` carries the new behavior.
 
 ## v3.0 dual-brain extension
 

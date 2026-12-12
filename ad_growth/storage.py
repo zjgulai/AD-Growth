@@ -612,6 +612,26 @@ class AdGrowthStore:
     def clear_sku_health_analysis(self):
         self._clear_singleton_snapshot('sku_health_snapshots')
 
+    def save_entry_c_radar_run(self, result):
+        from ad_growth.live_radar_store import save_entry_c_radar_run
+        return save_entry_c_radar_run(self, result)
+
+    def load_latest_entry_c_radar_run(self):
+        from ad_growth.live_radar_store import load_latest_entry_c_radar_run
+        return load_latest_entry_c_radar_run(self)
+
+    def save_competitor_voc_snapshot(self, result, filename=''):
+        from ad_growth.live_radar_store import save_competitor_voc_snapshot
+        return save_competitor_voc_snapshot(self, result, filename)
+
+    def load_competitor_voc_snapshot(self):
+        from ad_growth.live_radar_store import load_competitor_voc_snapshot
+        return load_competitor_voc_snapshot(self)
+
+    def clear_competitor_voc_snapshot(self):
+        from ad_growth.live_radar_store import clear_competitor_voc_snapshot
+        return clear_competitor_voc_snapshot(self)
+
     def insert_compliance_audit_log(self, row):
         cols = [
             "audit_id", "created_at", "operator", "market", "sku_code", "asset_type", "verdict",

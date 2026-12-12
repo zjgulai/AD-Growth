@@ -1,6 +1,6 @@
 """
-Momcozy AD-Growth v4.4 Causal OS MCP Server (Claude Desktop / Cursor Ready)
-Exposes 39 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Momcozy AD-Growth v4.5 Live Radar MCP Server (Claude Desktop / Cursor Ready)
+Exposes 43 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
 and Live Runtime Parameter / Caliber / SKU Economics Governance.
 """
 from dataclasses import asdict
@@ -12,6 +12,7 @@ from mcp.server.fastmcp import FastMCP
 
 from ad_growth.action_log import evaluate_pending_action_logs, record_ticket_execution
 from ad_growth.causal_mcp_tools import register_causal_mcp_tools
+from ad_growth.live_radar_mcp_tools import register_live_radar_mcp_tools
 from ad_growth.budget_constitution import calibrate_tcpl_three_step, compute_budget_constitution, run_t6_dual_track_monitor
 from ad_growth.classifier import HighThroughputAdClassifier
 from ad_growth.config import settings
@@ -32,7 +33,7 @@ from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v4.4")
+mcp = FastMCP("Momcozy-AD-Growth-v4.5")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()
@@ -938,6 +939,7 @@ def generate_compliant_influencer_brief(
 
 
 globals().update(register_causal_mcp_tools(mcp, store))
+globals().update(register_live_radar_mcp_tools(mcp, store))
 
 if __name__ == "__main__":
     mcp.run()

@@ -18,6 +18,9 @@
       { title: "打开 T4 人群新鲜度锁与反欺诈雷达", subtitle: "02 子标签", action: "sub02:defense", keywords: "t4 audience freshness click fraud listing hijack 人群 反欺诈 跟卖" },
       { title: "打开 NA/EU 双轨内容工厂", subtitle: "03 子标签", action: "sub03:content", keywords: "trustbrief tiktok hook content factory 内容工厂" },
       { title: "打开四道 P0 合规否决闸审计器", subtitle: "03 子标签", action: "sub03:compliance", keywords: "g1 g2 g3 g4 fda ftc gdpr veto 合规" },
+      { title: "打开 Entry-C 微美分雷达与一拍三剪拓扑", subtitle: "03 子标签", action: "sub03:radar", keywords: "entry-c radar micro cent one shoot multi cut evergreen 雷达 一拍三剪" },
+      { title: "打开竞品 1-2 星差评 VoC 直通车", subtitle: "03 子标签", action: "sub03:voc", keywords: "voc competitor negative reviews inventory reroute 差评 竞品" },
+      { title: "复制远程 Agent SKILL.md 挂载指令", subtitle: "高频动作", action: "action:copy_skill", keywords: "skill md cursor claude code sage mcp mount 挂载" },
       { title: "生成 Amazon Listing 6-8s 说服链", subtitle: "高频动作", action: "action:generate_listing", keywords: "amazon listing bullets persuasion chain pdp" },
       { title: "SKU 货盘与 80/20 槽位", subtitle: "04 子标签", action: "sub04:slots", keywords: "testing scaling" },
       { title: "T1–T2 月度预算宪法", subtitle: "04 子标签", action: "sub04:budget", keywords: "reserve platform allocation" },
@@ -109,7 +112,7 @@
   }
   function activateSub03(tab) {
     switchView("category");
-    const order = ["matrix", "content", "compliance"];
+    const order = ["matrix", "content", "compliance", "radar", "voc"];
     const btn = document.querySelectorAll("#sub-03-seg .seg-item")[order.indexOf(tab)];
     if (typeof switchSub03 === "function") switchSub03(tab, btn);
   }
@@ -138,7 +141,8 @@
     } else if (kind === "preset") {
       switchView("config");
       setTimeout(() => document.getElementById("presets-grid")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
-    } else if (kind === "action" && value === "export_report") exportWeeklySnapshot(false);
+    } else if (kind === "action" && value === "copy_skill") copySkillMountCommand();
+    else if (kind === "action" && value === "export_report") exportWeeklySnapshot(false);
     else if (kind === "action" && value === "upload_meta") {
       switchView("brief");
       setTimeout(() => document.querySelector('input[type="file"][accept=".csv"]')?.click(), 80);

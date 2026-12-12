@@ -41,6 +41,32 @@ _EXPLICIT_PRIVACY_TERMS = (
     "胸部特写",
     "暴露特写",
 )
+_COMPETITOR_TRADEMARKS = (
+    "eufy",
+    "elvie",
+    "medela",
+    "spectra",
+    "willow",
+    "lansinoh",
+    "philips avent",
+)
+_COMPETITOR_ATTACK_TERMS = (
+    "dangerous",
+    "garbage",
+    "trash",
+    "worst",
+    "scam",
+    "useless",
+    "junk",
+    "sucks",
+    "leaks everywhere",
+    "breaks easily",
+    "垃圾",
+    "危险",
+    "最差",
+    "骗局",
+    "难用",
+)
 _HYPE_TERMS = (
     "miracle solution",
     "magic fix",
@@ -265,9 +291,12 @@ def audit_creative_compliance(
     shame_hits = _matched_terms(normalized, _MOM_SHAMING_TERMS)
     privacy_hits = _matched_terms(_strip_simple_visual_negations(normalized_all), _EXPLICIT_PRIVACY_TERMS)
     hype_hits = _matched_terms(normalized, _HYPE_TERMS)
+    trademark_hits = _matched_terms(normalized, _COMPETITOR_TRADEMARKS)
+    attack_hits = _matched_terms(normalized, _COMPETITOR_ATTACK_TERMS)
+    disparagement_hits = [f"competitor_trademark_disparagement:{tm}+{attack}" for tm in trademark_hits for attack in attack_hits]
     focus_overflows = _benefit_focus_overflow(source_text)
     hook_overflow = _hook_word_overflow(source_text, asset_type)
-    if shame_hits:
+    if shame_hits or disparagement_hits:
         g2_status = "BLOCKED"
     elif privacy_hits:
         g2_status = "ESCALATE"
@@ -281,12 +310,13 @@ def audit_creative_compliance(
         "benefit_focus_max_2": "REVISE" if focus_overflows else "OK",
         "hook_word_limit_12": "REVISE" if hook_overflow else "OK",
         "dignity_and_privacy": "ESCALATE" if privacy_hits else "OK",
+        "competitor_trademark_no_disparagement": "BLOCKED" if disparagement_hits else "OK",
     }
     gates["G2_BRAND_TONE_4D"] = _gate(
         "G2_BRAND_TONE_4D",
         g2_status,
-        list(dict.fromkeys(shame_hits + privacy_hits + hype_hits + focus_overflows + ([hook_overflow] if hook_overflow else []))),
-        "用共情、克制和隐私尊重重写；不得制造母职羞辱、喂养恐慌或过度暴露特写。",
+        list(dict.fromkeys(shame_hits + disparagement_hits + privacy_hits + hype_hits + focus_overflows + ([hook_overflow] if hook_overflow else []))),
+        "用共情、克制和隐私尊重重写；不得制造母职羞辱、喂养恐慌、过度暴露特写或竞品商标贬损。",
         dimensions=g2_dimensions,
     )
 
@@ -364,5 +394,11 @@ def audit_creative_compliance(
         "revise_gates": revise_gates,
         "escalate_gates": escalate_gates,
         "infant_escalation_triggered": infant_escalation,
+        "competitor_trademark_disparagement": {
+            "rule_id": "COMPETITOR_TRADEMARK_DISPARAGEMENT",
+            "detected": bool(disparagement_hits),
+            "matched_terms": list(disparagement_hits),
+            "safe_rewrite_direction": "remove competitor trademarks and attacks; compare category-level pain points with measured facts instead",
+        },
         "snippet": re.sub(r"\s+", " ", source_text).strip()[:280],
     }

@@ -206,6 +206,9 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("POST", "/api/v4/defense/upload-audience-csv"),
     ("POST", "/api/v4/defense/upload-fraud-csv"),
     ("POST", "/api/v4/defense/reset"),
+    ("POST", "/api/v4/radar/scan"),
+    ("POST", "/api/v4/voc/upload-csv"),
+    ("POST", "/api/v4/voc/reset"),
 )
 
 
@@ -333,6 +336,20 @@ def enforce_media_input_policy(media_url: str) -> None:
             raise
 
 
+def verify_skill_discovery_access(request: Request) -> bool:
+    """Allow signed-in users or a constant-time SKILL_DISCOVERY_TOKEN presented only in headers."""
+    if get_current_user(request) is not None:
+        return True
+    expected = os.getenv("SKILL_DISCOVERY_TOKEN", "").strip()
+    if not expected:
+        return False
+    supplied = request.headers.get("x-skill-token", "").strip()
+    auth = request.headers.get("authorization", "").strip()
+    if not supplied and auth.lower().startswith("bearer "):
+        supplied = auth[7:].strip()
+    return bool(supplied) and hmac.compare_digest(supplied, expected)
+
+
 async def safe_fetch_bytes(
     url: str,
     *,
@@ -340,20 +357,40 @@ async def safe_fetch_bytes(
     max_bytes: int = 15 * 1024 * 1024,
     max_redirects: int = 3,
     headers: dict[str, str] | None = None,
+    method: str = "GET",
+    json_payload: dict[str, Any] | None = None,
 ) -> tuple[bytes, str]:
     """Downloads remote content safely with per-hop SSRF validation and strict byte cap."""
     current_url = validate_public_http_url(url)
     req_headers = headers or {"User-Agent": "Momcozy-ADGrowth-Bot/4.0"}
+    sensitive_header_names = {"authorization", "proxy-authorization", "x-api-key", "cookie"}
+    original_host = (urllib.parse.urlparse(current_url).hostname or "").lower()
+    if urllib.parse.urlparse(current_url).scheme == "http" and any(k.lower() in sensitive_header_names for k in req_headers):
+        raise ValueError("安全门禁拦截：不得通过明文 HTTP 发送凭证请求头")
+    method = method.upper()
+    if method not in {"GET", "POST"}:
+        raise ValueError(f"safe_fetch_bytes 仅允许 GET/POST，拒绝方法: {method}")
 
     async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False) as client:
+        current_method = method
+        current_payload = json_payload if method == "POST" else None
+        hop_headers = dict(req_headers)
         for _ in range(max_redirects + 1):
-            async with client.stream("GET", current_url, headers=req_headers) as resp:
+            async with client.stream(current_method, current_url, headers=hop_headers, json=current_payload) as resp:
                 if resp.status_code in (301, 302, 303, 307, 308):
                     loc = resp.headers.get("location", "").strip()
                     if not loc:
                         raise ValueError("重定向缺少 Location 头")
                     next_url = urllib.parse.urljoin(current_url, loc)
                     current_url = validate_public_http_url(next_url)
+                    next_host = (urllib.parse.urlparse(current_url).hostname or "").lower()
+                    if next_host != original_host:
+                        hop_headers = {k: v for k, v in req_headers.items() if k.lower() not in sensitive_header_names}
+                    if urllib.parse.urlparse(current_url).scheme == "http" and any(k.lower() in sensitive_header_names for k in hop_headers):
+                        raise ValueError("安全门禁拦截：不得通过明文 HTTP 转发凭证请求头")
+                    if resp.status_code in (301, 302, 303):
+                        current_method = "GET"
+                        current_payload = None
                     continue
                 resp.raise_for_status()
                 chunks: list[bytes] = []

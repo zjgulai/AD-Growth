@@ -5,13 +5,15 @@ let latestContentPack = null;
 let latestComplianceVerdict = null;
 
 function switchSub03(tab, btn) {
-  ["matrix", "content", "compliance"].forEach(name => {
+  ["matrix", "content", "compliance", "radar", "voc"].forEach(name => {
     const el = document.getElementById(`sub-03-${name}`);
     if (el) el.style.display = name === tab ? "" : "none";
   });
   document.querySelectorAll("#sub-03-seg .seg-item").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
   if (tab === "compliance") refreshComplianceLogs();
+  if (tab === "radar" && typeof refreshRadarSummary === "function") refreshRadarSummary();
+  if (tab === "voc" && typeof refreshVocSummary === "function") refreshVocSummary();
 }
 
 function openContentFactory(skuCode = "", persona = "", market = "") {
