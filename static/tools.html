@@ -47,6 +47,15 @@
   .eu-fanout label { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
   @media (max-width: 960px) { .conn-grid { grid-template-columns: repeat(2, 1fr); } .calc-out { grid-template-columns: 1fr; } }
   @media (max-width: 640px) { .conn-grid { grid-template-columns: 1fr; } .calc-grid { grid-template-columns: 1fr; } .tools-wrap { padding: 20px 14px 60px; } }
+
+  .mcp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 14px 0; }
+  .mcp-field label { display: block; font-size: 12px; color: var(--ink-muted); margin-bottom: 6px; }
+  .mcp-field select { width: 100%; border: 1px solid var(--hairline-strong); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 9px 10px; font-size: 13px; }
+  .mcp-meta-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 12px; font-size: 12.5px; color: var(--ink-secondary); }
+  .mcp-config-box { background: var(--canvas); border: 1px solid var(--hairline); border-radius: 10px; padding: 12px 14px; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; line-height: 1.6; max-height: 320px; overflow: auto; }
+  .mcp-token-row { display: grid; grid-template-columns: minmax(160px,1fr) minmax(170px,1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--hairline); }
+  .mcp-token-meta { font-size: 12px; color: var(--ink-muted); margin-top: 3px; overflow-wrap: anywhere; }
+  @media (max-width: 900px) { .mcp-grid { grid-template-columns: 1fr; } .mcp-token-row { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -67,6 +76,30 @@
     <div class="field-eyebrow"><span>2026-07 实测定价 · MONID GATEWAY × 直连双轨</span><span>DATA HUB</span></div>
     <h1>跨境数据采集工具选型中心。</h1>
     <p>7 大场景 × 24+ 连接器,全部标注实测单价、共享池配额与防烧钱陷阱。Discover / Inspect 永远 $0;执行受 maxCost 硬锁与双重熔断保护,绝不静默扣费。</p>
+  </section>
+
+
+  <section class="tile-card" id="mcp-hub-card">
+    <div class="tile-hd">
+      <span class="tile-hd-title">EMG-MCP v1.0 多宿主接入与岗位分包生成器</span>
+      <span class="tile-hd-mono" id="mcp-manifest-status">manifest loading…</span>
+    </div>
+    <div class="mcp-grid">
+      <div class="mcp-field"><label>宿主</label><select id="mcp-host" onchange="setMcpHubField('host',this.value)"></select></div>
+      <div class="mcp-field"><label>岗位预设</label><select id="mcp-preset" onchange="setMcpHubField('preset',this.value)"></select></div>
+      <div class="mcp-field"><label>传输方式</label><select id="mcp-transport" onchange="setMcpHubField('transport',this.value)"></select></div>
+    </div>
+    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 51 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
+    <div class="empty-note" id="mcp-domain-note" style="margin-bottom:10px;"></div>
+    <div class="mcp-config-box" id="mcp-config-output">加载配置模板中…</div>
+    <div class="vault-actions" style="margin-top:10px;">
+      <button class="btn-pill outline-blue sm" id="mcp-copy-btn" onclick="copyMcpConfig()">复制配置 JSON</button>
+      <button class="btn-pill outline-blue sm" onclick="testMcpHandshake()">在线测试 /mcp 握手与分包列表</button>
+    </div>
+    <div id="mcp-handshake-result" style="margin-top:10px;" class="empty-note">尚未执行握手自检。</div>
+    <div class="drawer-section-title">Admin · 三角色 MCP Token 加密配置</div>
+    <div class="empty-note">web_vault &gt; env;只显示末 4 位掩码;URL Query Token 永远拒绝。</div>
+    <div id="mcp-token-rows"></div>
   </section>
 
   <section class="tile-card" id="calc-card">
@@ -128,5 +161,6 @@
 </div>
 
 <script src="/static/tools.js"></script>
+<script src="/static/mcp_hub.js"></script>
 </body>
 </html>

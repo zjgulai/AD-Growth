@@ -18,9 +18,11 @@ from ad_growth.decision_engine import (
     schedule_80_20_testing_slots,
 )
 from ad_growth.economics import evaluate_sku_economics_gate
+from ad_growth.causal_store import CausalStore
 from ad_growth.order_reconciler import build_live_l0_health
 from ad_growth.runtime_config import runtime_config
 from ad_growth.storage import AdGrowthStore
+from ad_growth.trigger_hub import synthesize_cross_domain_trigger_hub
 
 
 def _esc(val: Any) -> str:
@@ -288,6 +290,64 @@ def build_weekly_executive_snapshot(
         for m in mismatches[:8]
     )
 
+    try:
+        trigger_hub = synthesize_cross_domain_trigger_hub(store)
+    except Exception as exc:
+        trigger_hub = {"status": "error", "error": f"{type(exc).__name__}: {exc}", "incidents": []}
+    try:
+        rollback_rows = store.list_action_logs("ROLLBACK_REQUIRED", 100)
+    except Exception:
+        rollback_rows = []
+    try:
+        causal_payload, causal_meta = CausalStore(store).load_causal_geo_analysis()
+    except Exception:
+        causal_payload, causal_meta = None, None
+    geo = (causal_payload or {}).get("geo_did") or {}
+    conflict_count = int(trigger_hub.get("strategic_conflict_count") or 0)
+    incident_rows = trigger_hub.get("incidents") or []
+    conflict_preview = "".join(
+        f"<div class='slot-item'><div class='slot-head'><strong>{_esc(str(item.get('title') or 'STRATEGIC_CONFLICT'))}</strong><span class='pill pill-red'>{_esc(str(item.get('severity') or item.get('tier') or 'P1'))}</span></div><div class='sub'>{_esc(str(item.get('evidence') or item.get('description') or item.get('root_cause') or ''))}</div></div>"
+        for item in incident_rows[:3]
+    ) or "<div class='sub'>当前无未仲裁跨域战略冲突。</div>"
+    rollback_preview = "".join(
+        f"<tr><td class='mono-cell'>{_esc(row.get('log_id'))}</td><td>{_esc(row.get('ad_id'))}</td><td>{_esc(row.get('action_type'))}</td><td class='sub'>{_esc(row.get('rollback_reason') or row.get('action_detail') or '')}</td></tr>"
+        for row in rollback_rows[:5]
+    ) or "<tr><td colspan='4' class='sub'>当前无 ROLLBACK_REQUIRED 工单。</td></tr>"
+    inflation = geo.get("attribution_inflation_pct")
+    try:
+        inflation_value = float(inflation) if inflation is not None else None
+    except (TypeError, ValueError):
+        inflation_value = None
+    inflation_label = "未上传 geo-DiD 实验" if inflation_value is None else f"{inflation_value}%"
+    causal_tone = "pill-blue" if inflation_value is None else ("pill-red" if inflation_value > 100 else "pill-green")
+    arbitration_html = f"""
+      <!-- SECTION 4: STRATEGIC CONFLICTS, ROLLBACK LEDGER & CAUSAL SNAPSHOT -->
+      <div class="sec avoid-break" id="sec-arbitration">
+        <div class="sec-hd">
+          <h2>四、跨域战略冲突仲裁 · 21列待回滚账本 · 因果增量快照</h2>
+          <span>Trigger Hub × Action-Log × geo-DiD ｜ 禁止平台归因泡沫直接驱动放量</span>
+        </div>
+        <div class="dual-grid">
+          <div class="cal-panel">
+            <div class="cal-title"><span>⚔️ 跨域战略冲突</span><span class="pill {'pill-red' if conflict_count else 'pill-green'}">{conflict_count} 条</span></div>
+            {conflict_preview}
+          </div>
+          <div class="cal-panel">
+            <div class="cal-title"><span>🧪 geo-DiD 真实增量</span><span class="pill {causal_tone}">泡沫率 {_esc(inflation_label)}</span></div>
+            <div class="kpi-3">
+              <div class="kpi-box"><div class="kpi-k">iROAS</div><div class="kpi-v num">{geo.get('iroas', 'N/A')}</div><div class="kpi-s">真实增量回报</div></div>
+              <div class="kpi-box"><div class="kpi-k">平台 ROAS</div><div class="kpi-v num">{geo.get('weighted_platform_roas', 'N/A')}</div><div class="kpi-s">平台归因口径</div></div>
+              <div class="kpi-box"><div class="kpi-k">实验文件</div><div class="kpi-v num" style="font-size:12px;overflow-wrap:anywhere;">{_esc((causal_meta or {}).get('source_filename') or '未上传')}</div><div class="kpi-s">{_esc((causal_meta or {}).get('uploaded_at') or '')}</div></div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <div style="font-weight:800;font-size:13px;margin-bottom:6px;">↩️ 待回滚账本（最近 5 条 / 共 {len(rollback_rows)} 条）</div>
+          <table><thead><tr><th>Log ID</th><th>广告</th><th>动作</th><th>回滚原因 / 动作摘要</th></tr></thead><tbody>{rollback_preview}</tbody></table>
+        </div>
+      </div>
+"""
+
     # Appendix: Active Parameters & Calibers (Modified items highlighted at top + full ordered registry)
     modified_keys = [item["key"] for item in cfg_payload["schema"] if item["is_modified"]]
     param_rows_html = "".join(
@@ -478,13 +538,14 @@ def build_weekly_executive_snapshot(
 </head>
 <body>
   <div class="toolbar no-print">
-    <div style="font-weight:800;font-size:13px;">📄 Momcozy AD-Growth v3.4 高管战报快照 ({iso_week})</div>
+    <div style="font-weight:800;font-size:13px;">📄 Momcozy AD-Growth v4.7 高管战报快照 ({iso_week})</div>
     <div class="toolbar-links">
       <a href="#sec-kpi">1. 双口径KPI</a>
       <a href="#sec-sku">2. 货盘与80/20排期</a>
       <a href="#sec-tickets">3. G0-G8五段式工单</a>
-      <a href="#sec-category">4. 全品类痛点与空白</a>
-      <a href="#sec-appendix">5. 生效口径与公式附录</a>
+      <a href="#sec-arbitration">4. 战略冲突与因果快照</a>
+      <a href="#sec-category">5. 全品类痛点与空白</a>
+      <a href="#sec-appendix">6. 生效口径与公式附录</a>
     </div>
     <button class="print-btn" onclick="window.print()">🖨️ 打印 / 另存为高管 PDF</button>
   </div>
@@ -494,7 +555,7 @@ def build_weekly_executive_snapshot(
     <div class="cover">
       <div class="cover-top">
         <div>
-          <span class="cover-badge">MOMCOZY AD-GROWTH v3.4 · EXECUTIVE WEEKLY SNAPSHOT · {iso_week}</span>
+          <span class="cover-badge">MOMCOZY AD-GROWTH v4.7 · EXECUTIVE WEEKLY SNAPSHOT · {iso_week}</span>
           <h1>{_esc(report_title)}</h1>
           <div style="font-size:12.5px;color:#cbd5e1;max-width:740px;">{_esc(preset_desc)}</div>
         </div>
@@ -641,10 +702,12 @@ def build_weekly_executive_snapshot(
         </table>
       </div>
 
-      <!-- SECTION 4: WHOLE-CATEGORY PAIN POINTS, 5-BRAND BENCHMARK & LP LEAKS -->
+      {arbitration_html}
+
+      <!-- SECTION 5: WHOLE-CATEGORY PAIN POINTS, 5-BRAND BENCHMARK & LP LEAKS -->
       <div class="sec page-break" id="sec-category">
         <div class="sec-hd">
-          <h2>四、全品类母婴痛点分布（常青赢家加权）· 五大品牌对标 &amp; 落地页红榜</h2>
+          <h2>五、全品类母婴痛点分布（常青赢家加权）· 五大品牌对标 &amp; 落地页红榜</h2>
           <span>Signal_Weight = ln(days_active + 1) × sqrt(variant_count) ｜ 常青赢家门槛 &ge; {params['evergreen_winner_min_days']} 天</span>
         </div>
 
@@ -693,10 +756,10 @@ def build_weekly_executive_snapshot(
         </div>
       </div>
 
-      <!-- SECTION 5: ACTIVE PARAMETERS, CALIBERS & FORMULAS APPENDIX -->
+      <!-- SECTION 6: ACTIVE PARAMETERS, CALIBERS & FORMULAS APPENDIX -->
       <div class="sec page-break" id="sec-appendix">
         <div class="sec-hd">
-          <h2>五、附录：当前生效参数、业务口径与计算公式备忘表</h2>
+          <h2>六、附录：当前生效参数、业务口径与计算公式备忘表</h2>
           <span>当前预设：{_esc(active_preset_name)} ｜ 偏离出厂默认参数：{len(modified_keys)} 项（已黄底高亮）</span>
         </div>
         <div class="callout callout-blue">
@@ -717,7 +780,7 @@ def build_weekly_executive_snapshot(
     </div>
 
     <div class="footer">
-      <span>Generated by Momcozy AD-Growth v3.4 (Right-Brain Intel × Left-Brain AD-Agent Rules)</span>
+      <span>Generated by Momcozy AD-Growth v4.7 (Right-Brain Intel × Left-Brain AD-Agent Rules)</span>
       <span>Preset: {_esc(active_preset_id)} · {generated_at} · Confidential Internal Growth Report</span>
     </div>
   </div>

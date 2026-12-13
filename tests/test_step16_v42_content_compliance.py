@@ -32,9 +32,9 @@ from ad_growth.security import rate_limiter
 from ad_growth.storage import AdGrowthStore
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ADMIN = {"username": "rootadmin", "password": "AdminPass#9982", "role": "admin", "label": "增长负责人"}
-OPERATOR = {"username": "buyer01", "password": "BuyerPass#5521", "role": "operator", "label": "Meta投手"}
-GUEST = {"username": "vipguest", "password": "GuestPass#3310", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
+ADMIN = {"username": "rootadmin", "password": "<test-only-admin-password>", "role": "admin", "label": "增长负责人"}
+OPERATOR = {"username": "buyer01", "password": "<test-only-operator-password>", "role": "operator", "label": "Meta投手"}
+GUEST = {"username": "vipguest", "password": "<test-only-guest-password>", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
 
 
 @pytest.fixture()
@@ -246,7 +246,7 @@ def test_rbac_allows_guest_preview_but_blocks_guest_saving_audit_logs(prod_env, 
 def test_mcp_current_tools_registered_and_v42_tools_functional(tmp_path, monkeypatch):
     st = mk_store(tmp_path / "mcp-v42.duckdb")
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 48
+    assert len(mcp_server.mcp._tool_manager._tools) == 51
 
     pack = json.loads(mcp_server.generate_na_eu_trust_content_pack("M5", "NA", "first_time_expecting"))
     assert pack["compliance_verdict"]["verdict"] == PASS_PRELIMINARY_SCREEN

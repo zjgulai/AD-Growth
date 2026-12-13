@@ -11,6 +11,8 @@ from ad_growth.budget_constitution import parse_t6_pacing_csv
 from ad_growth.causal_router import build_causal_router
 from ad_growth.live_radar_router import build_live_radar_router
 from ad_growth.data_hub_router import build_data_hub_router
+from ad_growth.mcp_auth import authenticate_mcp_request, has_query_token, is_mcp_auth_path
+from ad_growth.mcp_http_router import build_mcp_http_router
 from ad_growth.v4_planning_router import build_v4_planning_router
 from ad_growth.category_streamer import stream_category_steal_events
 from ad_growth.classifier import HighThroughputAdClassifier
@@ -45,6 +47,7 @@ from ad_growth.security import (
     verify_skill_discovery_access,
 )
 from ad_growth.storage import AdGrowthStore
+import mcp_server as mcp_server_module
 
 BASE_DIR = Path(__file__).resolve().parent
 store = AdGrowthStore()
@@ -72,8 +75,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.6-data-hub: Credential Vault, Data Router, Entry-C Radar & Skill Protocol OS",
-    version="4.6.0-data-hub",
+    title="AD-Growth v4.7-mcp-standard: EMG-MCP Streamable HTTP, Credential Vault, Data Router & Skill Protocol OS",
+    version="4.7.0-mcp-standard",
     lifespan=lifespan,
 )
 
@@ -81,6 +84,7 @@ app.include_router(build_v4_planning_router(store))
 app.include_router(build_causal_router(store))
 app.include_router(build_live_radar_router(store))
 app.include_router(build_data_hub_router(store))
+app.include_router(build_mcp_http_router(mcp_server_module.compose_local_mcp(store=store, classifier=classifier, enricher=enricher, notifier=notifier), store))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -112,34 +116,47 @@ HEAVY_POST_PREFIXES = (
 )
 
 
-@app.middleware("http")
-async def prod_security_middleware(request: Request, call_next):
-    path = request.url.path
-
-    if is_auth_enabled() and path not in AUTH_WHITELIST_PATHS:
-        skill_discovery_path = path == "/api/v4/skill-manifest" or path.startswith("/skills/")
-        if not (skill_discovery_path and verify_skill_discovery_access(request)):
-            user = get_current_user(request)
-            if user is None:
-                if path.startswith("/api/") or skill_discovery_path:
-                    return JSONResponse({"error": "Authentication required"}, status_code=401)
-                return RedirectResponse("/login", status_code=302)
-            if not check_route_authorization(request.method, path, user["role"]):
-                return JSONResponse(
-                    {"error": f"Role '{user['role']}' is not authorized for {request.method} {path}"},
-                    status_code=403,
-                )
-
-    if request.method.upper() == "POST" and any(path.startswith(pref) for pref in HEAVY_POST_PREFIXES):
-        client_ip = extract_client_ip(request)
-        if not rate_limiter.allow(f"heavy:{client_ip}", max_requests=12, window_sec=60):
-            return JSONResponse({"error": "Rate limit exceeded (12 requests/minute)"}, status_code=429)
-
-    response = await call_next(request)
+def _with_security_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
+
+
+@app.middleware("http")
+async def prod_security_middleware(request: Request, call_next):
+    path = request.url.path
+
+    mcp_auth_path = is_mcp_auth_path(path)
+    if mcp_auth_path and has_query_token(request):
+        return _with_security_headers(JSONResponse({"error": "Query-string MCP tokens are forbidden; use Authorization Bearer"}, status_code=401))
+
+    if is_auth_enabled() and path not in AUTH_WHITELIST_PATHS:
+        skill_discovery_path = path == "/api/v4/skill-manifest" or path.startswith("/skills/")
+        if mcp_auth_path:
+            principal = authenticate_mcp_request(request, store)
+            if principal is None:
+                return _with_security_headers(JSONResponse({"error": "Authentication required"}, status_code=401))
+            request.state.mcp_principal = principal
+        elif not (skill_discovery_path and verify_skill_discovery_access(request)):
+            user = get_current_user(request)
+            if user is None:
+                if path.startswith("/api/") or skill_discovery_path:
+                    return _with_security_headers(JSONResponse({"error": "Authentication required"}, status_code=401))
+                return _with_security_headers(RedirectResponse("/login", status_code=302))
+            if not check_route_authorization(request.method, path, user["role"]):
+                return _with_security_headers(JSONResponse(
+                    {"error": f"Role '{user['role']}' is not authorized for {request.method} {path}"},
+                    status_code=403,
+                ))
+
+    if request.method.upper() == "POST" and any(path.startswith(pref) for pref in HEAVY_POST_PREFIXES):
+        client_ip = extract_client_ip(request)
+        if not rate_limiter.allow(f"heavy:{client_ip}", max_requests=12, window_sec=60):
+            return _with_security_headers(JSONResponse({"error": "Rate limit exceeded (12 requests/minute)"}, status_code=429))
+
+    response = await call_next(request)
+    return _with_security_headers(response)
 
 
 # ==============================================================================
@@ -147,7 +164,7 @@ async def prod_security_middleware(request: Request, call_next):
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.6.0-data-hub", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.7.0-mcp-standard", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")
@@ -812,5 +829,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v4.4 Causal OS running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v4.7 EMG-MCP running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)

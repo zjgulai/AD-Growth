@@ -1,156 +1,174 @@
-# AD-Growth v4.6.0-data-hub: Credential Vault, Executable Data Router & /tools OS
+# AD-Growth v4.7.0-mcp-standard
 
-> Built for Momcozy growth and creative teams. Benchmark matrix: Momcozy vs Eufy, Elvie, Medela, and Spectra.
+> Momcozy dual-brain growth and data-routing OS. Benchmark matrix: Momcozy vs Eufy, Elvie, Medela, and Spectra.
 
-AD-Growth combines market-facing maternal ad intelligence with AD-Agent-style operating discipline: a five-workspace Apple Gallery × Lapis decision interface, slide-over inspector, drag-and-drop bilingual Meta Ads Manager CSV ingestion, currency and summary-row reconciliation, By-Day aggregation with peak CTR recovery, longevity-weighted 16-dimension creative analysis, FFmpeg multimodal enrichment, landing-page leak auditing, SKU margin and inventory gates, C1-C23 dual-caliber economics, G0-G8 diagnostics, TCPL 80/20 testing slots, eight-gate five-part action tickets, knowledge staging, real-time SSE category streaming, Feishu/DingTalk alerts, a local FastAPI war-room, a Cron/GitHub Actions daily patrol runner, and 48 FastMCP tools.
+AD-Growth combines maternal ad intelligence, budget governance, causal evidence, compliance review, and cost-controlled data acquisition in one FastAPI/DuckDB application. v4.7 productizes the local FastMCP registry as a secure remote MCP service for Sage, LobsterAI, Cursor, and Claude Code.
 
-v3.2 centralizes runtime thresholds, channel redlines, TCPL rules, G0-G8 gates, right-brain intelligence parameters, and the six-SKU maternal economics matrix in `ad_growth/runtime_config.py` with DuckDB persistence and cross-process hot reload. v3.3 adds three built-in maternal operating presets (`daily_steady`, `peak_promo_scale`, `tiktok_profit_defense`), custom preset CRUD, and a preset card wall in the configuration center. Built-in presets switch scalar operating thresholds without overwriting live SKU inventory/AOV data; custom presets can optionally freeze a six-SKU snapshot. v3.4 adds a zero-CDN executive weekly snapshot exporter. v3.6 adds real Shopify/Amazon third-party order reconciliation into the L0 G2 gate: multi-line orders are deduplicated, cancelled/refunded rows stripped, EN/ZH CSVs decoded, currency normalized with live FX, Meta-UTM scope auto-detected, and discrepancy beyond the runtime threshold triggers P0-HALT across web, report, and MCP. v3.7 adds `daily_patrol.py` and `.github/workflows/daily_patrol.yml`: a five-stage unattended patrol that syncs a temporary scenario preset, refreshes right-brain competitor intelligence, imports Meta CSVs, reconciles Shopify/Amazon orders into the L0 G2 gate, exports the executive HTML snapshot plus `patrol_summary.json`, and pushes signed dual-brain Feishu/DingTalk cards. Exit code 2 is reserved for `--fail-on-p0-halt`; validation and execution failures return 1. v3.8 replaces the dark neon control-room presentation with a light Apple Hardware Gallery × Lapis Pigment decision system: five workspaces run from morning decisions through reconciliation, category intelligence, inventory planning, and parameter governance, while preserving the split frontend architecture, unmeasured-metric contract, XSS-safe rendering, dynamic evergreen thresholds, and matte dark mode. v4.0 adds NA/EU budget constitution, exact largest-remainder allocation, a hard-isolated 12% mobility reserve, VAT-aware three-step TCPL calibration, evidence-gated LTV credit, T6 pace/ROI anomaly monitoring, Meta naming/UTM preflight, and six human-applied automated-rule specifications inside the preserved five-step Gallery navigation. v4.1 adds batch-history trend chips, a 21-column Action-Log rollback ledger, real T6 CSV ingestion, cloud GitHub draft-PR staging, and a Cmd+K command palette. v4.2 adds a deterministic six-SKU TrustBrief fact base, NA/EU persona-specific content generation, Amazon Listing/PDP 6-8s persuasion chains, four independent P0 compliance veto gates, DuckDB audit persistence, KB staging veto enforcement, and three additional MCP tools. v4.3 adds Bayesian Amazon search-term routing, A10 cannibalization downshift, creator NetCVR refund/coupon-leak detox, compliant influencer briefs, SKU S/A/B/C health grading, and honest velocity-only degradation when cost or inventory fields are missing. v4.4 adds geo-DiD true-incrementality evidence, Hill marginal-ROAS budget reallocation, T4 audience freshness locks, click-fraud/listing-hijack defense, and a cross-domain Trigger Hub for deduplicated incident routing and strategic-conflict arbitration. v4.5 adds Entry-C two-stage micro-cost competitor radar, one-shoot 6s/15s/30s multi-cut topology, competitor 1-2 star VoC counter-packs with inventory rerouting, competitor-trademark anti-disparagement vetoes, and an authenticated remote SKILL.md protocol for agent mounting. v4.6 adds an encrypted Web Credential Vault, zero-echo role-masked provider key operations, a budget-fused executable data router, Monid $0 YouTube/Reddit VoC ingestion, transparent EU multi-country cost fanout, and a standalone /tools connector navigator. v3.5 adds the cross-repo AD-Agent staging bridge: `.env` or explicit MCP parameters resolve a local AD-Agent repository, cards are written only inside `staging/`, local 9-field/3-section/50MB prechecks fail closed, `.md` + `.graph.json` + `.manifest.json` artifacts are emitted idempotently, and `AD-Agent/src/kb_audit.py` can be executed with the AD-Agent virtualenv for external audit evidence. Direct writes to `cards/` and traversal are blocked. The web configuration center and the 48-tool MCP server read active values directly; valid edits in either process apply without restart while preserving the v3.1 safety contract for unmeasured funnel metrics, CSV size limits, mixed-currency rejection, and learning-lock/L4 priority ordering.
+## v4.7 EMG-MCP standard
 
+1. **Canonical production URL**: `https://aigc.sagegogo.com/mcp` (`product_slug: ad_growth`, display name `AD-Growth 双脑增长与数据枢纽`).
+2. **Hard domain separation**: `aigc.sagegogo.com/mcp` is the 投放诊断/雷达/合规/数据路由引擎; `https://ad.sagegogo.com/mcp/` is the separate AD-Agent advertising knowledge-base retrieval service. Do not mix or overwrite either endpoint.
+3. **51 tools**: the existing 48 tools plus `list_available_mcp_toolsets`, `get_mcp_job_status`, and `cancel_mcp_job`. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
+4. **Six job toolsets**: clients can reduce context exposure with `?toolsets=` or `X-MCP-Toolsets`; the three core meta/job tools remain visible in every explicit bundle.
+5. **Three-role RBAC**: `guest`, `operator`, and `admin` tokens are independent operational credentials. They are never mixed into the eight external provider keys in the Web Credential Vault.
+6. **Dual transport**: production uses in-process Streamable HTTP `/mcp`; workstations can use a zero-local-DuckDB stdio thin proxy or the local offline stdio server.
+7. **Async heavy-job handoff**: seven heavy tools use bounded synchronous execution. The default wait budget is 45 seconds; timeout returns `ACCEPTED_ASYNC_RUNNING` plus a `job_id` while the shielded task continues in the background.
+8. **Resources and prompts**: six zero-secret `adgrowth://` resources and four SOP prompts are exposed through both HTTP MCP and the local FastMCP composition root.
 
+## Toolsets
 
-## v4.6 data-hub and credential-vault loop
+| Toolset | Count | Primary user | Scope |
+|---|---:|---|---|
+| `core` | 10 | every host | toolset discovery, async jobs, runtime read models, L0 reconciliation status |
+| `meta_ops` | 10 | Meta buyer | Meta CSV import, G0-G8, TCPL, budget constitution, action ledger |
+| `creative_compliance` | 9 | creative/compliance | competitor creative analysis, multimodal enrichment, LP mismatch, content packs |
+| `omnichannel` | 5 | Amazon/creator operator | Amazon PPC, creator detox, SKU health, profit/inventory gates |
+| `causal_defense` | 4 | growth director | geo-DiD, Hill marginal ROAS, T4/fraud defense, executive snapshot |
+| `data_hub_admin` | 13 | data/admin | Entry-C radar, data router, VoC ingest, runtime mutation, notification, AD-Agent bridge |
+| **Total** | **51** |  |  |
 
-v4.6 turns third-party data acquisition into a zero-trust, budget-capped operating surface while preserving deterministic replay fallback:
+Use `list_available_mcp_toolsets` for the machine-readable exact mapping. Explicit bundles always keep `list_available_mcp_toolsets`, `get_mcp_job_status`, and `cancel_mcp_job` visible.
 
-1. **Web Credential Vault**: `ad_growth/credential_vault.py` encrypts eight provider keys before DuckDB persistence with the `enc:v1:<nonce>:<ciphertext>:<hmac>` envelope, resolves runtime priority `web_vault > env > empty`, and never returns plaintext through HTTP, MCP, SKILL.md, logs, or frontend state.
-2. **Role-tiered operations**: Admin can save, verify, and clear keys with at most a last-four mask; Operator and Guest receive readiness state only. Verify probes are hard-pinned to official HTTPS provider endpoints and never accept user-supplied URLs.
-3. **Hot reload boundary**: Entry-B Apify, Entry-C ScrapeCreators/TikHub, Data Hub providers, and classifier/multimodal LLM proxy clients resolve keys at call time, so web saves apply without container restart and clearing restores env fallback immediately.
-4. **Executable data router**: `data_router.py` implements Discover → Inspect → Run with cache-first zero-cost replay, maxCost `$0` hard lock, shared-pool quota accounting, per-run and daily budget circuit breakers, and transparent DE/GB/FR multi-country cost multiplication.
-5. **Monid `$0` social VoC**: YouTube review-video transcripts and Reddit maternal threads flow through PII redaction, six failure clusters, inventory-safe SKU rerouting, and the four P0 compliance gates into three-duration counter-creative packs.
-6. **Dual frontend surfaces**: `05 → 数据源路由与密钥保险箱` embeds provider cards, policy controls, quota KPIs, and the VoC console; `/tools` adds the standalone cost calculator, connector filters, EU fanout Inspect drawer, copyable MCP/CLI snippets, and Admin key configuration.
-7. **Machine protocol**: `data_hub_mcp_tools.py` adds five read/execute tools including zero-echo `list_provider_credentials_readiness`, bringing the registry from 43 to exactly 48 tools while SKILL.md carries the same budget and no-secret discipline.
+## Async job contract
 
-## v4.5 live-radar decision-support loop
+Heavy tools: `run_entry_c_micro_cent_radar`, `execute_budget_guarded_data_collection`, `ingest_free_youtube_reddit_voc_to_counter_pack`, `ingest_and_analyze_ads`, `enrich_video_or_image_ad`, `export_weekly_executive_snapshot`, and `mine_competitor_negative_reviews_to_counter_pack`.
 
-v4.5 turns competitor reconnaissance into a cost-honest and compliance-safe counter-creative loop while keeping every action read-only:
+1. Default wait budget: `45.0` seconds.
+2. `X-MCP-Prefer-Async: true` forces immediate async acceptance.
+3. `X-MCP-Wait-Budget-Sec` is clamped to `[0.0, 50.0]`.
+4. Timeout returns `isError=false` with `status=ACCEPTED_ASYNC_RUNNING`, `job_id`, and polling instructions.
+5. Poll with `get_mcp_job_status(job_id, wait_up_to_sec=15.0)`. This tool is `readOnlyHint=true` so hosts can silently long-poll.
+6. Cancel with `cancel_mcp_job(job_id)` as `operator` or higher. Cancellation is idempotent.
+7. At most four heavy jobs may run concurrently. Excess calls return `ERR_MCP_JOB_QUEUE_FULL`.
+8. Job output is owner-role isolated. Lower roles cannot read higher-role results.
 
-1. **Entry-C two-stage radar**: `ad_growth/live_radar.py` scans lightweight metadata first, deep-dives only evergreen winners, identifies public co-branded creators, and separates production-equivalent data API cost, measured provider metadata traffic, and estimated LLM token cost in `cost_receipt`.
-2. **SSRF-safe provider adapters**: ScrapeCreators `/v1/facebook/adLibrary/search/ads` and TikHub `/api/v1/tiktok/ads/search_ads` are optional live providers with documented pagination and exact response mapping; missing keys, provider failure, or `provider=replay` use the deterministic replay set and mark `provider_used=deterministic_replay`. Real outbound URLs, winner media enrichment, and live landing-page retrieval pass through public-URL, per-hop redirect, and credential-header containment gates.
-3. **One-shoot multi-cut topology**: `ad_growth/multi_cut_topology.py` clusters sibling 6s/15s/30s cuts and 9:16/1:1/4:5 placements, then emits a one-set three-duration production pack whose hooks stay within 12 English words and two benefit points.
-4. **Competitor VoC直通车**: `ad_growth/voc_miner.py` parses bilingual 1-2 star review CSVs, redacts PII, extracts concise verbatim evidence, maps six failure clusters, reroutes low-inventory primary SKUs to safe fallbacks, and attaches three-duration scripts plus Amazon 6-8s step 3/4 objection neutralizers.
-5. **Trademark-safe compliance**: direct competitor trademark disparagement is a hard `BLOCKED_VETO`; category-level pain comparison remains permitted. All generated cuts remain decision support and require human final review.
-6. **Remote SKILL.md protocol**: `/skills/momcozy-ad-growth/SKILL.md`, four workflow SOPs, and `/api/v4/skill-manifest` expose the active preset, live runtime context, and exactly 43 MCP tools. Machine discovery accepts session cookies, `X-Skill-Token`, or bearer tokens in headers only; query tokens and secret leakage are rejected.
-7. **Frontend and access containment**: `03 品类情报` gains Entry-C radar/topology and VoC secondary panels, `.nav-right` gains a non-navigation `SKILL.md` pill, upload/scan/reset writes are operator/admin heavy POSTs, and MCP expands from 39 to exactly 43 tools.
+## Client configuration
 
-## v4.4 causal-os decision-support loop
+### Remote Streamable HTTP
 
-v4.4 turns channel evidence into causal and conflict-aware operating decisions while keeping every action read-only:
+```json
+{
+  "mcpServers": {
+    "ad-growth": {
+      "url": "https://aigc.sagegogo.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${AD_GROWTH_MCP_TOKEN}",
+        "X-MCP-Toolsets": "core,meta_ops",
+        "X-Sage-Actor": "${SAGE_ACTOR}",
+        "X-Sage-Workspace": "${SAGE_WORKSPACE}"
+      }
+    }
+  }
+}
+```
 
-1. **geo-DiD truth gate**: `ad_growth/causal_incrementality.py` strips contaminated or non-parallel geo pairs, exposes platform-attribution inflation, refuses to fabricate confidence below three valid pairs, and blocks scaling when brand-keyword crowding-out or organic cannibalization is present.
-2. **Hill marginal allocation**: analytic marginal ROAS reallocates only the regular 88% budget matrix. Total budget is unchanged, every channel stays inside ±20%, and the 12% mobility reserve remains untouched.
-3. **T4 and B7 defense**: `ad_growth/audience_defense.py` separates RFM operations from LTV strategy, hard-blocks exclusion packs stale for four or more days, freezes stale positive packs, detects the three click-fraud signatures, and routes unauthorized listing hijackers to brand/legal review.
-4. **Cross-domain Trigger Hub**: `ad_growth/trigger_hub.py` scans nine engines, folds duplicate symptoms by root cause, orders incidents by compliance, safety/tracking/defense, inventory/margin, then growth, and emits strategic-conflict cards with explicit winning rules.
-5. **Modular access**: snapshots persist through `causal_store.py`, orchestration stays in `causal_service.py`, HTTP uses a compact `APIRouter`, and MCP expands from 35 to exactly 39 tools. Upload/reset endpoints require operator/admin roles; summaries remain guest-readable.
-6. **Frontend containment**: `01 今日决策` gains three secondary segments and `02 诊断与对账` gains the T4/anti-fraud radar through `static/causal_os.js`; the top navigation remains exactly five items and the zero-gradient split-frontend contract remains binding.
+### stdio remote thin proxy
 
-## v4.3-omnichannel decision-support loop
+The proxy does not import or open the local DuckDB database. It forwards newline-delimited JSON-RPC to the canonical remote URL.
 
-v4.3 connects Amazon PPC, TikTok/affiliate creators, and SKU economics while keeping every recommendation read-only:
+```json
+{
+  "mcpServers": {
+    "ad-growth": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["/absolute/path/to/AD-Growth/mcp_server.py", "--remote", "https://aigc.sagegogo.com/mcp", "--toolsets", "core,meta_ops"],
+      "env": { "AD_GROWTH_MCP_TOKEN": "${AD_GROWTH_MCP_TOKEN}" }
+    }
+  }
+}
+```
 
-1. **Amazon search terms**: `ad_growth/amazon_ppc.py` parses bilingual Search Term Reports, protects low-click high-AOV terms with Bayesian `kappa=20`, routes terms into harvest/expand/negative/observe layers, caps every bid experiment at ±15%, and exposes A10 organic-Top3 cannibalization downshift plus a 3.2x external-traffic planning weight.
-2. **Creator detox**: `ad_growth/creator_affiliate.py` computes `NetCVR = CVR × (1 - RFR)`, strips EU VAT before retained contribution, detects deterministic coupon leakage, routes creators into whitelist/watch/detox tiers, caps Spark adjustments at +10%, and generates NA/EU compliant influencer briefs screened by the existing four-gate compliance engine.
-3. **SKU health**: `ad_growth/sku_health.py` uses fixed velocity/margin/inventory/reputation weights for S/A/B/C grading. Net margin below 5% or TikTok channel margin below 20% yields `FORBID_PRICE_CUT_USE_GWP`. Missing COGS or inventory fields trigger `DEGRADED_VELOCITY_ONLY`; AD-Growth never fabricates net margin from defaults.
-4. **Access and containment**: upload/reset endpoints are operator/admin writes with `.csv` and 10MB validation; summaries and influencer brief generation remain guest-readable. Panels live inside existing secondary segments in `02 诊断与对账` and `04 货盘与排期`, implemented through split `static/omnichannel.js`; the top navigation remains exactly five items.
-5. **Agent access**: MCP expands from 31 to exactly 35 tools with `analyze_amazon_search_terms_csv`, `evaluate_creator_affiliate_detox_csv`, `scan_sku_health_sabc_with_degradation`, and `generate_compliant_influencer_brief`.
+### Local offline stdio
 
-## v4.2-content trust and compliance loop
+```json
+{
+  "mcpServers": {
+    "ad-growth": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["/absolute/path/to/AD-Growth/mcp_server.py", "--toolsets", "core,meta_ops"]
+    }
+  }
+}
+```
 
-v4.2 expands the user base from performance buyers to creative editors, Amazon operators, and legal/compliance reviewers while preserving the five-step top navigation:
+The `/tools` page includes the EMG-MCP host/config generator, live handshake self-test, and admin-only encrypted MCP token rotation.
 
-1. **TrustBrief fact base**: `ad_growth/content_factory.py` binds the six SKUs to deterministic objective facts. Unknown numeric parameters are omitted rather than invented. NA copy uses FDA-registered/FDA-cleared context, IBCLC-informed support, FTC disclosure, and eligible insurance self-check language; EU copy uses CE/MDR positioning, LFGB/BPA-free language, VAT-transparent pricing, localized disclosure, and no US insurance mechanism.
-2. **Content factory**: `/api/v4/content/generate` creates a TrustBrief, three TikTok 3s hooks, four-dimensional ad copy, visual do-not-shoot guidance, and an Amazon Listing/PDP 6-8s persuasion chain. Hooks are hard-capped at 12 English words and two benefit tags. The three maternal personas (`first_time_expecting`, `second_time_working`, `gift_buyer`) produce distinct chains and bullets.
-3. **Four independent veto gates**: `/api/v4/compliance/audit` runs G1 fact anchoring, G2 brand tone/privacy, G3 FTC/GDPR disclosure and EU green-claim evidence, and G4 medical/infant escalation. A blocked gate cannot be offset by persuasive quality. Infant or newborn camera presence always requires human final review.
-4. **Audit persistence and KB fail-close**: guest users may preview audits but cannot save them; operator/admin `save_audit` or `save_log` writes DuckDB `compliance_audit_logs`. `BLOCKED_VETO` knowledge cards never enter `staging/` and never reach a cloud draft PR.
-5. **Workbench containment**: the new content factory and auditor live in secondary Lapis segments inside `03 品类情报`, implemented through split `static/content_compliance.js`; Cmd+K exposes the content factory, compliance auditor, and Listing generation actions.
+## Security contract
 
-## v4.1-workbench team operating loop
+1. `AUTH_ENABLED=true` protects `/mcp`, `/api/v4/mcp-manifest`, `/api/v4/mcp-tokens`, and `/.well-known/mcp.json`.
+2. Accepted credentials are the signed browser session cookie, `Authorization: Bearer <token>`, or `X-MCP-Token`.
+3. `?token=` and `?access_token=` are always rejected with 401.
+4. MCP role tokens are stored only as `enc:v1` ciphertext in `mcp_role_tokens`; GET returns at most a masked preview to admin.
+5. Tools, resources, prompts, manifests, logs, and errors must not contain plaintext or masked provider/MCP secrets.
+6. MCP access is decision support only. It does not authorize autonomous ad-account writes or publishing.
 
-v4.1 deepens the production workbench without changing the five-step Gallery navigation or the v4.0-prod security boundary:
+## v4.6 data-hub foundation retained in v4.7
 
-1. **Meta batch history**: every successful Meta CSV import writes a capped DuckDB batch snapshot. `/api/v4/history-batches` returns the latest twelve batches plus exact latest-batch-vs-previous-batch deltas for Exec ROAS, CEO Halo MER, CEO full CAC, and LPV rate.
-2. **21-column Action-Log**: operators can mark each five-part ticket as executed. AD-Growth stores actor, baseline spend/CPA/ROAS, single-variable action, and review state in a strict 21-column ledger. New Meta evidence automatically marks CPA `+20%` or ROAS `-20%` degradation as `ROLLBACK_REQUIRED`; the header exposes a red rollback pill and the ledger exports UTF-8-BOM CSV.
-3. **Real T6 ingestion**: `POST /api/v4/t6-upload-csv` accepts UTF-8-BOM/GB18030 Chinese or English pacing CSVs under 10MB. Runtime priority is uploaded T6 CSV, then Meta-derived tracks, then an explicitly labeled demo baseline.
-4. **Cloud AD-Agent review bridge**: card delivery prefers a local AD-Agent repository, then a GitHub draft PR into `staging/ad-growth/` when `AD_AGENT_GITHUB_TOKEN` and `AD_AGENT_GITHUB_REPO` are configured, then local fallback staging. Direct `cards/` writes remain hard-blocked.
-5. **Cmd+K command palette**: `static/cmdk.js` indexes the five workspaces, secondary tabs, six SKUs, the live parameter schema, operating presets, and high-frequency CSV/report actions with ArrowUp/ArrowDown/Enter/Escape keyboard control.
+1. The encrypted Web Credential Vault encrypts eight external provider keys at rest and resolves runtime priority `web_vault > env > empty`.
+2. The executable data router performs `$0` discover/inspect before any paid run, enforces max-cost, shared-pool, per-run, and daily circuit breakers, and uses cache-first zero-cost replay.
+3. `/tools` remains the standalone connector navigator with cost comparison, EU fanout estimation, Inspect drawer, credential controls, and the new MCP configurator.
+4. Entry-C radar scans cheap metadata first and deep-dives only evergreen winners. YouTube/Reddit VoC ingestion can use the Monid SFT zero-cost shared pool when configured.
+
+## Daily patrol and executive report
+
+Run one unattended patrol without sending webhook traffic:
+
+```bash
+python daily_patrol.py \
+  --source entry_c_radar \
+  --source-target eufy.com \
+  --meta-csv data/sample_meta_ads_manager_en.csv \
+  --orders-csv data/sample_shopify_orders_healthy.csv \
+  --dry-run
+```
+
+`--source` accepts `seed_csv`, `csv_file`, `apify_live`, or `entry_c_radar`. Every patrol purges expired Markdown cache entries according to the data-hub TTL and records `expired_md_cache_purged` in the summary. Exit codes remain `0` success, `1` fatal validation/execution error, and `2` completed patrol with active L0 P0-HALT when `--fail-on-p0-halt` is set.
+
+The executive HTML/PDF snapshot now includes a strategic-conflict, rollback-ledger, and geo-DiD causal snapshot section in addition to the dual-caliber KPI, SKU gate, action-ticket, category intelligence, and formula appendix sections.
 
 ## Quickstart
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e .
+# equivalent dependency-only path for Docker/CI: pip install -r requirements.txt
 cp .env.example .env
 pytest
 python app.py
 ```
 
-Open <http://127.0.0.1:8000>. The project works without an LLM key through a deterministic maternal-domain engine. Add `PROXY_BASE_URL` and `PROXY_API_KEY` to `.env` for live multimodal and classifier inference.
+Open <http://127.0.0.1:8000>. The project works without an LLM key through deterministic replay and deterministic maternal-domain engines. Add `PROXY_BASE_URL` and `PROXY_API_KEY` for live inference.
 
 ## Repository map
 
 ```text
-ad_growth/                 core engine package
-app.py                     FastAPI war-room server
-mcp_server.py              FastMCP server
-daily_patrol.py            unattended 5-stage daily patrol CLI
-static/index.html          split Gallery/workbench HTML shell
-static/warroom.js           core decision workspace logic
-static/v4.js                v4/v4.1 operations panels
-static/content_compliance.js v4.2 content factory and compliance auditor
-static/omnichannel.js     v4.3 omnichannel panels
-static/causal_os.js          v4.4 causal, defense and trigger-hub panels
-static/live_radar.js         v4.5 Entry-C radar, VoC and skill-protocol panels
-static/data_hub.js           v4.6 embedded credential vault and data-router console
-static/tools.js              v4.6 standalone /tools navigator and Inspect drawer
-static/cmdk.js              Cmd+K command palette
-data/maternal_5brands_seed.csv
-docs/                      spec, tickets, ADRs, executive deck
-tests/                     regression, v3 dual-brain, Meta CSV, runtime-config, scenario-preset, report-exporter and cross-repo bridge, L0 order-reconciliation, daily-patrol, production-security, v4.1 workbench, v4.2 content-compliance, v4.3 omnichannel and v4.4 causal-os, v4.5 live-radar and v4.6 data-hub contract tests
+ad_growth/mcp_catalog_meta.py       51-tool metadata, toolsets, resources, prompts, host templates
+ad_growth/mcp_http_router.py        in-process Streamable HTTP JSON-RPC/SSE gateway
+ad_growth/mcp_auth.py               three-role encrypted MCP token vault and request authentication
+ad_growth/mcp_jobs.py               bounded async handoff registry with role isolation
+ad_growth/mcp_proxy.py              zero-local-DuckDB stdio remote thin proxy
+ad_growth/mcp_core_ops_tools.py     core + meta_ops tool registration
+ad_growth/mcp_intel_admin_tools.py  intelligence/compliance/admin tool registration
+mcp_server.py                       <=200-line dual-mode FastMCP composition root
+static/tools.html + tools.js         connector navigator
+static/mcp_hub.js                    EMG-MCP host/config generator
+daily_patrol.py                     unattended patrol CLI
+docs/MCP_STANDARD_v1.md             formal EMG-MCP v1.0 protocol specification
 ```
 
-
-## Daily patrol
-
-Run one full unattended patrol without sending webhook traffic:
-
-```bash
-python daily_patrol.py \
-  --meta-csv data/sample_meta_ads_manager_en.csv \
-  --orders-csv data/sample_shopify_orders_healthy.csv \
-  --dry-run
-```
-
-Useful flags: `--source seed_csv|csv_file|apify_live`, `--preset daily_steady|peak_promo_scale|tiktok_profit_defense` (temporary for that patrol), `--fail-on-p0-halt`, `--skip-notify`, `--report-path`, and `--json-summary-out`. Exit codes are `0` success, `1` fatal validation/execution error, and `2` completed patrol with active L0 P0-HALT when `--fail-on-p0-halt` is set. `.github/workflows/daily_patrol.yml` runs daily at 09:00 Beijing Time and uploads report artifacts for 30 days.
-
-## MCP configuration
-
-```json
-{
-  "mcpServers": {
-    "momcozy-ad-growth": {
-      "command": "python",
-      "args": ["/absolute/path/to/AD-Growth/mcp_server.py"]
-    }
-  }
-}
-```
-
-## Security
-
-Never commit API keys or webhook secrets. `.env` is ignored by Git.
-
-## Tencent Cloud Docker production quickstart (v4.6 data-hub on v4.0-prod base)
-
-Private-by-default deployment for the internal team plus invited guests. Auth is **off** in local development (all historical tests pass unchanged) and forced **on** in production.
+## Tencent Cloud Docker production quickstart
 
 ```bash
 cp .env.prod.example .env.prod
-openssl rand -hex 32   # paste into SESSION_SECRET, then edit accounts in AUTH_USERS_JSON
-mkdir -p runtime_data && chown -R 10001:10001 runtime_data   # bind mount must be writable by the in-container non-root user
-docker compose --env-file .env.prod up -d --build ad-growth   # host-nginx mode: binds 127.0.0.1:8100 only
+openssl rand -hex 32   # paste into SESSION_SECRET; generate separate MCP role tokens
+mkdir -p runtime_data && chown -R 10001:10001 runtime_data
+docker compose --env-file .env.prod up -d --build ad-growth
 curl -s http://127.0.0.1:8100/healthz
 ```
 
-Two edge modes: host-nginx (default; the container publishes loopback only and the host nginx terminates TLS) and standalone Caddy (`--profile caddy-edge`, binds 80/443 with automatic HTTPS when nothing else owns those ports). Either way the app always runs `uvicorn --workers 1` (embedded DuckDB write safety, ADR-008) as a non-root user.
+The default production topology is host-nginx mode: Docker publishes `127.0.0.1:8100` only, and host nginx terminates TLS for `aigc.sagegogo.com`. `/mcp` must disable proxy buffering and use a long read timeout. The app always runs one Uvicorn worker because embedded DuckDB is single-writer.
 
-Production acceptance checklist: (1) incognito `/` redirects to the `/login` gallery page and `/api/runtime-config` returns 401; (2) guest login reads the full workspace but writes return 403; (3) `/api/inspect-media` rejects `/etc/passwd` and `http://169.254.0.23/latest/meta-data/` with 400; (4) schedule `deploy/backup_duckdb.sh` in the host crontab for daily DuckDB snapshots (14-day retention).
+Production acceptance checklist: `/healthz` reports `4.7.0-mcp-standard`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 51 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.

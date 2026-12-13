@@ -186,9 +186,9 @@ def test_trigger_hub_deduplicates_root_causes_orders_priorities_and_flags_confli
     assert hub["auto_write_allowed"] is False
 
 
-ADMIN = {"username": "rootadmin", "password": "AdminPass#9982", "role": "admin", "label": "增长负责人"}
-OPERATOR = {"username": "buyer01", "password": "BuyerPass#5521", "role": "operator", "label": "Meta投手"}
-GUEST = {"username": "vipguest", "password": "GuestPass#3310", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
+ADMIN = {"username": "rootadmin", "password": "<test-only-admin-password>", "role": "admin", "label": "增长负责人"}
+OPERATOR = {"username": "buyer01", "password": "<test-only-operator-password>", "role": "operator", "label": "Meta投手"}
+GUEST = {"username": "vipguest", "password": "<test-only-guest-password>", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
 
 
 @pytest.fixture()
@@ -244,7 +244,7 @@ def test_rbac_guest_readonly_vs_operator_uploads_and_10mb_csv_guard(prod_env, tm
 def test_mcp_39_tools_registered_and_v44_tools_functional(tmp_path, monkeypatch):
     st = AdGrowthStore(str(tmp_path / "mcp-v44.duckdb"))
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 48
+    assert len(mcp_server.mcp._tool_manager._tools) == 51
     assert "reset" in inspect.signature(mcp_server.evaluate_geo_did_incrementality_csv).parameters
     assert "reset" in inspect.signature(mcp_server.audit_t4_audience_freshness_and_click_fraud).parameters
 
