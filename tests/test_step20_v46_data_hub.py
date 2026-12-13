@@ -360,7 +360,7 @@ def test_kander_line_limits_live_radar_under_390_and_impeccable_contracts():
     tools_js = (REPO_ROOT / "static" / "tools.js").read_text(encoding="utf-8")
     data_hub_js = (REPO_ROOT / "static" / "data_hub.js").read_text(encoding="utf-8")
     assert "me.user.role" in tools_js
-    assert "/api/v4/credentials" in tools_js and "/api/v4/credentials" in data_hub_js
+    assert "/api/v4/credentials" in tools_js and "/api/v4/credentials" in data_hub_js and 'type="password" autocomplete="new-password"' in tools_js and 'type="password" autocomplete="new-password"' in data_hub_js
     assert "eu_countries" in tools_js
     tools_html = (REPO_ROOT / "static" / "tools.html").read_text(encoding="utf-8")
     assert "filter-protocol" in tools_html and "filter-readiness" in tools_html and 'id="filter-keyword" autocomplete="off"' in tools_html

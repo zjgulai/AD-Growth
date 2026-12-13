@@ -132,7 +132,7 @@ function renderCredentialVault(payload, role) {
     const masked = row.masked_preview ? ` <span class="mono">${escapeHtml(row.masked_preview)}</span>` : "";
     const verify = row.last_verify_status ? `<span class="pill ${row.last_verify_status === "VERIFIED_OK" ? "ok" : "warn"}">${escapeHtml(row.last_verify_status)}</span>` : "";
     const adminEditor = isAdmin ? `
-      <input class="vault-input" id="dh-key-${row.key_name}" type="password" autocomplete="off" placeholder="粘贴 ${escapeHtml(row.key_name)}，保存后不回显" />
+      <input class="vault-input" id="dh-key-${row.key_name}" type="password" autocomplete="new-password" placeholder="粘贴 ${escapeHtml(row.key_name)}，保存后不回显" />
       <div class="vault-actions">
         <button class="btn-pill primary sm" onclick="saveProviderCredential('${row.key_name}')">加密保存</button>
         <button class="btn-pill outline-blue sm" onclick="verifyProviderCredential('${row.key_name}')">一键验活</button>
