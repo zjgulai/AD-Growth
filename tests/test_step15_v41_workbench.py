@@ -318,7 +318,7 @@ def test_mcp_v41_new_tools_end_to_end(tmp_path, monkeypatch):
     listed = json.loads(mcp_server.list_action_logs_and_rollbacks(status="all", evaluate_now=False))
     assert listed["rollback_required_count"] == 0
     assert any(x["log_id"] == row["log_id"] for x in listed["logs"])
-    assert len(mcp_server.mcp._tool_manager._tools) == 47
+    assert len(mcp_server.mcp._tool_manager._tools) == 48
 
 
 # 8. Frontend contract: five nav links, split assets, zero neon, Cmd+K and Action-Log hooks.

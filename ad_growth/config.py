@@ -22,6 +22,9 @@ class Settings:
     apify_api_token: str = os.getenv("APIFY_API_TOKEN", "").strip()
     scrapecreators_api_key: str = os.getenv("SCRAPECREATORS_API_KEY", "").strip()
     tikhub_api_key: str = os.getenv("TIKHUB_API_KEY", "").strip()
+    firecrawl_api_key: str = os.getenv("FIRECRAWL_API_KEY", "").strip()
+    dataforseo_api_key: str = os.getenv("DATAFORSEO_API_KEY", "").strip()
+    litescrape_api_key: str = os.getenv("LITESCRAPE_API_KEY", "").strip()
     skill_discovery_token: str = os.getenv("SKILL_DISCOVERY_TOKEN", "").strip()
     live_lp_fetch: bool = os.getenv("LIVE_LP_FETCH", "false").lower() == "true"
     duckdb_path: str = os.getenv("DUCKDB_PATH", "data/ad_growth.duckdb")

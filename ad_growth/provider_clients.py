@@ -6,13 +6,15 @@ existing monkeypatch-based contracts keep working through the live_radar re-expo
 """
 from __future__ import annotations
 
+import base64
 import json
 import math
-import os
+import re
 import time
 import urllib.parse
 from typing import Any, Awaitable, Callable
 
+from ad_growth.credential_vault import pinned_https_base_url, resolve_secret
 from ad_growth.security import safe_fetch_bytes
 
 FetchFn = Callable[..., Awaitable[tuple[bytes, str]]]
@@ -99,10 +101,10 @@ def _normalize_tikhub_ad(item: dict[str, Any], brand: str, idx: int) -> dict[str
 
 
 async def _fetch_scrapecreators(brand: str, max_ads: int, market: str, fetcher: FetchFn = safe_fetch_bytes) -> tuple[list[dict[str, Any]], int]:
-    key = os.getenv("SCRAPECREATORS_API_KEY", "").strip()
+    key = resolve_secret(None, "SCRAPECREATORS_API_KEY")
     if not key:
         raise ValueError("SCRAPECREATORS_API_KEY is not configured")
-    base = os.getenv("SCRAPECREATORS_API_BASE", "https://api.scrapecreators.com").rstrip("/")
+    base = pinned_https_base_url("SCRAPECREATORS_API_KEY", "SCRAPECREATORS_API_BASE", "https://api.scrapecreators.com")
     endpoint = f"{base}/v1/facebook/adLibrary/search/ads"
     country = "US" if market == "NA" else "DE"
     rows: list[dict[str, Any]] = []
@@ -129,10 +131,10 @@ async def _fetch_scrapecreators(brand: str, max_ads: int, market: str, fetcher: 
 
 
 async def _fetch_tikhub(brand: str, max_ads: int, market: str, fetcher: FetchFn = safe_fetch_bytes) -> tuple[list[dict[str, Any]], int]:
-    key = os.getenv("TIKHUB_API_KEY", "").strip()
+    key = resolve_secret(None, "TIKHUB_API_KEY")
     if not key:
         raise ValueError("TIKHUB_API_KEY is not configured")
-    base = os.getenv("TIKHUB_API_BASE", "https://api.tikhub.io").rstrip("/")
+    base = pinned_https_base_url("TIKHUB_API_KEY", "TIKHUB_API_BASE", "https://api.tikhub.io")
     endpoint = f"{base}/api/v1/tiktok/ads/search_ads"
     rows: list[dict[str, Any]] = []
     calls = 0
@@ -165,7 +167,7 @@ class MonidRunError(Exception):
 
 
 def monid_key_configured() -> bool:
-    return bool(os.getenv("MONID_API_KEY", "").strip())
+    return bool(resolve_secret(None, "MONID_API_KEY"))
 
 
 async def monid_run_and_wait(
@@ -182,10 +184,10 @@ async def monid_run_and_wait(
     Zero-charge contract: FAILED/BLOCKED/TIME_OUT raises MonidRunError with charged cost forced to 0
     by the caller; HTTP 404 maps to status NO_DATA_TARGET_UNAVAILABLE (private/deleted/no-caption).
     """
-    key = os.getenv("MONID_API_KEY", "").strip()
+    key = resolve_secret(None, "MONID_API_KEY")
     if not key:
         raise ValueError("MONID_API_KEY is not configured")
-    base = os.getenv("MONID_API_BASE", "https://api.monid.ai").rstrip("/")
+    base = pinned_https_base_url("MONID_API_KEY", "MONID_API_BASE", "https://api.monid.ai")
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Monid-Client": "ad-growth-data-hub"}
     req_body: dict[str, Any] = {"provider": provider, "endpoint": endpoint, "input": {"body": input_body or {}}}
     try:
@@ -208,3 +210,116 @@ async def monid_run_and_wait(
     if status in {"FAILED", "BLOCKED", "STOPPED", "TIME_OUT"}:
         raise MonidRunError(status, f"monid run {status}: {run.get('error') or run_id}", controls=list(run.get("controls") or []))
     raise MonidRunError("TIME_OUT", f"monid run did not finish within {timeout_sec}s", controls=[])
+
+def _payload(raw: bytes) -> dict[str, Any]:
+    value = json.loads(raw.decode("utf-8"))
+    return value if isinstance(value, dict) else {}
+
+
+def _dict_list(value: Any) -> list[dict[str, Any]]:
+    return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
+
+
+def _nested_dict_list(payload: dict[str, Any], *keys: str) -> list[dict[str, Any]]:
+    for key in keys:
+        rows = _dict_list(payload.get(key))
+        if rows:
+            return rows
+    data = _as_dict(payload.get("data"))
+    for key in keys:
+        rows = _dict_list(data.get(key))
+        if rows:
+            return rows
+    return []
+
+
+async def fetch_firecrawl_markdown(target_query: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
+    """Direct Firecrawl v2 scrape used when FIRECRAWL_API_KEY overrides the Monid route."""
+    key = resolve_secret(None, "FIRECRAWL_API_KEY")
+    if not key:
+        raise ValueError("FIRECRAWL_API_KEY is not configured")
+    target = target_query.strip()
+    if not target.startswith(("https://", "http://")):
+        target = "https://" + target.strip("/")
+    body, _ = await (fetcher or safe_fetch_bytes)(
+        "https://api.firecrawl.dev/v2/scrape",
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        method="POST", json_payload={"url": target, "formats": ["markdown"]}, max_bytes=5 * 1024 * 1024, timeout_sec=25.0,
+    )
+    payload = _payload(body)
+    data = _as_dict(payload.get("data"))
+    markdown = str(data.get("markdown") or payload.get("markdown") or data.get("content") or "")
+    rows = [{"title": str(data.get("metadata", {}).get("title") or target), "body": markdown[:5000], "url": target, "source": "firecrawl"}] if markdown else []
+    return {"rows": rows, "markdown": markdown, "calls": 1, "cost_usd": 0.001, "mode": "firecrawl_direct", "no_data": not bool(markdown)}
+
+
+async def fetch_litescrape_google_search(target_query: str, market: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
+    """Direct Litescrape Google Search endpoint; one call per query, failures unbilled upstream."""
+    key = resolve_secret(None, "LITESCRAPE_API_KEY")
+    if not key:
+        raise ValueError("LITESCRAPE_API_KEY is not configured")
+    country = "us" if market == "NA" else "de"
+    query = urllib.parse.urlencode({"q": target_query, "gl": country, "hl": "en", "fast": "true"})
+    body, _ = await (fetcher or safe_fetch_bytes)(f"https://api.litescrape.com/api/google/search?{query}", headers={"Authorization": f"Bearer {key}"}, max_bytes=5 * 1024 * 1024, timeout_sec=20.0)
+    payload = _payload(body)
+    rows = _nested_dict_list(payload, "organic_results", "results", "items")
+    markdown = "\n\n".join(f"## {r.get('title','result')}\n{r.get('link') or r.get('url','')}\n{r.get('snippet') or r.get('description','')}" for r in rows)
+    return {"rows": rows, "markdown": markdown, "calls": 1, "cost_usd": 0.00015, "mode": "litescrape_direct", "no_data": False}
+
+
+async def fetch_litescrape_shopify_products(target_query: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
+    """Direct Litescrape Shopify products endpoint for public storefront catalogs."""
+    key = resolve_secret(None, "LITESCRAPE_API_KEY")
+    if not key:
+        raise ValueError("LITESCRAPE_API_KEY is not configured")
+    store = re.sub(r"^https?://", "", target_query.strip()).split("/")[0].split(".")[0]
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9-]{0,61}[a-zA-Z0-9]", store):
+        raise ValueError("Litescrape Shopify target must be a public store domain or subdomain")
+    query = urllib.parse.urlencode({"store": store, "limit": 50})
+    body, _ = await (fetcher or safe_fetch_bytes)(f"https://api.litescrape.com/api/shopify/products?{query}", headers={"Authorization": f"Bearer {key}"}, max_bytes=5 * 1024 * 1024, timeout_sec=20.0)
+    rows = _nested_dict_list(_payload(body), "products", "results", "items")
+    markdown = "\n\n".join(f"## {r.get('title','product')}\n{r.get('body_html') or r.get('description') or r.get('handle','')}" for r in rows)
+    return {"rows": rows, "markdown": markdown, "calls": 1, "cost_usd": 0.00015, "mode": "litescrape_direct", "no_data": False}
+
+
+def _dataforseo_auth() -> dict[str, str]:
+    key = resolve_secret(None, "DATAFORSEO_API_KEY")
+    if not key:
+        raise ValueError("DATAFORSEO_API_KEY is not configured")
+    if ":" not in key:
+        raise ValueError("DATAFORSEO_API_KEY format invalid: expected login:password")
+    token = base64.b64encode(key.encode("utf-8")).decode("ascii")
+    return {"Authorization": f"Basic {token}", "Content-Type": "application/json"}
+
+
+def _dataforseo_rows(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], float]:
+    rows: list[dict[str, Any]] = []
+    cost = 0.0
+    for task in _dict_list(payload.get("tasks")):
+        cost += float(task.get("cost") or 0.0)
+        for result in _dict_list(task.get("result")):
+            rows.extend(_dict_list(result.get("items")) + _dict_list(result.get("reviews")) + _dict_list(result.get("top_global_reviews")))
+    return rows, cost
+
+
+async def fetch_dataforseo_serp(target_query: str, market: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
+    """Direct DataForSEO live Google organic SERP using the login:password Basic credential."""
+    headers = _dataforseo_auth()
+    payload_in = [{"language_code": "en", "location_code": 2840 if market == "NA" else 2276, "keyword": target_query}]
+    body, _ = await (fetcher or safe_fetch_bytes)("https://api.dataforseo.com/v3/serp/google/organic/live/advanced", headers=headers, method="POST", json_payload=payload_in, max_bytes=5 * 1024 * 1024, timeout_sec=25.0)
+    rows, cost = _dataforseo_rows(_payload(body))
+    markdown = "\n\n".join(f"## {r.get('title','result')}\n{r.get('url','')}\n{r.get('description','')}" for r in rows)
+    return {"rows": rows, "markdown": markdown, "calls": 1, "cost_usd": cost or 0.0024, "mode": "dataforseo_direct", "no_data": False}
+
+
+async def fetch_dataforseo_amazon_reviews(target_query: str, market: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
+    """Direct DataForSEO Amazon ASIN advanced endpoint; target must contain a valid ASIN."""
+    headers = _dataforseo_auth()
+    match = re.search(r"\bB0[A-Z0-9]{8}\b", target_query.upper())
+    if not match:
+        raise ValueError("DataForSEO Amazon target must contain an ASIN such as B0756FCPPN")
+    payload_in = [{"language_code": "en", "location_code": 2840 if market == "NA" else 2276, "asin": match.group(0)}]
+    body, _ = await (fetcher or safe_fetch_bytes)("https://api.dataforseo.com/v3/merchant/amazon/asin/live/advanced", headers=headers, method="POST", json_payload=payload_in, max_bytes=5 * 1024 * 1024, timeout_sec=25.0)
+    rows, cost = _dataforseo_rows(_payload(body))
+    markdown = "\n\n".join(f"## {r.get('title','review')}\n{r.get('review_text') or r.get('body') or r.get('description','')}" for r in rows)
+    return {"rows": rows, "markdown": markdown, "calls": 1, "cost_usd": cost or 0.003, "mode": "dataforseo_direct", "no_data": False}

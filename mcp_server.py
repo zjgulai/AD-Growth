@@ -1,7 +1,7 @@
 """
-Momcozy AD-Growth v4.5 Live Radar MCP Server (Claude Desktop / Cursor Ready)
-Exposes 43 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
-and Live Runtime Parameter / Caliber / SKU Economics Governance.
+Momcozy AD-Growth v4.6 Data Hub MCP Server (Claude Desktop / Cursor Ready)
+Exposes 48 tools uniting Right-Brain Competitor Intelligence, Left-Brain Meta CSV G0-G8 Diagnostics,
+Live Runtime Parameter Governance, Entry-C Radar, and the v4.6 Credential/Data Hub.
 """
 from dataclasses import asdict
 import json
@@ -34,7 +34,7 @@ from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import PARAMETER_SCHEMA, runtime_config
 from ad_growth.storage import AdGrowthStore
 
-mcp = FastMCP("Momcozy-AD-Growth-v4.5")
+mcp = FastMCP("Momcozy-AD-Growth-v4.6")
 store = AdGrowthStore()
 classifier = HighThroughputAdClassifier()
 enricher = MultimodalEnricher()

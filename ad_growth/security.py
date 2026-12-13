@@ -182,6 +182,9 @@ ADMIN_ONLY_PREFIXES = (
     ("POST", "/api/push-alert"),
     ("POST", "/api/propose-kb-card"),
     ("PUT", "/api/v4/data-hub/policy"),
+    ("PUT", "/api/v4/credentials"),
+    ("DELETE", "/api/v4/credentials/"),
+    ("POST", "/api/v4/credentials/"),
 )
 
 OPERATOR_OR_ADMIN_ENDPOINTS = (

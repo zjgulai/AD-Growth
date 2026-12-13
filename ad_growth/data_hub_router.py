@@ -5,21 +5,29 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from ad_growth import credential_vault as vault
 from ad_growth import data_hub_store as hub
 from ad_growth.data_catalog import calculate_acquisition_cost_comparison
 from ad_growth.data_router import discover_connectors, execute_routed_collection, ingest_free_youtube_reddit_to_voc_pack, inspect_connector_run
+from ad_growth.security import get_current_user
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class CredentialSaveRequest(BaseModel):
+    key_name: str
+    secret: str = Field(min_length=1, max_length=4096)
 
 
 class InspectRequest(BaseModel):
     connector_id: str
     planned_calls: int = Field(default=20, ge=1, le=500)
     expected_results_per_call: int = Field(default=20, ge=1, le=200)
+    eu_countries: Any = "DE"
 
 
 class PolicyPatchRequest(BaseModel):
@@ -63,6 +71,34 @@ def build_data_hub_router(store: Any) -> APIRouter:
     async def tools_page() -> FileResponse:
         return FileResponse(BASE_DIR / "static" / "tools.html")
 
+    @router.get("/api/v4/credentials")
+    async def api_credentials_list(request: Request) -> dict[str, Any]:
+        user = get_current_user(request) or {"role": "guest", "username": "anonymous"}
+        return vault.list_provider_credentials(active_store(), role=str(user.get("role") or "guest"))
+
+    @router.put("/api/v4/credentials")
+    async def api_credentials_save(req: CredentialSaveRequest, request: Request) -> dict[str, Any]:
+        user = get_current_user(request) or {"username": "unknown"}
+        try:
+            return vault.save_provider_credential(active_store(), req.key_name, req.secret, updated_by=str(user.get("username") or "unknown"))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.delete("/api/v4/credentials/{key_name}")
+    async def api_credentials_delete(key_name: str) -> dict[str, Any]:
+        try:
+            vault.delete_provider_credential(active_store(), key_name)
+            return {"key_name": key_name, "cleared": True, "source": vault.credential_source(active_store(), key_name)}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/api/v4/credentials/{key_name}/verify")
+    async def api_credentials_verify(key_name: str) -> dict[str, Any]:
+        try:
+            return await vault.verify_provider_key(active_store(), key_name)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @router.get("/api/v4/data-hub/catalog")
     async def api_data_hub_catalog(scenario: str = "all", tier: str = "all") -> dict[str, Any]:
         return discover_connectors(active_store(), scenario=scenario, tier=tier)
@@ -77,7 +113,7 @@ def build_data_hub_router(store: Any) -> APIRouter:
     @router.post("/api/v4/data-hub/inspect")
     async def api_data_hub_inspect(req: InspectRequest) -> dict[str, Any]:
         try:
-            return inspect_connector_run(active_store(), req.connector_id, req.planned_calls, req.expected_results_per_call)
+            return inspect_connector_run(active_store(), req.connector_id, req.planned_calls, req.expected_results_per_call, req.eu_countries)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

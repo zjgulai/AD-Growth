@@ -246,7 +246,7 @@ def test_rbac_allows_guest_preview_but_blocks_guest_saving_audit_logs(prod_env, 
 def test_mcp_current_tools_registered_and_v42_tools_functional(tmp_path, monkeypatch):
     st = mk_store(tmp_path / "mcp-v42.duckdb")
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 47
+    assert len(mcp_server.mcp._tool_manager._tools) == 48
 
     pack = json.loads(mcp_server.generate_na_eu_trust_content_pack("M5", "NA", "first_time_expecting"))
     assert pack["compliance_verdict"]["verdict"] == PASS_PRELIMINARY_SCREEN

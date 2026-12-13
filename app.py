@@ -72,7 +72,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.5-live-radar: Entry-C Radar, Multi-Cut, VoC & Skill Protocol OS",
+    title="AD-Growth v4.6-data-hub: Credential Vault, Data Router, Entry-C Radar & Skill Protocol OS",
     version="4.6.0-data-hub",
     lifespan=lifespan,
 )

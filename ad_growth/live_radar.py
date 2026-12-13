@@ -85,6 +85,7 @@ from ad_growth.provider_clients import (  # noqa: F401  (re-export: keep step19 
     _normalize_scrapecreators_ad,
     _normalize_tikhub_ad,
 )
+from ad_growth.credential_vault import resolve_secret
 from ad_growth.provider_clients import _fetch_scrapecreators as _pc_fetch_scrapecreators
 from ad_growth.provider_clients import _fetch_tikhub as _pc_fetch_tikhub
 
@@ -105,9 +106,9 @@ def _resolve_provider(provider: str) -> str:
         raise ValueError(f"provider must be one of {sorted(ENTRY_C_PROVIDERS)}")
     if requested != "auto":
         return "deterministic_replay" if requested == "replay" else requested
-    if os.getenv("SCRAPECREATORS_API_KEY", "").strip():
+    if resolve_secret(None, "SCRAPECREATORS_API_KEY"):
         return "scrapecreators"
-    if os.getenv("TIKHUB_API_KEY", "").strip():
+    if resolve_secret(None, "TIKHUB_API_KEY"):
         return "tikhub"
     return "deterministic_replay"
 

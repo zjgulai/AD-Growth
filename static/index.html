@@ -873,7 +873,7 @@
       <div>
         <div class="field-eyebrow"><span>DESIGN.MD SPEC · SINGLE SOURCE OF TRUTH</span><span>05 / 05</span></div>
         <h1 class="field-title">参数、预设与公式口径。</h1>
-        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 47 个 MCP 工具。</p>
+        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 48 个 MCP 工具；分段区同时承载数据源路由与密钥保险箱。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-pill" onclick="resetAllConfigDefaults()">全部恢复默认</button>
@@ -882,8 +882,8 @@
     </div>
 
     <div class="segmented" id="sub-05-seg" style="margin-bottom:18px;">
-      <button class="seg-item active" onclick="switchSub05('params', this)">参数与预设</button>
-      <button class="seg-item" onclick="switchSub05('datahub', this)">数据源路由与免费配额</button>
+      <button class="seg-item active" onclick="switchSub05('params', this)">参数预设与公式口径</button>
+      <button class="seg-item" onclick="switchSub05('datahub', this)">数据源路由与密钥保险箱</button>
     </div>
 
     <div id="sub05-panel-params">

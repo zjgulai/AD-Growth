@@ -244,7 +244,7 @@ def test_rbac_guest_readonly_vs_operator_uploads_and_10mb_csv_guard(prod_env, tm
 def test_mcp_39_tools_registered_and_v44_tools_functional(tmp_path, monkeypatch):
     st = AdGrowthStore(str(tmp_path / "mcp-v44.duckdb"))
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 47
+    assert len(mcp_server.mcp._tool_manager._tools) == 48
     assert "reset" in inspect.signature(mcp_server.evaluate_geo_did_incrementality_csv).parameters
     assert "reset" in inspect.signature(mcp_server.audit_t4_audience_freshness_and_click_fraud).parameters
 

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Iterable
 import httpx
 from bs4 import BeautifulSoup
+from ad_growth.credential_vault import resolve_secret
 from ad_growth.schema import AdRawRecord
 from ad_growth.security import safe_fetch_bytes
 
@@ -103,12 +104,13 @@ async def enrich_missing_landing_pages(records: Iterable[AdRawRecord]) -> list[A
 
 async def fetch_apify_brand_ads(brands: list[str], apify_token: str, limit_per_brand: int = 25) -> list[AdRawRecord]:
     """Entry-B: Pulls live brand ads from Apify Meta Ad Library dataset API if token configured."""
+    apify_token = resolve_secret(None, "APIFY_API_TOKEN") or (apify_token or "").strip()
     if not apify_token:
         seed = load_seed_csv()
         wanted = {b.lower() for b in brands}
         return [r for r in seed if r.brand.lower() in wanted] or seed
 
-    url = f"https://api.apify.com/v2/acts/apify~facebook-ads-scraper/run-sync-get-dataset-items?token={apify_token}"
+    url = "https://api.apify.com/v2/acts/apify~facebook-ads-scraper/run-sync-get-dataset-items"
     payload = {
         "searchTerms": brands,
         "maxItems": limit_per_brand * len(brands),
@@ -116,7 +118,7 @@ async def fetch_apify_brand_ads(brands: list[str], apify_token: str, limit_per_b
         "country": "US",
     }
     async with httpx.AsyncClient(timeout=60.0) as client:
-        resp = await client.post(url, json=payload)
+        resp = await client.post(url, json=payload, headers={"Authorization": f"Bearer {apify_token}"})
         resp.raise_for_status()
         items = resp.json()
 

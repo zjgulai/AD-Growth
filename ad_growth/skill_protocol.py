@@ -33,13 +33,14 @@ V45_MCP_TOOLS = [
     "export_agent_skill_md_bundle",
 ]
 V46_MCP_TOOLS = [
+    "list_provider_credentials_readiness",
     "discover_and_inspect_data_connectors",
     "execute_budget_guarded_data_collection",
     "ingest_free_youtube_reddit_voc_to_counter_pack",
     "calculate_data_stack_unit_economics",
 ]
 ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS
-_SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY")
+_SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY", "APIFY_API_TOKEN", "FIRECRAWL_API_KEY", "DATAFORSEO_API_KEY", "LITESCRAPE_API_KEY")
 
 
 def _registered_or_contract_tools() -> tuple[list[str], str]:
@@ -96,6 +97,12 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             "goal": "每日巡检沿用只读诊断、因果增量、T4 人群新鲜度、跨域 Trigger Hub 与人工确认闭环。",
             "mcp_tools": ["run_g0_g8_eight_gate_diagnosis", "run_cross_domain_trigger_hub", "list_action_logs_and_rollbacks"],
             "write_rule": "所有自动度量只做初筛；不得自动写广告账户、发布素材或替代人工终审。",
+        },
+        "data_hub_budget_router": {
+            "goal": "v4.6 Data Hub：先 Discover/Inspect $0 干跑，再在 maxCost、共享免费池、单次/单日熔断内执行采集。",
+            "mcp_tools": V46_MCP_TOOLS,
+            "cost_contract": ["charged_data_api_cost_usd", "cache_hit", "BLOCKED_MAX_COST_ZERO_LOCK", "BLOCKED_BUDGET_CAP"],
+            "ssrf_rule": "验活与采集 Key 只能发往代码内钉死的官方 HTTPS 域名；Vault 明文、掩码与末 4 位不得进入 MCP/Skill 输出。",
         },
     }
     return {
@@ -164,6 +171,7 @@ def render_skill_md(store: Any | None = None) -> str:
         "",
         "- 浏览器会话使用 HttpOnly Cookie；机器调用只允许 `X-Skill-Token` 或 `Authorization: Bearer <SKILL_DISCOVERY_TOKEN>`。",
         "- 禁止 `?token=` query 传凭证；凭证值永远不会写入本协议、API 响应或日志。",
+        "- Web 密钥保险箱单向只写：MCP/SKILL.md 不输出明文、掩码或末 4 位；采集必须先 Inspect 估价再 Run。",
         "- AUTH_ENABLED=true 时无有效会话/凭证 fail-closed。",
         "",
         "## 五步强制纪律",
@@ -206,7 +214,7 @@ def render_skill_md(store: Any | None = None) -> str:
         "4. 婴儿/新生儿出镜或医疗语义必须人工终审。",
     ]
     text = "\n".join(lines) + "\n"
-    assert_no_secret_leakage(text)
+    assert_no_secret_leakage(text, store)
     return text
 
 
@@ -249,10 +257,20 @@ def render_workflow_md(workflow_id: str, store: Any | None = None) -> str:
     return text
 
 
-def assert_no_secret_leakage(text: str) -> None:
+def assert_no_secret_leakage(text: str, store: Any | None = None) -> None:
+    values = []
     for key in _SECRET_ENV_KEYS:
         value = os.getenv(key, "").strip()
-        if value and value in text:
+        if value:
+            values.append((key, value))
+    if store is not None:
+        from ad_growth.credential_vault import PROVIDER_KEY_SPECS, resolve_secret
+        for key in PROVIDER_KEY_SPECS:
+            value = resolve_secret(store, key)
+            if value:
+                values.append((key, value))
+    for key, value in values:
+        if value in text or (len(value) >= 4 and value[-4:] in text):
             raise ValueError(f"secret leakage blocked for {key}")
 
 

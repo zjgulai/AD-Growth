@@ -1,4 +1,4 @@
-"""Four canonical v4.6 data-hub MCP tools, registered through the one-line composition hook."""
+"""Five canonical v4.6 data-hub MCP tools, registered through the one-line composition hook."""
 from __future__ import annotations
 
 import asyncio
@@ -7,6 +7,7 @@ import sys
 import threading
 from typing import Any
 
+from ad_growth import credential_vault as vault
 from ad_growth.data_catalog import calculate_acquisition_cost_comparison
 from ad_growth.data_router import discover_connectors, execute_routed_collection, ingest_free_youtube_reddit_to_voc_pack, inspect_connector_run
 
@@ -35,18 +36,28 @@ def _run_async(coro: Any) -> Any:
 
 
 def register_data_hub_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
-    """Register four v4.6 tools and return their direct Python callables for tests/composition."""
+    """Register five v4.6 tools and return their direct Python callables for tests/composition."""
 
     def active_store() -> Any:
         module = sys.modules.get("mcp_server")
         return getattr(module, "store", store) if module is not None else store
 
     @mcp.tool()
-    def discover_and_inspect_data_connectors(scenario: str = "all", tier: str = "all", connector_id: str = "", planned_calls: int = 20) -> str:
+    def list_provider_credentials_readiness() -> str:
+        """Read-only zero-echo readiness matrix for the eight configurable provider keys (no plaintext, no masks)."""
+        rows = vault.list_provider_credentials(active_store(), role="mcp")["credentials"]
+        safe_rows = [
+            {"key_name": r["key_name"], "is_configured": r["is_configured"], "source": r["source"], "tier": r["tier"], "apply_url": r["apply_url"]}
+            for r in rows
+        ]
+        return _json({"credentials": safe_rows, "total_count": len(safe_rows), "zero_echo": True})
+
+    @mcp.tool()
+    def discover_and_inspect_data_connectors(scenario: str = "all", tier: str = "all", connector_id: str = "", planned_calls: int = 20, eu_countries: str = "DE") -> str:
         """Discover 24+ cross-border data connectors with verified pricing, quotas and $0 dry-run cost inspection."""
         try:
             if connector_id:
-                return _json(inspect_connector_run(active_store(), connector_id, planned_calls))
+                return _json(inspect_connector_run(active_store(), connector_id, planned_calls, eu_countries=eu_countries))
             return _json(discover_connectors(active_store(), scenario=scenario, tier=tier))
         except ValueError as exc:
             return _json({"status": "error", "error": str(exc)})
@@ -79,6 +90,7 @@ def register_data_hub_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
             return _json({"status": "error", "error": str(exc)})
 
     return {
+        "list_provider_credentials_readiness": list_provider_credentials_readiness,
         "discover_and_inspect_data_connectors": discover_and_inspect_data_connectors,
         "execute_budget_guarded_data_collection": execute_budget_guarded_data_collection,
         "ingest_free_youtube_reddit_voc_to_counter_pack": ingest_free_youtube_reddit_voc_to_counter_pack,

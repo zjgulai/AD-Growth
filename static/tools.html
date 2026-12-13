@@ -22,10 +22,10 @@
   .calc-out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .calc-out .tile-card { margin: 0; }
   .calc-price { font-family: var(--font-mono); font-size: 24px; font-weight: 700; margin: 8px 0 4px; }
-  .calc-note { font-size: 11.5px; color: var(--ink-muted); line-height: 1.55; }
+  .calc-note { font-size: 12px; color: var(--ink-muted); line-height: 1.55; }
   .filter-bar { display: flex; flex-direction: column; gap: 10px; margin: 26px 0 18px; }
   .filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .filter-row .filter-label { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); min-width: 64px; }
+  .filter-row .filter-label { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); min-width: 64px; }
   .conn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   .conn-card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-card, 16px); padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .conn-card.trap { border-color: var(--err-ink, #c33); }
@@ -34,9 +34,17 @@
   .conn-tip { font-size: 12px; color: var(--ink-muted); line-height: 1.55; flex: 1; }
   .conn-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--hairline); padding-top: 10px; }
   .pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
-  .snippet-block { background: var(--canvas); border: 1px solid var(--hairline); border-radius: 10px; padding: 12px 14px; font-family: var(--font-mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-all; margin: 8px 0 14px; line-height: 1.6; }
+  .snippet-block { background: var(--canvas); border: 1px solid var(--hairline); border-radius: 10px; padding: 12px 14px; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 8px 0 14px; line-height: 1.6; }
   .kv-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--hairline); font-size: 12.5px; }
   .kv-line b { font-weight: 600; color: var(--ink-secondary); }
+  .conn-foot-meta { font-size: 12px; color: var(--ink-muted); }
+  .empty-note { font-size: 12.5px; color: var(--ink-muted); }
+  .calc-footnote { grid-column: 1/-1; font-size: 12px; color: var(--ink-muted); }
+  .drawer-copy { font-size: 12.5px; color: var(--ink-secondary); margin-bottom: 12px; line-height: 1.55; }
+  .drawer-section-title { margin: 16px 0 4px; font-size: 13px; font-weight: 750; }
+  .drawer-footnote { margin-top: 16px; font-size: 12px; color: var(--ink-muted); line-height: 1.5; }
+  .eu-fanout { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 0; border-top: 1px solid var(--hairline); font-size: 12.5px; color: var(--ink-secondary); }
+  .eu-fanout label { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
   @media (max-width: 960px) { .conn-grid { grid-template-columns: repeat(2, 1fr); } .calc-out { grid-template-columns: 1fr; } }
   @media (max-width: 640px) { .conn-grid { grid-template-columns: 1fr; } .calc-grid { grid-template-columns: 1fr; } .tools-wrap { padding: 20px 14px 60px; } }
 </style>
@@ -90,6 +98,22 @@
           <button class="seg-item" data-tier="subscription" onclick="setToolsFilter('tier','subscription',this)">月租订阅</button>
         </div>
         <input type="text" id="filter-keyword" placeholder="搜索连接器、Provider、协议…" style="flex:1;min-width:200px;max-width:320px;" oninput="renderToolsGallery()" />
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">协议</span>
+        <div class="segmented" id="filter-protocol">
+          <button class="seg-item active" onclick="setToolsFilter('protocol','all',this)">全部</button>
+          <button class="seg-item" onclick="setToolsFilter('protocol','REST',this)">REST</button>
+          <button class="seg-item" onclick="setToolsFilter('protocol','MCP',this)">MCP</button>
+          <button class="seg-item" onclick="setToolsFilter('protocol','CLI',this)">CLI</button>
+          <button class="seg-item" onclick="setToolsFilter('protocol','SKILL.md',this)">SKILL.md</button>
+        </div>
+        <span class="filter-label">就绪</span>
+        <div class="segmented" id="filter-readiness">
+          <button class="seg-item active" onclick="setToolsFilter('readiness','all',this)">全部</button>
+          <button class="seg-item" onclick="setToolsFilter('readiness','ready',this)">已就绪</button>
+          <button class="seg-item" onclick="setToolsFilter('readiness','unconfigured',this)">未配钥</button>
+        </div>
       </div>
     </div>
     <div class="conn-grid" id="conn-grid"></div>

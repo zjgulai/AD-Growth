@@ -20,7 +20,7 @@
       { title: "打开四道 P0 合规否决闸审计器", subtitle: "03 子标签", action: "sub03:compliance", keywords: "g1 g2 g3 g4 fda ftc gdpr veto 合规" },
       { title: "打开 Entry-C 微美分雷达与一拍三剪拓扑", subtitle: "03 子标签", action: "sub03:radar", keywords: "entry-c radar micro cent one shoot multi cut evergreen 雷达 一拍三剪" },
       { title: "打开竞品 1-2 星差评 VoC 直通车", subtitle: "03 子标签", action: "sub03:voc", keywords: "voc competitor negative reviews inventory reroute 差评 竞品" },
-      { title: "打开数据源路由与免费配额控制台", subtitle: "05 子标签", action: "sub05:datahub", keywords: "data hub connector quota monid waterfall 数据源 配额 熔断" },
+      { title: "打开数据源路由与密钥保险箱控制台", subtitle: "05 子标签", action: "sub05:datahub", keywords: "data hub connector quota monid waterfall 数据源 配额 熔断" },
       { title: "打开 /tools 数据采集工具选型中心", subtitle: "高频动作", action: "action:open_tools", keywords: "tools mcp skill cli registry 工具库 选型" },
       { title: "复制远程 Agent SKILL.md 挂载指令", subtitle: "高频动作", action: "action:copy_skill", keywords: "skill md cursor claude code sage mcp mount 挂载" },
       { title: "生成 Amazon Listing 6-8s 说服链", subtitle: "高频动作", action: "action:generate_listing", keywords: "amazon listing bullets persuasion chain pdp" },

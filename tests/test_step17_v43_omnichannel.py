@@ -225,7 +225,7 @@ def test_rbac_blocks_guest_uploads_and_enforces_csv_10mb_limit(prod_env, tmp_pat
 def test_mcp_current_tools_registered_and_v43_tools_functional(tmp_path, monkeypatch):
     st = mk_store(tmp_path / "mcp-v43.duckdb")
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 47
+    assert len(mcp_server.mcp._tool_manager._tools) == 48
     assert "reset" in inspect.signature(mcp_server.analyze_amazon_search_terms_csv).parameters
     assert "reset" in inspect.signature(mcp_server.evaluate_creator_affiliate_detox_csv).parameters
     assert "reset" in inspect.signature(mcp_server.scan_sku_health_sabc_with_degradation).parameters

@@ -6,8 +6,9 @@ entry tier and are refined at inspect time.
 """
 from __future__ import annotations
 
-import os
 from typing import Any
+
+from ad_growth.credential_vault import credential_source, credential_sources_map, resolve_secret
 
 SCENARIO_CATEGORIES: dict[str, str] = {
     "competitor_ads": "竞品广告库与常青素材",
@@ -26,12 +27,12 @@ def _c(cid: str, name: str, provider: str, scenario: str, tier: str, pricing: st
        base: float = 0.0, per_result: float = 0.0, monthly: float = 0.0, qh: int = 0, qd: int = 0,
        pool: str = "", protocols: tuple = ("REST",), access: str = "monid_gateway", env: str = "",
        rank: int = 99, trap: bool = False, tip: str = "", snippet: str = "", p50: int = 0,
-       monid_provider: str = "", monid_endpoint: str = "") -> dict[str, Any]:
+       monid_provider: str = "", monid_endpoint: str = "", alt_env: str = "") -> dict[str, Any]:
     return {
         "connector_id": cid, "name": name, "provider": provider, "scenario": scenario, "tier": tier,
         "pricing_model": pricing, "base_cost_usd": base, "per_result_cost_usd": per_result,
         "monthly_cost_usd": monthly, "free_quota_hourly": qh, "free_quota_daily": qd, "quota_pool_key": pool,
-        "protocols": list(protocols), "access_path": access, "env_key_name": env,
+        "protocols": list(protocols), "access_path": access, "env_key_name": env, "alt_env_key_name": alt_env,
         "recommended_waterfall_rank": rank, "price_trap_warning": trap, "anti_burn_tip": tip,
         "mcp_or_cli_snippet": snippet, "typical_latency_p50_ms": p50,
         "monid_provider": monid_provider, "monid_endpoint": monid_endpoint,
@@ -60,7 +61,7 @@ CONNECTORS: list[dict[str, Any]] = [
     # ---- landing_page_markdown ----
     _c("adg_safe_static_probe", "AD-Growth Safe Static Probe (内置)", "ad_growth", "landing_page_markdown", "free_zero", "FREE_QUOTA", rank=1, env="", access="direct_key", tip="静态 Shopify 页 $0 直抓,safe_fetch_bytes 防 SSRF"),
     _c("mrscraper_markdown", "MrScraper Page-to-Markdown", "mrscraper", "landing_page_markdown", "micro_cent", "PER_CALL", base=0.001, rank=2, env="MONID_API_KEY", tip="实测最廉反爬 Markdown;纯净 markdown 喂宿主 LLM 即可", monid_provider="mrscraper", monid_endpoint="/scrape/markdown"),
-    _c("firecrawl_scrape", "Firecrawl Pay-Per-Call", "firecrawl", "landing_page_markdown", "micro_cent", "TIERED", base=0.001, rank=2, env="MONID_API_KEY", tip="阶梯计价入门档 $0.001;经 Monid 免月租", monid_provider="firecrawl", monid_endpoint="/scrape"),
+    _c("firecrawl_scrape", "Firecrawl Pay-Per-Call", "firecrawl", "landing_page_markdown", "micro_cent", "TIERED", base=0.001, rank=2, env="MONID_API_KEY", alt_env="FIRECRAWL_API_KEY", tip="阶梯计价入门档 $0.001;经 Monid 免月租", monid_provider="firecrawl", monid_endpoint="/scrape"),
     _c("contextdev_markdown", "context.dev Pure Markdown", "context.dev", "landing_page_markdown", "micro_cent", "PER_UNIT", base=0.002, rank=3, env="MONID_API_KEY", tip="稳定但已被 mrscraper/firecrawl 半价击穿", monid_provider="context.dev", monid_endpoint="/web/scrape/markdown"),
     _c("crawl4ai_selfhosted", "Crawl4AI Self-Hosted", "crawl4ai", "landing_page_markdown", "free_zero", "FREE_QUOTA", rank=3, env="", access="direct_key", tip="自建容器 $0,运维成本高"),
     _c("ai_extractor_trap", "High-Cost AI Structured Extractor (反面基准)", "trap_reference", "landing_page_markdown", "micro_cent", "PER_UNIT", base=0.324, rank=99, trap=True, tip="反面教材:官方基准测试中 Agent 误选此类源两次烧 $24.62;你的宿主 LLM 本身就是提取器,绝不为 AI 结构化付溢价"),
@@ -70,17 +71,17 @@ CONNECTORS: list[dict[str, Any]] = [
     _c("crawl4ai_amazon_reviews", "Crawl4AI Amazon Reviews", "crawl4ai", "ecommerce_reviews_bsr", "micro_cent", "PER_CALL", base=0.00138, rank=2, env="MONID_API_KEY", tip="竞品 1-2 星新差评按次最廉", monid_provider="crawl4ai", monid_endpoint="/amazon/reviews"),
     _c("anyapi_amazon_reviews", "AnyAPI Amazon Reviews", "anyapi", "ecommerce_reviews_bsr", "micro_cent", "PER_UNIT_MATRIX", base=0.0013, rank=99, env="MONID_API_KEY", tip="多 route 变体择优", monid_provider="anyapi", monid_endpoint="/amazon.reviews"),
     _c("everyinfra_amazon", "EveryInfra Amazon Reviews", "everyinfra", "ecommerce_reviews_bsr", "micro_cent", "PER_RESULT", per_result=0.001389, rank=99, env="MONID_API_KEY", monid_provider="everyinfra", monid_endpoint="/amazon/reviews"),
-    _c("dataforseo_amazon", "DataForSEO Amazon Reviews", "dataforseo", "ecommerce_reviews_bsr", "micro_cent", "PER_RESULT", base=0.002, per_result=0.001, rank=99, env="DATAFORSEO_LOGIN", access="direct_key", tip="基础费+按条,大批量精算"),
+    _c("dataforseo_amazon", "DataForSEO Amazon Reviews", "dataforseo", "ecommerce_reviews_bsr", "micro_cent", "PER_RESULT", base=0.002, per_result=0.001, rank=99, env="DATAFORSEO_API_KEY", access="direct_key", tip="基础费+按条,大批量精算"),
     _c("keepa", "Keepa API 历史曲线", "keepa", "ecommerce_reviews_bsr", "subscription", "MONTHLY_SUB", monthly=22.0, rank=3, tip="多年价格/BSR 曲线不可替代,按需订阅"),
     _c("everyinfra_tiktok_shop", "EveryInfra TikTok Shop 商品", "everyinfra", "ecommerce_reviews_bsr", "micro_cent", "PER_RESULT", per_result=0.000806, rank=2, env="MONID_API_KEY", tip="母婴 TikTok Shop 主战场货盘情报", monid_provider="everyinfra", monid_endpoint="/tiktok/shop_products"),
     # ---- serp_seo_geo ----
-    _c("litescrape_serp", "Litescrape Google SERP", "litescrape", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.00015, rank=1, env="MONID_API_KEY", tip="$1 跑 6666 次;全系 flat 价", monid_provider="litescrape", monid_endpoint="/google/serp"),
-    _c("litescrape_shopify", "Litescrape Shopify Products", "litescrape", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.00015, rank=1, env="MONID_API_KEY", tip="独立站竞品货盘分页抓取,跨境高相关", monid_provider="litescrape", monid_endpoint="/shopify/products"),
+    _c("litescrape_serp", "Litescrape Google SERP", "litescrape", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.00015, rank=1, env="MONID_API_KEY", alt_env="LITESCRAPE_API_KEY", tip="$1 跑 6666 次;全系 flat 价", monid_provider="litescrape", monid_endpoint="/google/serp"),
+    _c("litescrape_shopify", "Litescrape Shopify Products", "litescrape", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.00015, rank=1, env="MONID_API_KEY", alt_env="LITESCRAPE_API_KEY", tip="独立站竞品货盘分页抓取,跨境高相关", monid_provider="litescrape", monid_endpoint="/shopify/products"),
     _c("crawl4ai_serp", "Crawl4AI Web SERP", "crawl4ai", "serp_seo_geo", "micro_cent", "PER_UNIT", base=0.00043, rank=2, env="MONID_API_KEY", monid_provider="crawl4ai", monid_endpoint="/web/serp"),
     _c("google_search_console", "Google Search Console", "google", "serp_seo_geo", "free_zero", "FREE_QUOTA", rank=1, env="", access="direct_key", tip="本品 $0 官方"),
     _c("ahrefs_domain_rating", "Ahrefs DR/外链 (经 Monid 拆零)", "ahrefs", "serp_seo_geo", "micro_cent", "PER_RESULT", per_result=0.00129, rank=2, env="MONID_API_KEY", tip="免 $129/月 订阅;refdomains $0.00387/anchors $0.005805", monid_provider="ahrefs", monid_endpoint="/site-explorer/domain-rating"),
     _c("tavily_exa", "Tavily / Exa 搜索", "tavily", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.007, rank=99, env="", tip="每月 1000 次免费额度先用完"),
-    _c("dataforseo_serp", "DataForSEO SERP", "dataforseo", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.0024, rank=99, env="DATAFORSEO_LOGIN", access="direct_key"),
+    _c("dataforseo_serp", "DataForSEO SERP", "dataforseo", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.0024, rank=99, env="DATAFORSEO_API_KEY", access="direct_key"),
     # ---- tech_pixel_b2b ----
     _c("adg_pixel_probe", "AD-Growth HTML Pixel Probe (内置)", "ad_growth", "tech_pixel_b2b", "free_zero", "FREE_QUOTA", rank=1, env="", access="direct_key", tip="$0 正则扫描 fbq/ttq/gtag/Klarna 特征"),
     _c("everyinfra_people", "EveryInfra 领英人员块", "everyinfra", "tech_pixel_b2b", "micro_cent", "PER_RESULT", per_result=0.000792, rank=2, env="MONID_API_KEY", tip="欧美商超买手/PR 建联按条", monid_provider="everyinfra", monid_endpoint="/linkedin/people"),
@@ -94,6 +95,7 @@ CONNECTORS: list[dict[str, Any]] = [
 
 def list_connectors(scenario: str = "all", tier: str = "all") -> list[dict[str, Any]]:
     out = []
+    sources = credential_sources_map(None)
     for conn in CONNECTORS:
         if scenario not in ("", "all") and conn["scenario"] != scenario:
             continue
@@ -101,15 +103,31 @@ def list_connectors(scenario: str = "all", tier: str = "all") -> list[dict[str, 
             continue
         row = dict(conn)
         row["is_configured"] = connector_is_configured(conn)
+        row["config_source"] = _connector_config_source(conn, sources)
         row["scenario_label"] = SCENARIO_CATEGORIES.get(conn["scenario"], conn["scenario"])
         out.append(row)
     return out
 
 
+def _connector_config_source(conn: dict[str, Any], sources: dict[str, str] | None = None) -> str:
+    if conn["provider"] in {"ad_growth", "local", "amazon", "meta", "shopify", "google"} and not conn["env_key_name"]:
+        return "builtin_free"
+    keys = [x for x in (conn.get("alt_env_key_name"), conn.get("env_key_name")) if x]
+    if not keys:
+        return "unconfigured"
+    source_map = sources or credential_sources_map(None)
+    states = [source_map.get(key, "unconfigured") for key in keys]
+    return "web_vault" if "web_vault" in states else ("env" if "env" in states else "unconfigured")
+
+
+def connector_config_source(conn: dict[str, Any]) -> str:
+    return _connector_config_source(conn)
+
+
 def connector_is_configured(conn: dict[str, Any]) -> bool:
     if conn["provider"] in {"ad_growth", "local", "amazon", "meta", "shopify", "google"} and not conn["env_key_name"]:
         return True
-    return bool(conn["env_key_name"] and os.getenv(conn["env_key_name"], "").strip())
+    return bool(any(resolve_secret(None, key) for key in (conn.get("alt_env_key_name"), conn.get("env_key_name")) if key))
 
 
 def get_connector(connector_id: str) -> dict[str, Any] | None:

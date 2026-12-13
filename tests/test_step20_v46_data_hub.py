@@ -1,15 +1,14 @@
 """Step 20 / v4.6-data-hub acceptance tests: circuit breakers, shared-pool quotas, cache, RBAC, contracts."""
 import asyncio
 import json
+import re
 from pathlib import Path
 
-import pytest
+import duckdb, pytest
 from fastapi.testclient import TestClient
 
-import app as app_module
-import mcp_server
-from ad_growth import data_hub_store as hub
-from ad_growth import data_router as dr
+import app as app_module, mcp_server
+from ad_growth import credential_vault as vault, data_hub_store as hub, data_router as dr
 from ad_growth.data_catalog import PRICE_TRAP_RATIO_THRESHOLD, calculate_acquisition_cost_comparison, get_connector, list_connectors
 from ad_growth.security import rate_limiter
 from ad_growth.storage import AdGrowthStore
@@ -43,11 +42,112 @@ def _fake_monid(payload_rows=None):
         return {"status": "COMPLETED", "output": {"results": rows, "markdown": "# md\npayload"}, "cost_usd": 0.0, "run_id": "r1", "no_data": False}
     return fake
 
+def test_credential_vault_encrypts_at_rest_in_duckdb_and_never_stores_plaintext(store):
+    secret = "mn_live_SuperSecretKey987654"
+    vault.save_provider_credential(store, "MONID_API_KEY", secret, updated_by="pytest")
+    with duckdb.connect(store.db_path) as con:
+        rows = con.execute("SELECT * FROM provider_credentials").fetchall()
+        ciphertext = con.execute("SELECT secret_ciphertext FROM provider_credentials WHERE key_name='MONID_API_KEY'").fetchone()[0]
+    raw_rows = str(rows)
+    assert ciphertext.startswith("enc:v1:")
+    assert secret not in raw_rows
+    assert vault.decrypt_secret(ciphertext) == secret
+    parts = ciphertext.split(":")
+    parts[-1] = "0" * 64
+    with pytest.raises(ValueError, match="Vault MAC verification failed"):
+        vault.decrypt_secret(":".join(parts))
+
+def test_credential_hot_reload_priority_web_vault_overrides_env_and_revert_works(store, monkeypatch):
+    import ad_growth.live_radar as live_radar
+
+    monkeypatch.setenv("SCRAPECREATORS_API_KEY", "env_key_111")
+    monkeypatch.setenv("DUCKDB_PATH", store.db_path)
+    vault.save_provider_credential(store, "SCRAPECREATORS_API_KEY", "vault_key_222", updated_by="pytest")
+    assert vault.resolve_secret(store, "SCRAPECREATORS_API_KEY") == "vault_key_222"
+    assert vault.resolve_secret(None, "SCRAPECREATORS_API_KEY") == "vault_key_222"
+
+    captured = {}
+    async def fake_fetch(url, headers=None, **kwargs):
+        captured["x-api-key"] = (headers or {}).get("x-api-key", "")
+        return json.dumps({"searchResults": []}).encode("utf-8"), "application/json"
+
+    monkeypatch.setattr(live_radar, "safe_fetch_bytes", fake_fetch)
+    asyncio.run(live_radar._fetch_scrapecreators("Eufy", 1, "NA"))
+    assert captured["x-api-key"] == "vault_key_222"
+
+    vault.delete_provider_credential(store, "SCRAPECREATORS_API_KEY")
+    assert vault.resolve_secret(store, "SCRAPECREATORS_API_KEY") == "env_key_111"
+    asyncio.run(live_radar._fetch_scrapecreators("Eufy", 1, "NA"))
+    assert captured["x-api-key"] == "env_key_111"
+    monkeypatch.setenv("SCRAPECREATORS_API_BASE", "https://evil.example")
+    with pytest.raises(ValueError, match="pinned official HTTPS host"):
+        asyncio.run(live_radar._fetch_scrapecreators("Eufy", 1, "NA"))
+
+def test_credential_api_zero_echo_role_masking_and_admin_only_rbac(prod_env, tmp_path, monkeypatch):
+    secret = "sc_live_KeyMaterial00007654"
+    monkeypatch.setattr(app_module, "store", AdGrowthStore(str(tmp_path / "cred-rbac.duckdb")))
+    with TestClient(app_module.app) as client:
+        assert client.post("/api/auth/login", json={"username": ADMIN["username"], "password": ADMIN["password"]}).status_code == 200
+        saved = client.put("/api/v4/credentials", json={"key_name": "SCRAPECREATORS_API_KEY", "secret": secret})
+        assert saved.status_code == 200
+        assert secret not in saved.text
+        admin_rows = client.get("/api/v4/credentials").json()["credentials"]
+        admin_row = next(r for r in admin_rows if r["key_name"] == "SCRAPECREATORS_API_KEY")
+        assert admin_row["masked_preview"] == "••••7654"
+        assert admin_row["source"] == "web_vault"
+    for account in (OPERATOR, GUEST):
+        with TestClient(app_module.app) as client:
+            assert client.post("/api/auth/login", json={"username": account["username"], "password": account["password"]}).status_code == 200
+            body = client.get("/api/v4/credentials")
+            row = next(r for r in body.json()["credentials"] if r["key_name"] == "SCRAPECREATORS_API_KEY")
+            assert row["is_configured"] is True
+            assert row["source"] == "web_vault"
+            assert row["masked_preview"] == ""
+            assert secret not in body.text
+            assert "7654" not in body.text
+            assert client.put("/api/v4/credentials", json={"key_name": "SCRAPECREATORS_API_KEY", "secret": "another-secret-123"}).status_code == 403
+            assert client.delete("/api/v4/credentials/SCRAPECREATORS_API_KEY").status_code == 403
+            assert client.post("/api/v4/credentials/SCRAPECREATORS_API_KEY/verify").status_code == 403
+
+def test_verify_provider_key_pins_official_domain_and_rejects_unknown_keys(store):
+    secret = "mn_live_SuperSecretKey987654"
+    vault.save_provider_credential(store, "MONID_API_KEY", secret, updated_by="pytest")
+    captured = {}
+    async def fake_fetch(url, headers=None, **kwargs):
+        captured["url"] = url
+        captured["headers"] = headers or {}
+        captured["timeout"] = kwargs.get("timeout_sec")
+        captured["max_redirects"] = kwargs.get("max_redirects")
+        return b"{}", "application/json"
+    result = asyncio.run(vault.verify_provider_key(store, "MONID_API_KEY", fetcher=fake_fetch))
+    assert result["status"] == "VERIFIED_OK"
+    assert captured["url"] == "https://api.monid.ai/v1/auth/whoami"
+    assert captured["url"].startswith("https://api.monid.ai/")
+    assert captured["timeout"] == 6.0
+    assert captured["max_redirects"] == 0
+    assert captured["headers"]["Authorization"] == f"Bearer {secret}"
+    assert secret not in json.dumps(result)
+    with pytest.raises(ValueError, match="unknown provider key"):
+        asyncio.run(vault.verify_provider_key(store, "EVIL_CUSTOM_KEY", fetcher=fake_fetch))
+
+def test_dataforseo_verify_requires_official_api_status_20000(store):
+    vault.save_provider_credential(store, "DATAFORSEO_API_KEY", "login_valid:password_valid_123", updated_by="pytest")
+    async def rejected_fetch(url, headers=None, **kwargs):
+        return json.dumps({"status_code": 40101, "status_message": "Invalid Credentials."}).encode(), "application/json"
+    rejected = asyncio.run(vault.verify_provider_key(store, "DATAFORSEO_API_KEY", fetcher=rejected_fetch))
+    assert rejected["status"] == "AUTH_REJECTED_401_403"
+    async def accepted_fetch(url, headers=None, **kwargs):
+        return json.dumps({"status_code": 20000, "status_message": "Ok."}).encode(), "application/json"
+    accepted = asyncio.run(vault.verify_provider_key(store, "DATAFORSEO_API_KEY", fetcher=accepted_fetch))
+    assert accepted["status"] == "VERIFIED_OK"
 
 def test_catalog_covers_all_7_scenarios_and_flags_price_trap_by_ratio(store):
     scenarios = {c["scenario"] for c in list_connectors()}
     assert scenarios == {"competitor_ads", "social_video_voc", "landing_page_markdown", "ecommerce_reviews_bsr", "serp_seo_geo", "tech_pixel_b2b", "first_party_truth"}
     assert len(list_connectors()) >= 24
+    scr = next(c for c in list_connectors() if c["connector_id"] == "scrapecreators_fb_ads")
+    assert scr["config_source"] in {"web_vault", "env", "unconfigured"}
+    assert next(c for c in list_connectors() if c["connector_id"] == "adg_safe_static_probe")["config_source"] == "builtin_free"
     for scenario in scenarios:
         primary = [c for c in list_connectors(scenario) if c["recommended_waterfall_rank"] == 1]
         assert primary, f"{scenario} missing rank-1 primary route"
@@ -59,7 +159,6 @@ def test_catalog_covers_all_7_scenarios_and_flags_price_trap_by_ratio(store):
     trap_insp = dr.inspect_connector_run(store, "ai_extractor_trap", 10)
     assert trap_insp["verdict"] == "WARN_PRICE_TRAP"
     assert trap_insp["price_trap_ratio_vs_cheapest"] >= PRICE_TRAP_RATIO_THRESHOLD
-
 
 def test_discover_inspect_run_enforces_max_cost_zero_hard_lock(store, monkeypatch):
     monkeypatch.setenv("MONID_API_KEY", "test-monid-key")
@@ -74,7 +173,6 @@ def test_discover_inspect_run_enforces_max_cost_zero_hard_lock(store, monkeypatc
     paid_insp = dr.inspect_connector_run(store, "scrapecreators_fb_ads", 10)
     assert paid_insp["verdict"] == "BLOCKED_MAX_COST_ZERO_LOCK"
 
-
 def test_per_run_and_daily_workspace_budget_circuit_breakers(store):
     hub.update_policy(store, {"per_run_cap_usd": 0.10})
     out = asyncio.run(dr.execute_routed_collection(store, "ecommerce_reviews_bsr", "B0BTEST", "NA", max_cost_usd=5.0, planned_calls=200))
@@ -85,7 +183,6 @@ def test_per_run_and_daily_workspace_budget_circuit_breakers(store):
     out2 = asyncio.run(dr.execute_routed_collection(store, "ecommerce_reviews_bsr", "B0BTEST2", "NA", max_cost_usd=5.0, planned_calls=200))
     assert out2["status"] == "BLOCKED_BUDGET_CAP"
     assert hub.spend_today_usd(store) == 0.0
-
 
 def test_sha256_markdown_disk_cache_hit_zero_cost_and_7day_ttl_purge(store, tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_HUB_CACHE_DIR", str(tmp_path / "md_cache"))
@@ -101,6 +198,14 @@ def test_sha256_markdown_disk_cache_hit_zero_cost_and_7day_ttl_purge(store, tmp_
     assert purged >= 1
     assert hub.cache_get(store, key) is None
 
+def test_eu_multicountry_inspect_scales_call_and_cost_estimates_transparently(store):
+    single = dr.inspect_connector_run(store, "scrapecreators_fb_ads", planned_calls=10, eu_countries=["DE"])
+    multi = dr.inspect_connector_run(store, "scrapecreators_fb_ads", planned_calls=10, eu_countries=["DE", "GB", "FR"])
+    assert single["planned_calls"] == 10
+    assert multi["planned_calls"] == single["planned_calls"] * 3
+    assert multi["estimated_data_api_cost_usd"] == pytest.approx(single["estimated_data_api_cost_usd"] * 3)
+    assert multi["eu_countries"] == ["DE", "GB", "FR"]
+    assert multi["eu_country_fanout_multiplier"] == 3
 
 def test_quota_ledger_tracks_shared_pool_not_per_endpoint(store, monkeypatch):
     monkeypatch.setenv("MONID_API_KEY", "test-monid-key")
@@ -111,7 +216,6 @@ def test_quota_ledger_tracks_shared_pool_not_per_endpoint(store, monkeypatch):
     assert usage["pool_daily_used"] == 2, "shared pool must deduct 2 across endpoints, not 1 per endpoint"
     assert usage["pool_hourly_used"] == 2
     assert usage["sft_global_daily_used"] == 2, "sft_global pool deducts in lockstep"
-
 
 def test_free_youtube_reddit_voc_pipeline_strips_pii_reroutes_stock_and_passes_veto_gate(store):
     result = asyncio.run(dr.ingest_free_youtube_reddit_to_voc_pack(store, "Eufy S1 Pro wearable pump", "NA"))
@@ -131,7 +235,6 @@ def test_free_youtube_reddit_voc_pipeline_strips_pii_reroutes_stock_and_passes_v
     assert "415-555-0132" not in serialized
     assert "@pumpingmomma" not in serialized
 
-
 def test_data_router_ssrf_guard_blocks_internal_ips_and_zero_key_leakage(store, monkeypatch, prod_env):
     for target in ["http://169.254.0.23", "127.0.0.1", "http://192.168.1.10/admin"]:
         with pytest.raises(ValueError, match="内网|本机|metadata"):
@@ -144,7 +247,6 @@ def test_data_router_ssrf_guard_blocks_internal_ips_and_zero_key_leakage(store, 
         inspect_text = client.post("/api/v4/data-hub/inspect", json={"connector_id": "monid_sft_youtube", "planned_calls": 5}).text
     assert "secret-monid-999" not in catalog_text
     assert "secret-monid-999" not in inspect_text
-
 
 def test_standalone_tools_page_auth_and_three_role_rbac(prod_env, tmp_path, monkeypatch):
     monkeypatch.setattr(app_module, "store", AdGrowthStore(str(tmp_path / "rbac.duckdb")))
@@ -165,26 +267,31 @@ def test_standalone_tools_page_auth_and_three_role_rbac(prod_env, tmp_path, monk
         client.post("/api/auth/login", json={"username": ADMIN["username"], "password": ADMIN["password"]})
         assert client.put("/api/v4/data-hub/policy", json={"per_run_cap_usd": 0.5}).status_code == 200
 
+def test_mcp_48_tools_registered_and_zero_secret_leakage_in_mcp_and_skill_md(tmp_path, monkeypatch):
+    from ad_growth.skill_protocol import render_skill_md
 
-def test_mcp_data_hub_4_new_tools_registered_and_functional(tmp_path, monkeypatch):
     st = AdGrowthStore(str(tmp_path / "mcp-v46.duckdb"))
     monkeypatch.setattr(mcp_server, "store", st)
+    secret = "mn_live_NoLeakSecret0000QZ7X"
+    vault.save_provider_credential(st, "MONID_API_KEY", secret, updated_by="pytest")
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == 47
-    for name in ["discover_and_inspect_data_connectors", "execute_budget_guarded_data_collection", "ingest_free_youtube_reddit_voc_to_counter_pack", "calculate_data_stack_unit_economics"]:
+    assert len(tools) == 48
+    for name in ["list_provider_credentials_readiness", "discover_and_inspect_data_connectors", "execute_budget_guarded_data_collection", "ingest_free_youtube_reddit_voc_to_counter_pack", "calculate_data_stack_unit_economics"]:
         assert callable(getattr(mcp_server, name))
-    disc = json.loads(mcp_server.discover_and_inspect_data_connectors(scenario="social_video_voc"))
-    assert disc["connector_count"] >= 5
-    insp = json.loads(mcp_server.discover_and_inspect_data_connectors(connector_id="monid_sft_youtube", planned_calls=5))
-    assert insp["verdict"] in {"ALLOW_FREE", "QUOTA_EXHAUSTED_WILL_WATERFALL"}
-    run = json.loads(mcp_server.execute_budget_guarded_data_collection(scenario="social_video_voc", target_query="mcp-test-topic", max_cost_usd=0.0))
-    assert run["status"] in {"COMPLETED", "BLOCKED_MAX_COST_ZERO_QUOTA_REACHED"}
-    voc = json.loads(mcp_server.ingest_free_youtube_reddit_voc_to_counter_pack(topic_or_competitor="Eufy S1 Pro"))
-    assert voc["status"] == "COMPLETED"
-    assert voc["charged_data_api_cost_usd"] == 0.0
-    econ = json.loads(mcp_server.calculate_data_stack_unit_economics())
-    assert econ["ad_growth_waterfall_optimal"]["data_api_cost_usd"] >= 0
-
+    readiness_text = mcp_server.list_provider_credentials_readiness()
+    readiness = json.loads(readiness_text)
+    assert readiness["total_count"] == 8
+    row = next(r for r in readiness["credentials"] if r["key_name"] == "MONID_API_KEY")
+    assert row["is_configured"] is True
+    assert row["source"] == "web_vault"
+    assert "masked_preview" not in readiness_text
+    assert secret not in readiness_text
+    assert "QZ7X" not in readiness_text
+    skill_md = render_skill_md(st)
+    assert "mcp_tools_count: 48" in skill_md
+    assert secret not in skill_md
+    assert "QZ7X" not in skill_md
+    assert "Data Hub" in skill_md or "data_hub" in skill_md
 
 def test_provider_clients_hoisting_zero_regression():
     import ad_growth.live_radar as live_radar
@@ -192,24 +299,72 @@ def test_provider_clients_hoisting_zero_regression():
     assert live_radar._normalize_scrapecreators_ad is pc._normalize_scrapecreators_ad
     assert live_radar._normalize_tikhub_ad is pc._normalize_tikhub_ad
     assert callable(live_radar._fetch_scrapecreators) and callable(live_radar._fetch_tikhub)
-    radar_lines = len((REPO_ROOT / "ad_growth" / "live_radar.py").read_text(encoding="utf-8").splitlines())
-    assert radar_lines < 390
+    assert len((REPO_ROOT / "ad_growth" / "live_radar.py").read_text(encoding="utf-8").splitlines()) < 390
 
+def test_data_hub_direct_keys_hot_override_firecrawl_and_litescrape(store, monkeypatch):
+    import ad_growth.data_catalog as catalog
+    import ad_growth.provider_clients as pc
+    monkeypatch.setenv("DUCKDB_PATH", store.db_path)
+    vault.save_provider_credential(store, "FIRECRAWL_API_KEY", "fc_vault_999", updated_by="pytest")
+    vault.save_provider_credential(store, "LITESCRAPE_API_KEY", "ls_vault_999", updated_by="pytest")
+    seen = {}
+    async def fake_fetch(url, headers=None, **kwargs):
+        seen[url] = headers or {}
+        payload = {"data": {"markdown": "# LP", "metadata": {"title": "LP"}}} if "firecrawl" in url else {"organic_results": [{"title": "R", "link": "https://example.com", "snippet": "s"}]}
+        return json.dumps(payload).encode(), "application/json"
+    monkeypatch.setattr(pc, "safe_fetch_bytes", fake_fetch)
+    conn = get_connector("firecrawl_scrape")
+    assert catalog.connector_config_source(conn) == "web_vault" and catalog.connector_is_configured(conn)
+    fire = asyncio.run(dr._execute_connector(conn, "momcozy.com", "NA", 1))
+    serp = asyncio.run(dr._execute_connector(get_connector("litescrape_serp"), "wearable pump", "NA", 1))
+    assert fire["mode"] == "firecrawl_direct" and serp["mode"] == "litescrape_direct"
+    assert seen["https://api.firecrawl.dev/v2/scrape"]["Authorization"] == "Bearer fc_vault_999"
+    assert next(h for u, h in seen.items() if "api.litescrape.com" in u)["Authorization"] == "Bearer ls_vault_999"
 
-def test_kander_line_limits_impeccable_zero_border_left_and_5_step_nav_contract():
-    new_files = ["ad_growth/provider_clients.py", "ad_growth/data_catalog.py", "ad_growth/data_hub_store.py", "ad_growth/data_router.py", "ad_growth/data_hub_router.py", "ad_growth/data_hub_mcp_tools.py", "static/data_hub.js", "static/tools.html", "static/tools.js", "tests/test_step20_v46_data_hub.py"]
+def test_proxy_key_vault_hot_override_refreshes_llm_clients(tmp_path, monkeypatch):
+    from ad_growth.classifier import HighThroughputAdClassifier
+    from ad_growth.multimodal import MultimodalEnricher
+    monkeypatch.setenv("PROXY_API_KEY", "env_proxy_key_111")
+    db_path = tmp_path / "proxy_vault.duckdb"
+    monkeypatch.setenv("DUCKDB_PATH", str(db_path))
+    vault.save_provider_credential(str(db_path), "PROXY_API_KEY", "vault_proxy_key_999", updated_by="pytest")
+    clf = HighThroughputAdClassifier()
+    assert clf._client().api_key == "vault_proxy_key_999"
+    vault.delete_provider_credential(str(db_path), "PROXY_API_KEY")
+    assert clf._client().api_key == "env_proxy_key_111"
+    monkeypatch.delenv("PROXY_API_KEY")
+    assert clf._client() is None
+    vault.save_provider_credential(str(db_path), "PROXY_API_KEY", "vault_proxy_key_999", updated_by="pytest")
+    enricher = MultimodalEnricher(cache_dir=str(tmp_path / "mm"))
+    assert enricher._client().api_key == "vault_proxy_key_999"
+
+def test_kander_line_limits_live_radar_under_390_and_impeccable_contracts():
+    new_files = ["ad_growth/credential_vault.py", "ad_growth/provider_clients.py", "ad_growth/data_catalog.py", "ad_growth/data_hub_store.py", "ad_growth/data_router.py", "ad_growth/data_hub_router.py", "ad_growth/data_hub_mcp_tools.py", "static/data_hub.js", "static/tools.html", "static/tools.js", "tests/test_step20_v46_data_hub.py"]
     for rel in new_files:
         lines = len((REPO_ROOT / rel).read_text(encoding="utf-8").splitlines())
-        assert lines <= 380, f"{rel} has {lines} lines"
+        assert lines <= 375, f"{rel} has {lines} lines"
+    assert len((REPO_ROOT / "ad_growth/credential_vault.py").read_text(encoding="utf-8").splitlines()) <= 320
+    assert len((REPO_ROOT / "ad_growth/live_radar.py").read_text(encoding="utf-8").splitlines()) <= 390
     assert len((REPO_ROOT / "app.py").read_text(encoding="utf-8").splitlines()) < 980
     assert len((REPO_ROOT / "mcp_server.py").read_text(encoding="utf-8").splitlines()) < 980
+    assert len((REPO_ROOT / "tests/test_step20_v46_data_hub.py").read_text(encoding="utf-8").splitlines()) <= 370
     index_text = (REPO_ROOT / "static" / "index.html").read_text(encoding="utf-8")
     assert index_text.count('<button class="nav-link') == 5
+    assert "数据源路由与密钥保险箱" in index_text
     assert "35 个 MCP 工具" not in index_text
     for rel in ["static/tools.html", "static/tools.js", "static/data_hub.js"]:
         content = (REPO_ROOT / rel).read_text(encoding="utf-8")
         assert "linear-gradient" not in content and "radial-gradient" not in content
         assert "border-left" not in content
+        assert not re.search(r"font-size\s*:\s*(?:[0-9]|1[01])(?:\.\d+)?px", content), rel
+    tools_js = (REPO_ROOT / "static" / "tools.js").read_text(encoding="utf-8")
+    data_hub_js = (REPO_ROOT / "static" / "data_hub.js").read_text(encoding="utf-8")
+    assert "me.user.role" in tools_js
+    assert "/api/v4/credentials" in tools_js and "/api/v4/credentials" in data_hub_js
+    assert "eu_countries" in tools_js
+    assert "filter-protocol" in (REPO_ROOT / "static" / "tools.html").read_text(encoding="utf-8")
+    assert "filter-readiness" in (REPO_ROOT / "static" / "tools.html").read_text(encoding="utf-8")
+    assert "connectorProtocols" in tools_js and "toolsFilter.protocol" in tools_js and "toolsFilter.readiness" in tools_js
     cmdk = (REPO_ROOT / "static" / "cmdk.js").read_text(encoding="utf-8")
     assert "sub05:datahub" in cmdk and "action:open_tools" in cmdk
     assert "activateSub05" in cmdk

@@ -14,8 +14,12 @@ from typing import Any
 
 from ad_growth import data_catalog as catalog
 from ad_growth import data_hub_store as hub
+from ad_growth.credential_vault import resolve_secret
 from ad_growth.live_radar import _REPLAY_ADS, _target_is_forbidden
-from ad_growth.provider_clients import MonidRunError, monid_key_configured, monid_run_and_wait
+from ad_growth.provider_clients import (
+    MonidRunError, fetch_dataforseo_amazon_reviews, fetch_dataforseo_serp, fetch_firecrawl_markdown,
+    fetch_litescrape_google_search, fetch_litescrape_shopify_products, monid_key_configured, monid_run_and_wait,
+)
 
 SFT_POOL_HOURLY_CAP = 50
 SFT_POOL_DAILY_CAP = 200
@@ -52,11 +56,23 @@ def discover_connectors(store: Any, scenario: str = "all", tier: str = "all") ->
     }
 
 
-def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20, expected_results_per_call: int = 20) -> dict[str, Any]:
+def _normalize_eu_countries(value: Any) -> list[str]:
+    raw = ["DE"] if value in (None, "") else (value if isinstance(value, list) else str(value).split(","))
+    countries = list(dict.fromkeys(str(x).strip().upper() for x in raw if str(x).strip()))
+    if not countries or any(c not in {"DE", "GB", "FR"} for c in countries):
+        raise ValueError("eu_countries must be a non-empty subset of DE, GB, FR")
+    return countries
+
+
+def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20, expected_results_per_call: int = 20, eu_countries: Any = None) -> dict[str, Any]:
     """Stage-2 dry-run estimate. Always $0: verdict + cost math across all six pricing models."""
     conn = catalog.get_connector(connector_id)
     if not conn:
         raise ValueError(f"unknown connector_id: {connector_id}")
+    countries = _normalize_eu_countries(eu_countries)
+    fanout = len(countries)
+    per_country_calls = max(1, int(planned_calls or 1))
+    planned_calls = per_country_calls * fanout
     policy = hub.get_policy(store)
     est = catalog.estimate_data_api_cost(conn, planned_calls, expected_results_per_call)
     ratio = catalog.price_trap_ratio(conn)
@@ -80,8 +96,10 @@ def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20
     else:
         verdict = "ALLOW_WITHIN_CAP"
     return {
-        "connector_id": connector_id, "connector": {**conn, "is_configured": catalog.connector_is_configured(conn)},
-        "planned_calls": planned_calls, "expected_results_per_call": expected_results_per_call,
+        "connector_id": connector_id, "connector": {**conn, "is_configured": catalog.connector_is_configured(conn), "config_source": catalog.connector_config_source(conn)},
+        "planned_calls": planned_calls, "planned_calls_per_country": per_country_calls,
+        "expected_results_per_call": expected_results_per_call,
+        "eu_countries": countries, "eu_country_fanout_multiplier": fanout,
         "estimated_data_api_cost_usd": est, "pricing_model": conn["pricing_model"],
         "price_trap_ratio_vs_cheapest": ratio, "verdict": verdict,
         "pool_state": usage, "spend_today_usd": spend_today, "policy": policy,
@@ -138,6 +156,19 @@ def _waterfall_candidates(scenario: str, explicit_connector_id: str = "") -> lis
 async def _execute_connector(conn: dict[str, Any], target_query: str, market: str, planned_calls: int) -> dict[str, Any]:
     """Dispatch to the hoisted/shared clients only. Returns {rows, markdown, calls, cost_usd}."""
     started = time.monotonic()
+    direct: dict[str, Any] | None = None
+    if conn["connector_id"] == "firecrawl_scrape":
+        direct = await fetch_firecrawl_markdown(target_query) if resolve_secret(None, "FIRECRAWL_API_KEY") else None
+    elif conn["connector_id"] == "litescrape_serp":
+        direct = await fetch_litescrape_google_search(target_query, market) if resolve_secret(None, "LITESCRAPE_API_KEY") else None
+    elif conn["connector_id"] == "litescrape_shopify":
+        direct = await fetch_litescrape_shopify_products(target_query) if resolve_secret(None, "LITESCRAPE_API_KEY") else None
+    elif conn["connector_id"] == "dataforseo_serp":
+        direct = await fetch_dataforseo_serp(target_query, market)
+    elif conn["connector_id"] == "dataforseo_amazon":
+        direct = await fetch_dataforseo_amazon_reviews(target_query, market)
+    if direct is not None:
+        return {**direct, "latency_ms": int((time.monotonic() - started) * 1000)}
     if conn["access_path"] == "monid_gateway" and conn["monid_provider"] and monid_key_configured():
         input_body = {"query": target_query, "market": market, "limit": 20}
         if "transcript" in conn["monid_endpoint"]:

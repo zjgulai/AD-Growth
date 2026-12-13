@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 from openai import AsyncOpenAI
 from ad_growth.config import settings
+from ad_growth.credential_vault import resolve_live_llm_key
 from ad_growth.schema import AdRawRecord
 from ad_growth.security import enforce_media_input_policy, is_local_media_allowed, safe_fetch_bytes
 
@@ -32,12 +33,20 @@ class MultimodalEnricher:
         self.cache_dir = Path(cache_dir or settings.multimodal_cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.ffmpeg_bin = shutil.which("ffmpeg")
-        self.client = (
-            AsyncOpenAI(base_url=settings.proxy_base_url, api_key=settings.proxy_api_key)
-            if settings.has_live_llm
-            else None
-        )
+        self.client = None
+        self.client_key = ""
         self.cache_hits = 0
+
+    def _client(self) -> AsyncOpenAI | None:
+        key = resolve_live_llm_key()
+        if not key:
+            self.client = None
+            self.client_key = ""
+            return None
+        if self.client is None or self.client_key != key:
+            self.client = AsyncOpenAI(base_url=settings.proxy_base_url, api_key=key)
+            self.client_key = key
+        return self.client
 
     def _cache_path(self, media_url: str) -> Path:
         digest = hashlib.sha256(media_url.strip().encode("utf-8")).hexdigest()[:24]
@@ -112,11 +121,12 @@ class MultimodalEnricher:
         return frames_b64, audio_file
 
     async def _transcribe_audio_if_supported(self, audio_path: Path | None) -> str:
-        if not audio_path or self.client is None:
+        client = self._client()
+        if not audio_path or client is None:
             return ""
         try:
             with audio_path.open("rb") as f:
-                tx = await self.client.audio.transcriptions.create(
+                tx = await client.audio.transcriptions.create(
                     model=settings.audio_transcribe_model,
                     file=f,
                 )
@@ -131,7 +141,8 @@ class MultimodalEnricher:
             self.cache_hits += 1
             return json.loads(cache_file.read_text(encoding="utf-8"))
 
-        if self.client is None:
+        client = self._client()
+        if client is None:
             digest = {
                 "media_url": media_url,
                 "mode": "offline_heuristic_digest",
@@ -174,7 +185,7 @@ class MultimodalEnricher:
                 content_blocks.append({"type": "image_url", "image_url": {"url": media_url}})
 
             try:
-                resp = await self.client.chat.completions.create(
+                resp = await client.chat.completions.create(
                     model=settings.vision_model,
                     temperature=0.0,
                     max_tokens=220,
