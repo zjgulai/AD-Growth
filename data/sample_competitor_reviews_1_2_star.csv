@@ -1,0 +1,12 @@
+review_id,competitor,product_name,source,rating,review_date,title,body,verified_purchase,market
+voc-001,Eufy,S1 Wearable,amazon,1,2026-02-11,Hot and heavy after one hour,"The motor area gets hot and the pump feels heavy during commutes. Email me at tiredmom@example.com or call 415-555-0199.",yes,NA
+voc-002,Elvie,Stride,amazon,2,2026-02-12,Leaks when I bend over,"Milk leaks when I bend to pick up my toddler. Ask @pumpingmom2026 for photos.",yes,NA
+voc-003,Elvie,Stride,trustpilot,1,2026-02-13,Warranty runaround,"Premium price but warranty support refused the return claim and made repair impossible.",yes,EU
+voc-004,Spectra,S1 Plus,reddit,1,2026-02-05,Nine parts at midnight,"Washing nine small parts at midnight is a nightmare after every session.",yes,NA
+voc-005,Medela,Pump In Style,amazon,2,2026-02-04,Milk inside tubing,"Milk backed into the tubing and cleaning the parts felt impossible at 2am.",yes,NA
+voc-006,Eufy,S1 Wearable,amazon,1,2026-02-02,Expensive with unclear warranty,"Too expensive for the quality and warranty support refused my refund request.",yes,NA
+voc-007,Willow,Go,trustpilot,2,2026-02-01,Price anxiety,"Premium price, confusing warranty terms, and expensive replacement parts.",no,EU
+voc-008,Spectra,S2,amazon,1,2026-02-08,Suction faded quickly,"Suction drop after two weeks and the motor stopped emptying efficiently.",yes,NA
+voc-009,Elvie,Stride,amazon,2,2026-02-09,Too loud for Zoom,"The motor noise was embarrassing during office Zoom calls.",yes,NA
+voc-010,Eufy,S1 Wearable,amazon,1,2026-02-10,"漏奶严重","弯腰抱娃时漏奶，清洗零件也很麻烦，售后电话 400-555-0188。",yes,EU
+voc-011,Medela,Swing,amazon,5,2026-02-11,Works well,"Reliable suction for home use.",yes,NA

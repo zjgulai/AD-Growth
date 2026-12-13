@@ -1,4 +1,4 @@
-# AD-Growth v4.1-workbench — Tencent Cloud Docker delivery.
+# AD-Growth v4.6.0-data-hub — Tencent Cloud Docker delivery.
 #
 # Two deployment modes:
 #   1. Host-nginx mode (default, used on the production server):
@@ -20,11 +20,12 @@ services:
       args:
         APT_MIRROR: ${APT_MIRROR:-mirrors.ustc.edu.cn}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.cloud.tencent.com/pypi/simple}
-    image: momcozy-ad-growth:4.1.0-workbench
+    image: momcozy-ad-growth:4.6.0-data-hub
     container_name: momcozy-ad-growth
     restart: unless-stopped
     env_file:
-      - .env.prod
+      - path: .env.prod
+        required: false
     environment:
       - AUTH_ENABLED=true
       - ALLOW_LOCAL_MEDIA_PATH=false

@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass
 from openai import AsyncOpenAI
 from ad_growth.config import settings
+from ad_growth.credential_vault import resolve_live_llm_key
 from ad_growth.runtime_config import runtime_config
 from ad_growth.schema import (
     AdLLMJudgement,
@@ -262,18 +263,27 @@ def _deterministic_maternal_fallback(rec: AdRawRecord) -> AdLLMJudgement:
 
 class HighThroughputAdClassifier:
     def __init__(self) -> None:
-        self.client = (
-            AsyncOpenAI(base_url=settings.proxy_base_url, api_key=settings.proxy_api_key)
-            if settings.has_live_llm
-            else None
-        )
+        self.client = None
+        self.client_key = ""
+
+    def _client(self) -> AsyncOpenAI | None:
+        key = resolve_live_llm_key()
+        if not key:
+            self.client = None
+            self.client_key = ""
+            return None
+        if self.client is None or self.client_key != key:
+            self.client = AsyncOpenAI(base_url=settings.proxy_base_url, api_key=key)
+            self.client_key = key
+        return self.client
 
     async def _classify_one(self, rec: AdRawRecord, sem: asyncio.Semaphore) -> ClassifiedAdRow:
         t0 = time.perf_counter()
         tier = compute_longevity_tier(rec.days_active)
         weight = compute_signal_weight(rec.days_active, rec.variant_count)
 
-        if self.client is not None:
+        client = self._client()
+        if client is not None:
             async with sem:
                 user_prompt = (
                     f"BRAND: {rec.brand} | DAYS_ACTIVE: {rec.days_active} | MEDIA: {rec.media_type}\n"
@@ -286,7 +296,7 @@ class HighThroughputAdClassifier:
                     f"JSON_SCHEMA: {json.dumps(AdLLMJudgement.model_json_schema())}"
                 )
                 try:
-                    resp = await self.client.chat.completions.create(
+                    resp = await client.chat.completions.create(
                         model=settings.classifier_model,
                         temperature=0.0,
                         response_format={"type": "json_object"},
@@ -333,7 +343,7 @@ class HighThroughputAdClassifier:
         elapsed = max(0.001, time.perf_counter() - t_start)
         total_judgements = len(rows) * 16
         total_cost = round(sum(r.cost_usd for r in rows), 5)
-        mode = rows[0].engine_mode if rows else ("live_proxy" if settings.has_live_llm else "smart_deterministic_engine")
+        mode = rows[0].engine_mode if rows else ("live_proxy" if resolve_live_llm_key() else "smart_deterministic_engine")
 
         telemetry = BatchTelemetry(
             total_input_ads=len(records),

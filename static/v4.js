@@ -37,8 +37,10 @@ function switchSub02(tab, btn) {
   document.getElementById("sub-02-preflight").style.display = tab === "preflight" ? "block" : "none";
   document.getElementById("sub-02-actionlog").style.display = tab === "actionlog" ? "block" : "none";
   document.getElementById("sub-02-amazonppc").style.display = tab === "amazonppc" ? "block" : "none";
+  document.getElementById("sub-02-defense").style.display = tab === "defense" ? "block" : "none";
   if (tab === "actionlog") refreshActionLogs();
   if (tab === "amazonppc" && typeof refreshAmazonPpc === "function") refreshAmazonPpc();
+  if (tab === "defense" && typeof refreshDefenseSummary === "function") refreshDefenseSummary();
   if (tab === "t6") refreshT6Monitor();
   if (tab === "preflight") { refreshPreflight(); refreshMetaRules(); }
 }

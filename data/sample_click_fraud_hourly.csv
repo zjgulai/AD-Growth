@@ -1,0 +1,4 @@
+campaign_id,channel,sku_code,cvr_zscore,clicks_zscore,exhausted_before_12h,spend_before_12h_pct,clicks_09_11_pct,unauthorized_3p_sellers
+TT-M5-MORNINGSPIKE,tiktok_shop,M5,-3.1,2.8,true,91,42,0
+META-M5-HEALTHY,shopify_dtc,M5,-0.4,0.6,false,48,18,0
+AMZ-S12-HIJACK,amazon_halo,S12_PRO,-1.1,0.7,false,52,20,2

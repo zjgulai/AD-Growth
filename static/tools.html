@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>数据工具库 · Momcozy AD-Growth Data & MCP Registry</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/warroom.css" />
+<style>
+  html, body { margin: 0; padding: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
+  .tools-topbar { position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
+  .tools-brand { font-size: 14px; font-weight: 700; letter-spacing: 0.01em; }
+  .tools-brand span { color: var(--ink-muted); font-weight: 500; }
+  .tools-topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tools-wrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px 80px; }
+  .tools-hero { padding: 34px 0 22px; }
+  .tools-hero h1 { font-size: clamp(28px, 4.4vw, 44px); font-weight: 700; letter-spacing: -0.02em; margin: 10px 0 12px; }
+  .tools-hero p { font-size: 15px; color: var(--ink-secondary); max-width: 760px; line-height: 1.65; margin: 0; }
+  .calc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 26px; margin: 14px 0 18px; }
+  .calc-slider label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-secondary); margin-bottom: 6px; }
+  .calc-slider input[type="range"] { width: 100%; accent-color: var(--action); }
+  .calc-out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .calc-out .tile-card { margin: 0; }
+  .calc-price { font-family: var(--font-mono); font-size: 24px; font-weight: 700; margin: 8px 0 4px; }
+  .calc-note { font-size: 12px; color: var(--ink-muted); line-height: 1.55; }
+  .filter-bar { display: flex; flex-direction: column; gap: 10px; margin: 26px 0 18px; }
+  .filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .filter-row .filter-label { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); min-width: 64px; }
+  .conn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .conn-card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-card, 16px); padding: 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .conn-card.trap { border-color: var(--err-ink, #c33); }
+  .conn-name { font-size: 14px; font-weight: 700; line-height: 1.4; }
+  .conn-price { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); }
+  .conn-tip { font-size: 12px; color: var(--ink-muted); line-height: 1.55; flex: 1; }
+  .conn-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--hairline); padding-top: 10px; }
+  .pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .snippet-block { background: var(--canvas); border: 1px solid var(--hairline); border-radius: 10px; padding: 12px 14px; font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 8px 0 14px; line-height: 1.6; }
+  .kv-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--hairline); font-size: 12.5px; }
+  .kv-line b { font-weight: 600; color: var(--ink-secondary); }
+  .conn-foot-meta { font-size: 12px; color: var(--ink-muted); }
+  .empty-note { font-size: 12.5px; color: var(--ink-muted); }
+  .calc-footnote { grid-column: 1/-1; font-size: 12px; color: var(--ink-muted); }
+  .drawer-copy { font-size: 12.5px; color: var(--ink-secondary); margin-bottom: 12px; line-height: 1.55; }
+  .drawer-section-title { margin: 16px 0 4px; font-size: 13px; font-weight: 750; }
+  .drawer-footnote { margin-top: 16px; font-size: 12px; color: var(--ink-muted); line-height: 1.5; }
+  .eu-fanout { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 0; border-top: 1px solid var(--hairline); font-size: 12.5px; color: var(--ink-secondary); }
+  .eu-fanout label { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
+  @media (max-width: 960px) { .conn-grid { grid-template-columns: repeat(2, 1fr); } .calc-out { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .conn-grid { grid-template-columns: 1fr; } .calc-grid { grid-template-columns: 1fr; } .tools-wrap { padding: 20px 14px 60px; } }
+</style>
+</head>
+<body>
+<header class="tools-topbar">
+  <div class="tools-brand">Momcozy AD-Growth <span>· Data &amp; MCP Registry</span></div>
+  <div class="tools-topbar-right">
+    <div class="segmented" title="亮色画廊 / Lapis 哑光暗色切换">
+      <button class="seg-item active" id="theme-light" onclick="setToolsTheme('light')">Light</button>
+      <button class="seg-item" id="theme-dark" onclick="setToolsTheme('dark')">Dark</button>
+    </div>
+    <span class="pill blue" id="tools-role-badge" style="display:none"></span>
+    <a class="btn-pill outline-blue sm" href="/" style="text-decoration:none;">← 返回增长决策舱 (/)</a>
+  </div>
+</header>
+
+<main class="tools-wrap">
+  <section class="tools-hero">
+    <div class="field-eyebrow"><span>2026-07 实测定价 · MONID GATEWAY × 直连双轨</span><span>DATA HUB</span></div>
+    <h1>跨境数据采集工具选型中心。</h1>
+    <p>7 大场景 × 24+ 连接器,全部标注实测单价、共享池配额与防烧钱陷阱。Discover / Inspect 永远 $0;执行受 maxCost 硬锁与双重熔断保护,绝不静默扣费。</p>
+  </section>
+
+  <section class="tile-card" id="calc-card">
+    <div class="tile-hd">
+      <span class="tile-hd-title">三策略采集成本实时测算台</span>
+      <span class="tile-hd-mono">分列数据 API 费与宿主 LLM 读数估算费</span>
+    </div>
+    <div class="calc-grid">
+      <div class="calc-slider"><label><span>竞品广告扫描数</span><b class="mono" id="v-ads">400</b></label><input type="range" id="s-ads" min="0" max="2000" step="50" value="400" oninput="recalcCostComparison()" /></div>
+      <div class="calc-slider"><label><span>落地页 Markdown 页数</span><b class="mono" id="v-lp">40</b></label><input type="range" id="s-lp" min="0" max="400" step="5" value="40" oninput="recalcCostComparison()" /></div>
+      <div class="calc-slider"><label><span>YouTube 字幕视频数</span><b class="mono" id="v-yt">20</b></label><input type="range" id="s-yt" min="0" max="200" step="5" value="20" oninput="recalcCostComparison()" /></div>
+      <div class="calc-slider"><label><span>Amazon 评论条数</span><b class="mono" id="v-rv">200</b></label><input type="range" id="s-rv" min="0" max="2000" step="50" value="200" oninput="recalcCostComparison()" /></div>
+    </div>
+    <div class="calc-out" id="calc-out"></div>
+  </section>
+
+  <section>
+    <div class="filter-bar">
+      <div class="filter-row">
+        <span class="filter-label">场景</span>
+        <div class="segmented" id="filter-scenario" style="overflow-x:auto;"></div>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">计费层级</span>
+        <div class="segmented" id="filter-tier">
+          <button class="seg-item active" data-tier="all" onclick="setToolsFilter('tier','all',this)">全部</button>
+          <button class="seg-item" data-tier="free_zero" onclick="setToolsFilter('tier','free_zero',this)">$0 免费</button>
+          <button class="seg-item" data-tier="micro_cent" onclick="setToolsFilter('tier','micro_cent',this)">微美分按量</button>
+          <button class="seg-item" data-tier="subscription" onclick="setToolsFilter('tier','subscription',this)">月租订阅</button>
+        </div>
+        <input type="text" id="filter-keyword" autocomplete="off" placeholder="搜索连接器、Provider、协议…" style="flex:1;min-width:200px;max-width:320px;" oninput="renderToolsGallery()" />
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">协议</span>
+        <div class="segmented" id="filter-protocol">
+          <button class="seg-item active" onclick="setToolsFilter('protocol','all',this)">全部</button>
+          <button class="seg-item" onclick="setToolsFilter('protocol','REST',this)">REST</button>
+          <button class="seg-item" onclick="setToolsFilter('protocol','MCP',this)">MCP</button>
+          <button class="seg-item" onclick="setToolsFilter('protocol','CLI',this)">CLI</button>
+          <button class="seg-item" onclick="setToolsFilter('protocol','SKILL.md',this)">SKILL.md</button>
+        </div>
+        <span class="filter-label">就绪</span>
+        <div class="segmented" id="filter-readiness">
+          <button class="seg-item active" onclick="setToolsFilter('readiness','all',this)">全部</button>
+          <button class="seg-item" onclick="setToolsFilter('readiness','ready',this)">已就绪</button>
+          <button class="seg-item" onclick="setToolsFilter('readiness','unconfigured',this)">未配钥</button>
+        </div>
+      </div>
+    </div>
+    <div class="conn-grid" id="conn-grid"></div>
+  </section>
+</main>
+
+<div class="drawer-bg" id="inspect-drawer-bg" onclick="if(event.target===this)closeInspectDrawer()">
+  <div class="drawer">
+    <div class="drawer-hd"><span id="inspect-title">Inspect &amp; 接入代码</span><button class="btn-pill sm" onclick="closeInspectDrawer()">关闭</button></div>
+    <div class="drawer-body" id="inspect-body"></div>
+  </div>
+</div>
+
+<script src="/static/tools.js"></script>
+</body>
+</html>
