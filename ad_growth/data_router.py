@@ -210,7 +210,8 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
     policy = hub.get_policy(store)
     purged = hub.purge_expired_raw_cache(store, ttl_days=policy["cache_ttl_days"])
     cache_key = hub.cache_key_for(scenario, target_query, market)
-    hard_zero = float(max_cost_usd) <= 0.0 or policy["max_cost_zero_lock"]
+    caller_cap = 0.0 if policy["max_cost_zero_lock"] else max(0.0, float(max_cost_usd or 0.0))
+    hard_zero = caller_cap <= 0.0
 
     cached = hub.cache_get(store, cache_key)
     if cached and not cached["expired"] and cached["markdown"]:
@@ -237,6 +238,8 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
             if hard_zero:
                 trace.append({"step": step, "connector_id": conn["connector_id"], "event": "max_cost_zero_skip_paid"})
                 continue
+            if est > caller_cap:
+                return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_MAX_COST_CAP", "charged_data_api_cost_usd": 0.0, "blocker": f"estimated ${est} exceeds maxCost ${caller_cap}", "waterfall_trace": trace, "generated_at": _now_iso()}
             if est > policy["per_run_cap_usd"]:
                 return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_BUDGET_CAP", "charged_data_api_cost_usd": 0.0, "blocker": f"estimated ${est} exceeds per_run_cap ${policy['per_run_cap_usd']}", "waterfall_trace": trace, "generated_at": _now_iso()}
             if hub.spend_today_usd(store) + est > policy["daily_workspace_cap_usd"]:
@@ -265,16 +268,18 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
             trace.append({"step": step, "connector_id": conn["connector_id"], "event": "empty_result_zero_charge"})
             continue
         cost = float(outcome.get("cost_usd") or 0.0)
-        zero_lock_violation = hard_zero and cost > 0
+        budget_violation = cost > caller_cap
         hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": conn["connector_id"], "status": "COMPLETED", "billing_type": conn["pricing_model"], "cost_usd": cost, "latency_ms": outcome.get("latency_ms") or 0, "pool_key": conn["quota_pool_key"], "results_count": len(rows), "waterfall_step": step})
-        if zero_lock_violation:
+        if budget_violation:
+            violation_status = "BLOCKED_MAX_COST_ZERO_LOCK" if hard_zero else "BLOCKED_MAX_COST_CAP"
+            violation_note = "上游免费路由返回非零费用;已按实际成本入账并停止瀑布,绝不改写为 $0" if hard_zero else f"上游实际成本 ${cost} 超过 maxCost ${caller_cap};已按实际成本入账并停止瀑布,绝不改写成本回执"
             return {
                 "run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market,
-                "status": "BLOCKED_MAX_COST_ZERO_LOCK", "cache_hit": False, "charged_data_api_cost_usd": cost,
+                "status": violation_status, "cache_hit": False, "charged_data_api_cost_usd": cost,
                 "provider_mode": outcome.get("mode"), "connector_used": conn["connector_id"], "rows_count": len(rows),
-                "blocker": "上游免费路由返回非零费用;已按实际成本入账并停止瀑布,绝不改写为 $0",
-                "waterfall_trace": trace + [{"step": step, "connector_id": conn["connector_id"], "event": "blocked_nonzero_cost_under_max_cost_zero"}],
-                "cost_receipt": {"data_api_cost_usd": cost, "calls": outcome.get("calls") or 0, "billing_type": conn["pricing_model"], "cache_hit": False, "zero_cost_lock_violation": True},
+                "blocker": violation_note,
+                "waterfall_trace": trace + [{"step": step, "connector_id": conn["connector_id"], "event": "blocked_cost_over_max_cost"}],
+                "cost_receipt": {"data_api_cost_usd": cost, "calls": outcome.get("calls") or 0, "billing_type": conn["pricing_model"], "cache_hit": False, "max_cost_violation": True},
                 "decision_support_only": True, "generated_at": _now_iso(),
             }
         cache_meta = hub.cache_put(store, cache_key, outcome.get("markdown") or "", conn["connector_id"], ttl_days=policy["cache_ttl_days"])

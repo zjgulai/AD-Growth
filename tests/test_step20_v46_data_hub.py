@@ -121,10 +121,7 @@ def test_verify_provider_key_pins_official_domain_and_rejects_unknown_keys(store
         return b"{}", "application/json"
     result = asyncio.run(vault.verify_provider_key(store, "MONID_API_KEY", fetcher=fake_fetch))
     assert result["status"] == "VERIFIED_OK"
-    assert captured["url"] == "https://api.monid.ai/v1/auth/whoami"
-    assert captured["url"].startswith("https://api.monid.ai/")
-    assert captured["timeout"] == 6.0
-    assert captured["max_redirects"] == 0
+    assert (captured["url"], captured["timeout"], captured["max_redirects"]) == ("https://api.monid.ai/v1/auth/whoami", 6.0, 0)
     assert captured["headers"]["Authorization"] == f"Bearer {secret}"
     assert secret not in json.dumps(result)
     with pytest.raises(ValueError, match="unknown provider key"):
@@ -172,6 +169,9 @@ def test_discover_inspect_run_enforces_max_cost_zero_hard_lock(store, monkeypatc
     assert paid_insp["verdict"] == "BLOCKED_MAX_COST_ZERO_LOCK"
 
 def test_per_run_and_daily_workspace_budget_circuit_breakers(store, monkeypatch):
+    hub.update_policy(store, {"per_run_cap_usd": 5.0})
+    caller_limited = asyncio.run(dr.execute_routed_collection(store, "ecommerce_reviews_bsr", "B0BTEST0", "NA", max_cost_usd=0.10, planned_calls=200))
+    assert (caller_limited["status"], "maxCost" in caller_limited["blocker"], hub.spend_today_usd(store)) == ("BLOCKED_MAX_COST_CAP", True, 0.0)
     hub.update_policy(store, {"per_run_cap_usd": 0.10})
     out = asyncio.run(dr.execute_routed_collection(store, "ecommerce_reviews_bsr", "B0BTEST", "NA", max_cost_usd=5.0, planned_calls=200))
     assert (out["status"], out["charged_data_api_cost_usd"], hub.spend_today_usd(store)) == ("BLOCKED_BUDGET_CAP", 0.0, 0.0)
