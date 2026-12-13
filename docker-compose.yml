@@ -20,7 +20,7 @@ services:
       args:
         APT_MIRROR: ${APT_MIRROR:-mirrors.ustc.edu.cn}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.cloud.tencent.com/pypi/simple}
-    image: momcozy-ad-growth:4.5.0-live-radar
+    image: momcozy-ad-growth:4.6.0-data-hub
     container_name: momcozy-ad-growth
     restart: unless-stopped
     env_file:
