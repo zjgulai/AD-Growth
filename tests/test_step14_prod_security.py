@@ -28,10 +28,10 @@ from ad_growth.storage import AdGrowthStore
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-ADMIN = {"username": "rootadmin", "password": "AdminPass#9982", "role": "admin", "label": "增长负责人"}
-OPERATOR = {"username": "buyer01", "password": "BuyerPass#5521", "role": "operator", "label": "Meta投手"}
-GUEST = {"username": "vipguest", "password": "GuestPass#3310", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
-EXPIRED_GUEST = {"username": "oldguest", "password": "OldPass#1100", "role": "guest", "label": "过期访客", "expires": "2020-01-01"}
+ADMIN = {"username": "rootadmin", "password": "<test-only-admin-password>", "role": "admin", "label": "增长负责人"}
+OPERATOR = {"username": "buyer01", "password": "<test-only-operator-password>", "role": "operator", "label": "Meta投手"}
+GUEST = {"username": "vipguest", "password": "<test-only-guest-password>", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
+EXPIRED_GUEST = {"username": "oldguest", "password": "<test-only-expired-password>", "role": "guest", "label": "过期访客", "expires": "2020-01-01"}
 
 
 @pytest.fixture()

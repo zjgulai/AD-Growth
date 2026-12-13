@@ -23,9 +23,9 @@ from ad_growth.storage import AdGrowthStore
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA = REPO_ROOT / "data"
-ADMIN = {"username": "rootadmin", "password": "AdminPass#9982", "role": "admin", "label": "增长负责人"}
-OPERATOR = {"username": "buyer01", "password": "BuyerPass#5521", "role": "operator", "label": "Meta投手"}
-GUEST = {"username": "vipguest", "password": "GuestPass#3310", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
+ADMIN = {"username": "rootadmin", "password": "<test-only-admin-password>", "role": "admin", "label": "增长负责人"}
+OPERATOR = {"username": "buyer01", "password": "<test-only-operator-password>", "role": "operator", "label": "Meta投手"}
+GUEST = {"username": "vipguest", "password": "<test-only-guest-password>", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
 
 
 @pytest.fixture()
@@ -225,7 +225,7 @@ def test_rbac_blocks_guest_uploads_and_enforces_csv_10mb_limit(prod_env, tmp_pat
 def test_mcp_current_tools_registered_and_v43_tools_functional(tmp_path, monkeypatch):
     st = mk_store(tmp_path / "mcp-v43.duckdb")
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 48
+    assert len(mcp_server.mcp._tool_manager._tools) == 51
     assert "reset" in inspect.signature(mcp_server.analyze_amazon_search_terms_csv).parameters
     assert "reset" in inspect.signature(mcp_server.evaluate_creator_affiliate_detox_csv).parameters
     assert "reset" in inspect.signature(mcp_server.scan_sku_health_sabc_with_degradation).parameters

@@ -17,7 +17,12 @@ def _json(payload: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False, allow_nan=False)
 
 
-def _read_local_csv(csv_path: str, max_bytes: int, label: str) -> tuple[bytes, str]:
+def _read_local_csv(csv_path: str, max_bytes: int, label: str, csv_text: str = "") -> tuple[bytes, str, str]:
+    if str(csv_text or "").strip():
+        raw = str(csv_text).encode("utf-8")
+        if len(raw) > max_bytes:
+            raise ValueError(f"{label} CSV exceeds the 10MB safety limit")
+        return raw, "inline_mcp_payload.csv", "mcp_csv_text"
     target = Path(csv_path).expanduser().resolve()
     if target.suffix.lower() != ".csv":
         raise ValueError(f"{label} only accepts .csv files")
@@ -25,7 +30,7 @@ def _read_local_csv(csv_path: str, max_bytes: int, label: str) -> tuple[bytes, s
         raise ValueError(f"{label} CSV file not found: {target}")
     if target.stat().st_size > max_bytes:
         raise ValueError(f"{label} CSV exceeds the 10MB safety limit")
-    return target.read_bytes(), target.name
+    return target.read_bytes(), target.name, "mcp_csv_path"
 
 
 def register_causal_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
@@ -36,21 +41,21 @@ def register_causal_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
         return getattr(module, "store", store) if module is not None else store
 
     @mcp.tool()
-    def evaluate_geo_did_incrementality_csv(csv_path: str = "", reset: bool = False) -> str:
+    def evaluate_geo_did_incrementality_csv(csv_path: str = "", reset: bool = False, csv_text: str = "") -> str:
         """Evaluate geo-DiD true incrementality, contamination exclusion, parallel-trend guardrails and cannibalization."""
         try:
             causal_store = CausalStore(active_store())
             if reset:
                 causal_store.clear_causal_geo_analysis()
-            if not csv_path:
+            if not csv_path and not csv_text.strip():
                 return _json(causal_summary(active_store()))
-            raw, filename = _read_local_csv(csv_path, MAX_CAUSAL_CSV_BYTES, "geo-DiD experiment")
+            raw, filename, mode = _read_local_csv(csv_path, MAX_CAUSAL_CSV_BYTES, "geo-DiD experiment", csv_text)
             result = {
                 "status": "ok",
                 "geo_did": evaluate_geo_did_csv(raw, filename=filename),
                 "hill_allocation": optimize_hill_marginal_roas(),
                 "auto_write_allowed": False,
-                "data_source_mode": "mcp_csv_path",
+                "data_source_mode": mode,
                 "source_filename": filename,
             }
             causal_store.save_causal_geo_analysis(result, filename=filename)
@@ -71,6 +76,8 @@ def register_causal_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
         audience_csv_path: str = "",
         fraud_csv_path: str = "",
         reset: bool = False,
+        audience_csv_text: str = "",
+        fraud_csv_text: str = "",
     ) -> str:
         """Audit T4 freshness locks, atomic effective audience size, B7 click fraud and listing hijack alerts."""
         try:
@@ -78,13 +85,19 @@ def register_causal_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
             causal_store = CausalStore(active)
             if reset:
                 causal_store.clear_defense()
-            if audience_csv_path:
-                raw, filename = _read_local_csv(audience_csv_path, MAX_DEFENSE_CSV_BYTES, "T4 audience")
+            input_modes = []
+            if audience_csv_path or audience_csv_text.strip():
+                raw, filename, mode = _read_local_csv(audience_csv_path, MAX_DEFENSE_CSV_BYTES, "T4 audience", audience_csv_text)
+                input_modes.append(mode)
                 causal_store.save_audience_pack_analysis(audit_t4_audience_packs(raw, filename=filename), filename=filename)
-            if fraud_csv_path:
-                raw, filename = _read_local_csv(fraud_csv_path, MAX_DEFENSE_CSV_BYTES, "B7 click fraud")
+            if fraud_csv_path or fraud_csv_text.strip():
+                raw, filename, mode = _read_local_csv(fraud_csv_path, MAX_DEFENSE_CSV_BYTES, "B7 click fraud", fraud_csv_text)
+                input_modes.append(mode)
                 causal_store.save_traffic_defense_analysis(detect_click_fraud_and_hijack(raw, filename=filename), filename=filename)
-            return _json(defense_summary(active))
+            summary = defense_summary(active)
+            if input_modes:
+                summary["csv_input_mode"] = "mcp_csv_text" if all(mode == "mcp_csv_text" for mode in input_modes) else "mcp_csv_mixed"
+            return _json(summary)
         except ValueError as exc:
             return _json({"status": "error", "error": str(exc)})
 

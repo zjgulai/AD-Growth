@@ -33,6 +33,8 @@ from ad_growth.kb_bridge import propose_knowledge_card_to_staging
 from ad_growth.meta_csv_parser import MAX_META_CSV_BYTES, parse_meta_ads_manager_csv
 from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.notifier import GrowthAlertNotifier
+from ad_growth.data_hub_store import get_policy as get_data_hub_policy, purge_expired_raw_cache
+from ad_growth.live_radar import run_entry_c_two_stage_radar
 from ad_growth.order_reconciler import (
     MAX_ORDER_CSV_BYTES,
     build_live_l0_health,
@@ -43,6 +45,7 @@ from ad_growth.report_exporter import export_weekly_snapshot_to_file
 from ad_growth.runtime_config import runtime_config
 from ad_growth.storage import AdGrowthStore
 from ad_growth.trigger_hub import synthesize_cross_domain_trigger_hub
+from ad_growth.schema import AdRawRecord
 
 MAX_COMPETITOR_CSV_BYTES = 10 * 1024 * 1024
 
@@ -111,7 +114,7 @@ async def run_daily_patrol(
 ) -> dict[str, Any]:
     if daily_budget_usd <= 0:
         raise ValueError("daily_budget_usd 必须大于 0")
-    if source not in {"seed_csv", "csv_file", "apify_live"}:
+    if source not in {"seed_csv", "csv_file", "apify_live", "entry_c_radar"}:
         raise ValueError(f"未知竞品素材输入源: {source}")
 
     if report_path and Path(report_path).suffix.lower() not in {".html", ".htm"}:
@@ -169,6 +172,36 @@ async def run_daily_patrol(
             if not brands:
                 raise ValueError("apify_live 至少需要一个品牌名")
             records = await fetch_apify_brand_ads(brands, settings.apify_api_token)
+        elif source == "entry_c_radar":
+            radar_result = await run_entry_c_two_stage_radar(
+                active_store,
+                competitor_domain_or_brand=source_target or "eufy.com",
+                provider="auto",
+                max_ads=120,
+                persist_winners=True,
+            )
+            records = [
+                AdRawRecord(
+                    ad_id=str(ad.get("ad_id") or "unknown"),
+                    brand=str(ad.get("brand") or "unknown"),
+                    days_active=int(ad.get("days_active") or 0),
+                    variant_count=int(ad.get("variant_count") or 1),
+                    media_type=str(ad.get("media_type") or "video"),
+                    media_url=str(ad.get("media_url") or ""),
+                    headline=str(ad.get("headline") or ""),
+                    body_copy=str(ad.get("body_copy") or ""),
+                    cta_text=str(ad.get("cta_text") or "Shop Now"),
+                    visual_notes=str(ad.get("visual_notes") or ""),
+                    landing_page_url=str(ad.get("landing_page_url") or ""),
+                    lp_hero_text=str(ad.get("lp_hero_text") or ""),
+                )
+                for ad in radar_result.get("winners", [])
+            ]
+            print(
+                f"  [2/5] 🛰️ Entry-C scanned {radar_result.get('scanned_ads', 0)} ads; "
+                f"deep-dived {len(radar_result.get('winners', []))} evergreen winners "
+                f"(waste saved {radar_result.get('cost_receipt', {}).get('multimodal_waste_saved_pct', 0)}%)"
+            )
         else:
             records = load_seed_csv()
         if not records:
@@ -293,6 +326,13 @@ async def run_daily_patrol(
             )
             print(f"  [5/5] 📚 AD-Agent staging proposal ({stage_card_for}): {staging_res['status']}")
 
+        try:
+            cache_policy = get_data_hub_policy(active_store)
+            expired_md_cache_purged = purge_expired_raw_cache(active_store, ttl_days=int(cache_policy.get("cache_ttl_days") or 7))
+        except Exception as exc:
+            expired_md_cache_purged = 0
+            print(f"  [cache] ⚠️ Markdown cache purge skipped: {type(exc).__name__}: {exc}")
+
         elapsed_sec = round(time.perf_counter() - t0, 2)
         summary: dict[str, Any] = {
             "status": "p0_halt_alert" if l0_gate["p0_halt"] else "ok",
@@ -307,6 +347,7 @@ async def run_daily_patrol(
             "p0_tickets_count": len(p0_tickets),
             "total_tickets_count": len(diagnosis["tickets"]),
             "trigger_hub_overview": trigger_hub_overview,
+            "expired_md_cache_purged": expired_md_cache_purged,
             "report_export": export_res,
             "notification": {
                 "status": notify_res.get("status"),
@@ -343,8 +384,8 @@ async def run_daily_patrol(
 
 def _build_arg_parser() -> argparse.ArgumentParser:
     p = PatrolArgumentParser(description="Momcozy AD-Growth automated daily patrol runner")
-    p.add_argument("--source", default="seed_csv", choices=["seed_csv", "csv_file", "apify_live"])
-    p.add_argument("--source-target", default="", help="CSV path (csv_file) or comma-separated brand names (apify_live)")
+    p.add_argument("--source", default="seed_csv", choices=["seed_csv", "csv_file", "apify_live", "entry_c_radar"])
+    p.add_argument("--source-target", default="", help="CSV path (csv_file), brand names (apify_live), or competitor domain/brand (entry_c_radar)")
     p.add_argument("--meta-csv", default="", help="Optional Meta Ads Manager exported CSV path")
     p.add_argument("--orders-csv", default="", help="Optional Shopify/Amazon real orders CSV path for L0 G2 gate")
     p.add_argument("--orders-platform", default="auto", choices=["auto", "shopify", "amazon", "erp_generic"])

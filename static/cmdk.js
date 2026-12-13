@@ -22,6 +22,7 @@
       { title: "打开竞品 1-2 星差评 VoC 直通车", subtitle: "03 子标签", action: "sub03:voc", keywords: "voc competitor negative reviews inventory reroute 差评 竞品" },
       { title: "打开数据源路由与密钥保险箱控制台", subtitle: "05 子标签", action: "sub05:datahub", keywords: "data hub connector quota monid waterfall 数据源 配额 熔断" },
       { title: "打开 /tools 数据采集工具选型中心", subtitle: "高频动作", action: "action:open_tools", keywords: "tools mcp skill cli registry 工具库 选型" },
+      { title: "打开 MCP 岗位分包与 Sage/LobsterAI 接入器", subtitle: "高频动作", action: "action:open_tools", keywords: "mcp toolsets sage lobsterai cursor claude code streamable http stdio 分包 接入器" },
       { title: "复制远程 Agent SKILL.md 挂载指令", subtitle: "高频动作", action: "action:copy_skill", keywords: "skill md cursor claude code sage mcp mount 挂载" },
       { title: "生成 Amazon Listing 6-8s 说服链", subtitle: "高频动作", action: "action:generate_listing", keywords: "amazon listing bullets persuasion chain pdp" },
       { title: "SKU 货盘与 80/20 槽位", subtitle: "04 子标签", action: "sub04:slots", keywords: "testing scaling" },

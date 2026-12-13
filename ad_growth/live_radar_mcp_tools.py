@@ -22,7 +22,12 @@ def _json(payload: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False, allow_nan=False)
 
 
-def _read_local_csv(csv_path: str, max_bytes: int, label: str) -> tuple[bytes, str]:
+def _read_local_csv(csv_path: str, max_bytes: int, label: str, csv_text: str = "") -> tuple[bytes, str, str]:
+    if str(csv_text or "").strip():
+        raw = str(csv_text).encode("utf-8")
+        if len(raw) > max_bytes:
+            raise ValueError(f"{label} CSV exceeds the 10MB safety limit")
+        return raw, "inline_mcp_payload.csv", "mcp_csv_text"
     target = Path(csv_path).expanduser().resolve()
     if target.suffix.lower() != ".csv":
         raise ValueError(f"{label} only accepts .csv files")
@@ -30,7 +35,7 @@ def _read_local_csv(csv_path: str, max_bytes: int, label: str) -> tuple[bytes, s
         raise ValueError(f"{label} CSV file not found: {target}")
     if target.stat().st_size > max_bytes:
         raise ValueError(f"{label} CSV exceeds the 10MB safety limit")
-    return target.read_bytes(), target.name
+    return target.read_bytes(), target.name, "mcp_csv_path"
 
 
 def _run_async(coro: Any) -> Any:
@@ -127,18 +132,18 @@ def register_live_radar_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
             return _json({"status": "error", "error": str(exc)})
 
     @mcp.tool()
-    def mine_competitor_negative_reviews_to_counter_pack(csv_path: str = "", market: str = "NA", channel: str = "shopify_dtc", reset: bool = False) -> str:
+    def mine_competitor_negative_reviews_to_counter_pack(csv_path: str = "", market: str = "NA", channel: str = "shopify_dtc", reset: bool = False, csv_text: str = "") -> str:
         """Mine competitor 1-2 star reviews, strip PII, reroute low-inventory SKUs and return compliant VoC counter packs."""
         try:
             active = active_store()
             if reset:
                 clear_competitor_voc_snapshot(active)
-            if csv_path:
-                raw, filename = _read_local_csv(csv_path, MAX_VOC_CSV_BYTES, "competitor VoC")
+            if csv_path or csv_text.strip():
+                raw, filename, mode = _read_local_csv(csv_path, MAX_VOC_CSV_BYTES, "competitor VoC", csv_text)
                 result = parse_competitor_reviews_csv(raw, filename=filename, channel=channel)
                 save_competitor_voc_snapshot(active, result, filename=filename)
                 result["status"] = "ok"
-                result["data_source_mode"] = "mcp_csv_path"
+                result["data_source_mode"] = mode
                 result["source_filename"] = filename
                 result["channel"] = channel
                 return _json(_filter_voc_market(result, market))
@@ -160,7 +165,7 @@ def register_live_radar_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
 
     @mcp.tool()
     def export_agent_skill_md_bundle(base_url: str = "http://127.0.0.1:8100") -> str:
-        """Export the dynamic SKILL.md bundle with all 43 MCP tools, active runtime context and four workflow contracts."""
+        """Export the dynamic SKILL.md bundle with all 51 MCP tools, active runtime context and four workflow contracts."""
         try:
             return _json(export_skill_bundle(base_url=base_url, store=active_store()))
         except ValueError as exc:

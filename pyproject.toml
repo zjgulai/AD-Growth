@@ -1,4 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "momcozy-ad-growth"
+version = "4.7.0"
+description = "Maternal cross-border ad growth intelligence, causal defense and EMG-MCP data hub"
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[project.scripts]
+ad-growth-mcp = "mcp_server:main"
+ad-growth-mcp-proxy = "ad_growth.mcp_proxy:main"
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
+
+[tool.setuptools]
+packages = ["ad_growth"]
+py-modules = ["mcp_server"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}

@@ -1,4 +1,4 @@
-"""Dynamic SKILL.md / Agent collaboration protocol for the v4.6 data-hub OS."""
+"""Dynamic SKILL.md / Agent collaboration protocol for the v4.7 EMG-MCP standard OS."""
 from __future__ import annotations
 
 import os
@@ -8,7 +8,7 @@ from typing import Any
 
 from ad_growth.runtime_config import runtime_config
 
-PROTOCOL_VERSION = "4.6.0-data-hub"
+PROTOCOL_VERSION = "4.7.0-mcp-standard"
 SKILL_PATH = "/skills/momcozy-ad-growth/SKILL.md"
 
 BASE_MCP_TOOLS = [
@@ -39,8 +39,13 @@ V46_MCP_TOOLS = [
     "ingest_free_youtube_reddit_voc_to_counter_pack",
     "calculate_data_stack_unit_economics",
 ]
-ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS
-_SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY", "APIFY_API_TOKEN", "FIRECRAWL_API_KEY", "DATAFORSEO_API_KEY", "LITESCRAPE_API_KEY")
+V47_MCP_TOOLS = [
+    "list_available_mcp_toolsets",
+    "get_mcp_job_status",
+    "cancel_mcp_job",
+]
+ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS + V47_MCP_TOOLS
+_SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY", "APIFY_API_TOKEN", "FIRECRAWL_API_KEY", "DATAFORSEO_API_KEY", "LITESCRAPE_API_KEY", "MCP_ADMIN_TOKEN", "MCP_OPERATOR_TOKEN", "MCP_GUEST_TOKEN", "AD_GROWTH_MCP_TOKEN")
 
 
 def _registered_or_contract_tools() -> tuple[list[str], str]:
@@ -119,14 +124,24 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             "causal_os": ALL_MCP_TOOLS[35:39],
             "v45_live_radar": V45_MCP_TOOLS,
             "v46_data_hub": V46_MCP_TOOLS,
+            "v47_mcp_standard_core": V47_MCP_TOOLS,
         },
         "workflows": workflows,
         "runtime_context": context,
         "auth": {
             "session_cookie": "ad_growth_session",
             "machine_headers": ["X-Skill-Token", "Authorization: Bearer <SKILL_DISCOVERY_TOKEN>"],
+            "mcp_headers": ["Authorization: Bearer <MCP_ADMIN_TOKEN|MCP_OPERATOR_TOKEN|MCP_GUEST_TOKEN>", "X-MCP-Token"],
             "query_token_allowed": False,
             "fail_closed_when_auth_enabled": True,
+        },
+        "mcp_standard": {
+            "canonical_mcp_url": "https://aigc.sagegogo.com/mcp",
+            "domain_separation": "aigc.sagegogo.com/mcp = 投放诊断/雷达/合规/数据路由引擎；ad.sagegogo.com/mcp/ = AD-Agent 投放知识库检索，严禁混用。",
+            "toolsets_endpoint_tool": "list_available_mcp_toolsets",
+            "async_job_tools": {"status": "get_mcp_job_status", "cancel": "cancel_mcp_job"},
+            "heavy_handoff_contract": "45s 有界同步；超时返回 ACCEPTED_ASYNC_RUNNING + job_id；用 get_mcp_job_status(job_id, wait_up_to_sec=15.0) 长轮询取终态。",
+            "transports": ["streamable_http", "stdio_remote_proxy", "local_stdio"],
         },
         "workflow_sop_urls": {
             workflow_id: f"/skills/momcozy-ad-growth/workflows/{workflow_id}.md"
@@ -162,7 +177,7 @@ def render_skill_md(store: Any | None = None) -> str:
         "# Momcozy AD-Growth Agent 主协作协议",
         "",
         f"- Protocol Version: `{PROTOCOL_VERSION}`",
-        f"- MCP Tools: `{manifest['mcp_tool_count']}`（实时清单见 `/api/v4/skill-manifest`）",
+        f"- MCP Tools: `{manifest['mcp_tool_count']}`（实时清单见 `/api/v4/skill-manifest`；岗位分包见 `list_available_mcp_toolsets`）",
         f"- Active Preset: `{ctx['active_preset_name']}` / `{ctx['active_preset_id']}`",
         f"- CEO 口径：ROAS 绿灯 `>={ctx['ceo_roas_green_min']}x`，CAC 上限 `¥{ctx['ceo_cac_ceiling_rmb']}`，库存安全锁 `>={ctx['min_inventory_safe_pct']}%`",
         f"- Entry-C 常青门槛：`{ctx['evergreen_winner_min_days']}` 天；一拍多剪 shingle 阈值：`{ctx['dedup_shingle_threshold']}`",
@@ -173,6 +188,16 @@ def render_skill_md(store: Any | None = None) -> str:
         "- 禁止 `?token=` query 传凭证；凭证值永远不会写入本协议、API 响应或日志。",
         "- Web 密钥保险箱单向只写：MCP/SKILL.md 不输出明文、掩码或末 4 位；采集必须先 Inspect 估价再 Run。",
         "- AUTH_ENABLED=true 时无有效会话/凭证 fail-closed。",
+        "- Canonical MCP URL 是 `https://aigc.sagegogo.com/mcp`；`https://ad.sagegogo.com/mcp/` 只属于 AD-Agent 知识库检索，严禁混用。",
+        "- 远程 MCP 机器调用使用 `Authorization: Bearer <MCP_OPERATOR_TOKEN>` 或对应角色 Token；SKILL_DISCOVERY_TOKEN 只用于 Skill 发现，不替代 MCP 三角色 RBAC。",
+        "",
+        "## 长任务异步工单纪律",
+        "",
+        "1. 默认同步等待预算是 45 秒；`X-MCP-Prefer-Async: true` 可立即转异步。",
+        "2. 重型工具超时返回 `ACCEPTED_ASYNC_RUNNING` 与 `job_id`，不是失败。",
+        "3. 必须调用 `get_mcp_job_status(job_id, wait_up_to_sec=15.0)` 长轮询；该工具是 `readOnlyHint=True`，宿主可静默轮询。",
+        "4. `cancel_mcp_job` 只取消运行中的任务，且需要 operator 或更高角色。",
+        "5. 全局最多 4 个重型任务并发；收到 `ERR_MCP_JOB_QUEUE_FULL` 时等待或取消既有任务。",
         "",
         "## 五步强制纪律",
         "",

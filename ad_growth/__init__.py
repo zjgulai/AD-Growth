@@ -1,2 +1,2 @@
-"""AD-Growth v4.6-data-hub: executable data router, budget circuit breakers and cross-border connector catalog."""
-__version__ = "4.6.0-data-hub"
+"""AD-Growth v4.7-mcp-standard: EMG-MCP dual transport, role-aware toolsets and async job handoff."""
+__version__ = "4.7.0-mcp-standard"

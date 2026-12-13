@@ -14,9 +14,9 @@ from ad_growth.security import rate_limiter
 from ad_growth.storage import AdGrowthStore
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ADMIN = {"username": "rootadmin", "password": "AdminPass#9982", "role": "admin", "label": "增长负责人"}
-OPERATOR = {"username": "buyer01", "password": "BuyerPass#5521", "role": "operator", "label": "Meta投手"}
-GUEST = {"username": "vipguest", "password": "GuestPass#3310", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
+ADMIN = {"username": "rootadmin", "password": "<test-only-admin-password>", "role": "admin", "label": "增长负责人"}
+OPERATOR = {"username": "buyer01", "password": "<test-only-operator-password>", "role": "operator", "label": "Meta投手"}
+GUEST = {"username": "vipguest", "password": "<test-only-guest-password>", "role": "guest", "label": "精选访客", "expires": "2099-12-31"}
 
 
 @pytest.fixture()
@@ -43,7 +43,7 @@ def _fake_monid(payload_rows=None, cost_usd=0.0):
     return fake
 
 def test_credential_vault_encrypts_at_rest_in_duckdb_and_never_stores_plaintext(store):
-    secret = "mn_live_SuperSecretKey987654"
+    secret = "<test-only-monid-key>"
     vault.save_provider_credential(store, "MONID_API_KEY", secret, updated_by="pytest")
     with duckdb.connect(store.db_path) as con:
         rows = con.execute("SELECT * FROM provider_credentials").fetchall()
@@ -84,7 +84,7 @@ def test_credential_hot_reload_priority_web_vault_overrides_env_and_revert_works
         asyncio.run(live_radar._fetch_scrapecreators("Eufy", 1, "NA"))
 
 def test_credential_api_zero_echo_role_masking_and_admin_only_rbac(prod_env, tmp_path, monkeypatch):
-    secret = "sc_live_KeyMaterial00007654"
+    secret = "<test-only-scrapecreators-key>"
     monkeypatch.setattr(app_module, "store", AdGrowthStore(str(tmp_path / "cred-rbac.duckdb")))
     with TestClient(app_module.app) as client:
         assert client.post("/api/auth/login", json={"username": ADMIN["username"], "password": ADMIN["password"]}).status_code == 200
@@ -93,7 +93,7 @@ def test_credential_api_zero_echo_role_masking_and_admin_only_rbac(prod_env, tmp
         assert secret not in saved.text
         admin_rows = client.get("/api/v4/credentials").json()["credentials"]
         admin_row = next(r for r in admin_rows if r["key_name"] == "SCRAPECREATORS_API_KEY")
-        assert admin_row["masked_preview"] == "••••7654"
+        assert admin_row["masked_preview"] == "••••" + secret[-4:]
         assert admin_row["source"] == "web_vault"
     for account in (OPERATOR, GUEST):
         with TestClient(app_module.app) as client:
@@ -104,13 +104,13 @@ def test_credential_api_zero_echo_role_masking_and_admin_only_rbac(prod_env, tmp
             assert row["source"] == "web_vault"
             assert row["masked_preview"] == ""
             assert secret not in body.text
-            assert "7654" not in body.text
-            assert client.put("/api/v4/credentials", json={"key_name": "SCRAPECREATORS_API_KEY", "secret": "another-secret-123"}).status_code == 403
-            assert client.delete("/api/v4/credentials/SCRAPECREATORS_API_KEY").status_code == 403
-            assert client.post("/api/v4/credentials/SCRAPECREATORS_API_KEY/verify").status_code == 403
+            assert secret[-4:] not in body.text
+            assert client.put("/api/v4/credentials", json={"key_name": "SCRAPECREATORS_API_KEY", "secret": "<test-only-updated-key>"}).status_code == 403
+            assert client.delete("/api/v4/credentials/SCRAPECREATORS_API_KEY").status_code == 403  # pragma: allowlist secret
+            assert client.post("/api/v4/credentials/SCRAPECREATORS_API_KEY/verify").status_code == 403  # pragma: allowlist secret
 
 def test_verify_provider_key_pins_official_domain_and_rejects_unknown_keys(store):
-    secret = "mn_live_SuperSecretKey987654"
+    secret = "<test-only-monid-key>"
     vault.save_provider_credential(store, "MONID_API_KEY", secret, updated_by="pytest")
     captured = {}
     async def fake_fetch(url, headers=None, **kwargs):
@@ -272,10 +272,10 @@ def test_mcp_48_tools_registered_and_zero_secret_leakage_in_mcp_and_skill_md(tmp
 
     st = AdGrowthStore(str(tmp_path / "mcp-v46.duckdb"))
     monkeypatch.setattr(mcp_server, "store", st)
-    secret = "mn_live_NoLeakSecret0000QZ7X"
+    secret = "<test-only-monid-noleak-QZ7X>"
     vault.save_provider_credential(st, "MONID_API_KEY", secret, updated_by="pytest")
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == 48
+    assert len(tools) == 51
     for name in ["list_provider_credentials_readiness", "discover_and_inspect_data_connectors", "execute_budget_guarded_data_collection", "ingest_free_youtube_reddit_voc_to_counter_pack", "calculate_data_stack_unit_economics"]:
         assert callable(getattr(mcp_server, name))
     readiness_text = mcp_server.list_provider_credentials_readiness()
@@ -288,7 +288,7 @@ def test_mcp_48_tools_registered_and_zero_secret_leakage_in_mcp_and_skill_md(tmp
     assert secret not in readiness_text
     assert "QZ7X" not in readiness_text
     skill_md = render_skill_md(st)
-    assert "mcp_tools_count: 48" in skill_md
+    assert "mcp_tools_count: 51" in skill_md
     assert secret not in skill_md
     assert "QZ7X" not in skill_md
     assert "Data Hub" in skill_md or "data_hub" in skill_md
@@ -324,19 +324,19 @@ def test_data_hub_direct_keys_hot_override_firecrawl_and_litescrape(store, monke
 def test_proxy_key_vault_hot_override_refreshes_llm_clients(tmp_path, monkeypatch):
     from ad_growth.classifier import HighThroughputAdClassifier
     from ad_growth.multimodal import MultimodalEnricher
-    monkeypatch.setenv("PROXY_API_KEY", "env_proxy_key_111")
+    monkeypatch.setenv("PROXY_API_KEY", "<test-only-env-proxy-key>")
     db_path = tmp_path / "proxy_vault.duckdb"
     monkeypatch.setenv("DUCKDB_PATH", str(db_path))
-    vault.save_provider_credential(str(db_path), "PROXY_API_KEY", "vault_proxy_key_999", updated_by="pytest")
+    vault.save_provider_credential(str(db_path), "PROXY_API_KEY", "<test-only-vault-proxy-key>", updated_by="pytest")
     clf = HighThroughputAdClassifier()
-    assert clf._client().api_key == "vault_proxy_key_999"
+    assert clf._client().api_key == "<test-only-vault-proxy-key>"
     vault.delete_provider_credential(str(db_path), "PROXY_API_KEY")
-    assert clf._client().api_key == "env_proxy_key_111"
+    assert clf._client().api_key == "<test-only-env-proxy-key>"
     monkeypatch.delenv("PROXY_API_KEY")
     assert clf._client() is None
-    vault.save_provider_credential(str(db_path), "PROXY_API_KEY", "vault_proxy_key_999", updated_by="pytest")
+    vault.save_provider_credential(str(db_path), "PROXY_API_KEY", "<test-only-vault-proxy-key>", updated_by="pytest")
     enricher = MultimodalEnricher(cache_dir=str(tmp_path / "mm"))
-    assert enricher._client().api_key == "vault_proxy_key_999"
+    assert enricher._client().api_key == "<test-only-vault-proxy-key>"
 
 def test_kander_line_limits_live_radar_under_390_and_impeccable_contracts():
     new_files = ["ad_growth/credential_vault.py", "ad_growth/provider_clients.py", "ad_growth/data_catalog.py", "ad_growth/data_hub_store.py", "ad_growth/data_router.py", "ad_growth/data_hub_router.py", "ad_growth/data_hub_mcp_tools.py", "static/data_hub.js", "static/tools.html", "static/tools.js", "tests/test_step20_v46_data_hub.py"]
