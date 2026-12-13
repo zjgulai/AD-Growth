@@ -36,10 +36,10 @@ def store(tmp_path):
     return AdGrowthStore(str(tmp_path / "data-hub.duckdb"))
 
 
-def _fake_monid(payload_rows=None):
+def _fake_monid(payload_rows=None, cost_usd=0.0):
     async def fake(provider, endpoint, input_body, **kw):
         rows = payload_rows if payload_rows is not None else [{"title": "t", "body": "it leaks and i hate it"}]
-        return {"status": "COMPLETED", "output": {"results": rows, "markdown": "# md\npayload"}, "cost_usd": 0.0, "run_id": "r1", "no_data": False}
+        return {"status": "COMPLETED", "output": {"results": rows, "markdown": "# md\npayload"}, "cost_usd": cost_usd, "run_id": "r1", "no_data": False}
     return fake
 
 def test_credential_vault_encrypts_at_rest_in_duckdb_and_never_stores_plaintext(store):
@@ -166,23 +166,23 @@ def test_discover_inspect_run_enforces_max_cost_zero_hard_lock(store, monkeypatc
     for i in range(200):
         hub.save_ledger_entry(store, {"run_id": f"fill{i}", "connector_id": "monid_sft_youtube", "status": "COMPLETED", "billing_type": "FREE_QUOTA", "cost_usd": 0.0, "pool_key": "sft_social"})
     blocked = asyncio.run(dr.execute_routed_collection(store, "social_video_voc", "topic-quota", "NA", max_cost_usd=0.0))
-    assert blocked["status"] == "BLOCKED_MAX_COST_ZERO_QUOTA_REACHED"
-    assert blocked["charged_data_api_cost_usd"] == 0.0
-    assert hub.spend_today_usd(store) == 0.0
+    assert (blocked["status"], blocked["charged_data_api_cost_usd"], hub.spend_today_usd(store)) == ("BLOCKED_MAX_COST_ZERO_QUOTA_REACHED", 0.0, 0.0)
     hub.update_policy(store, {"max_cost_zero_lock": True})
     paid_insp = dr.inspect_connector_run(store, "scrapecreators_fb_ads", 10)
     assert paid_insp["verdict"] == "BLOCKED_MAX_COST_ZERO_LOCK"
 
-def test_per_run_and_daily_workspace_budget_circuit_breakers(store):
+def test_per_run_and_daily_workspace_budget_circuit_breakers(store, monkeypatch):
     hub.update_policy(store, {"per_run_cap_usd": 0.10})
     out = asyncio.run(dr.execute_routed_collection(store, "ecommerce_reviews_bsr", "B0BTEST", "NA", max_cost_usd=5.0, planned_calls=200))
-    assert out["status"] == "BLOCKED_BUDGET_CAP"
-    assert out["charged_data_api_cost_usd"] == 0.0
-    assert hub.spend_today_usd(store) == 0.0
+    assert (out["status"], out["charged_data_api_cost_usd"], hub.spend_today_usd(store)) == ("BLOCKED_BUDGET_CAP", 0.0, 0.0)
     hub.update_policy(store, {"per_run_cap_usd": 0.50, "daily_workspace_cap_usd": 0.0001})
     out2 = asyncio.run(dr.execute_routed_collection(store, "ecommerce_reviews_bsr", "B0BTEST2", "NA", max_cost_usd=5.0, planned_calls=200))
-    assert out2["status"] == "BLOCKED_BUDGET_CAP"
-    assert hub.spend_today_usd(store) == 0.0
+    assert (out2["status"], hub.spend_today_usd(store)) == ("BLOCKED_BUDGET_CAP", 0.0)
+    monkeypatch.setenv("MONID_API_KEY", "test-monid-key")
+    monkeypatch.setattr(dr, "monid_run_and_wait", _fake_monid(cost_usd=0.25))
+    violation = asyncio.run(dr.execute_routed_collection(store, "social_video_voc", "paid-edge", "NA", max_cost_usd=0.0, connector_id="monid_sft_youtube"))
+    assert (violation["status"], violation["charged_data_api_cost_usd"], hub.spend_today_usd(store)) == ("BLOCKED_MAX_COST_ZERO_LOCK", 0.25, 0.25)
+    assert "绝不改写为 $0" in violation["blocker"] and hub.cache_get(store, hub.cache_key_for("social_video_voc", "paid-edge", "NA")) is None
 
 def test_sha256_markdown_disk_cache_hit_zero_cost_and_7day_ttl_purge(store, tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_HUB_CACHE_DIR", str(tmp_path / "md_cache"))

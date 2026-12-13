@@ -265,9 +265,18 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
             trace.append({"step": step, "connector_id": conn["connector_id"], "event": "empty_result_zero_charge"})
             continue
         cost = float(outcome.get("cost_usd") or 0.0)
-        if hard_zero and cost > 0:
-            cost = 0.0
+        zero_lock_violation = hard_zero and cost > 0
         hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": conn["connector_id"], "status": "COMPLETED", "billing_type": conn["pricing_model"], "cost_usd": cost, "latency_ms": outcome.get("latency_ms") or 0, "pool_key": conn["quota_pool_key"], "results_count": len(rows), "waterfall_step": step})
+        if zero_lock_violation:
+            return {
+                "run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market,
+                "status": "BLOCKED_MAX_COST_ZERO_LOCK", "cache_hit": False, "charged_data_api_cost_usd": cost,
+                "provider_mode": outcome.get("mode"), "connector_used": conn["connector_id"], "rows_count": len(rows),
+                "blocker": "上游免费路由返回非零费用;已按实际成本入账并停止瀑布,绝不改写为 $0",
+                "waterfall_trace": trace + [{"step": step, "connector_id": conn["connector_id"], "event": "blocked_nonzero_cost_under_max_cost_zero"}],
+                "cost_receipt": {"data_api_cost_usd": cost, "calls": outcome.get("calls") or 0, "billing_type": conn["pricing_model"], "cache_hit": False, "zero_cost_lock_violation": True},
+                "decision_support_only": True, "generated_at": _now_iso(),
+            }
         cache_meta = hub.cache_put(store, cache_key, outcome.get("markdown") or "", conn["connector_id"], ttl_days=policy["cache_ttl_days"])
         return {
             "run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market, "status": "COMPLETED",
