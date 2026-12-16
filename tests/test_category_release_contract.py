@@ -105,5 +105,42 @@ def test_rollout_requires_explicit_release_sha():
     result = subprocess.run(['bash', 'deploy/rollout_and_verify_v50.sh', '--no-fetch'], cwd=ROOT, env=env, capture_output=True, text=True)
     assert result.returncode == 2
     assert 'ADG_RELEASE_SHA' in result.stdout
-    source = (ROOT / 'deploy/rollout_and_verify_v50.sh').read_text()
-    assert 'git rev-parse refs/remotes/origin/main' in source
+
+
+def test_rollout_refuses_mismatched_origin_before_docker(tmp_path):
+    import os
+    import shutil
+    import subprocess
+    repo = tmp_path / 'repo'
+    repo.mkdir()
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(repo), *args], text=True).strip()
+    git('init', '-b', 'main')
+    git('config', 'user.email', 'release-test@example.invalid')
+    git('config', 'user.name', 'Release Test')
+    tracked = repo / 'baseline'
+    tracked.write_text('first')
+    git('add', 'baseline')
+    git('-c', 'commit.gpgsign=false', 'commit', '-m', 'first')
+    original = git('rev-parse', 'HEAD')
+    tracked.write_text('second')
+    git('add', 'baseline')
+    git('-c', 'commit.gpgsign=false', 'commit', '-m', 'second')
+    expected = git('rev-parse', 'HEAD')
+    git('update-ref', 'refs/remotes/origin/main', original)
+    (repo / 'runtime_data').mkdir()
+    (repo / '.env.prod').write_text('APP_HOST_PORT=8100\n')
+    deploy = repo / 'deploy'
+    deploy.mkdir()
+    shutil.copy2(ROOT / 'deploy/rollout_and_verify_v50.sh', deploy)
+    bin_dir = tmp_path / 'bin'
+    bin_dir.mkdir()
+    sentinel = tmp_path / 'docker-called'
+    fake_docker = bin_dir / 'docker'
+    fake_docker.write_text('#!/bin/sh\nprintf called > "$DOCKER_SENTINEL"\nexit 99\n')
+    fake_docker.chmod(0o700)
+    env = {**os.environ, 'ADG_RELEASE_SHA':expected, 'DOCKER_SENTINEL':str(sentinel), 'PATH':str(bin_dir)+os.pathsep+os.environ['PATH']}
+    result = subprocess.run(['bash', str(deploy / 'rollout_and_verify_v50.sh'), '--no-fetch'], env=env, capture_output=True, text=True)
+    assert result.returncode == 1
+    assert 'HEAD、origin/main、已验收 SHA 不一致' in result.stdout
+    assert not sentinel.exists()

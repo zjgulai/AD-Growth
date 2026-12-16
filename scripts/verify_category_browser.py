@@ -61,13 +61,19 @@ def main() -> None:
                         if width >= 1280:
                             assert len({round(b['y']) for b in primary}) == 1, primary
                         secondary = []
+                        container = page.locator(f'#sub-0{index}-seg')
+                        container.evaluate("b=>{b.scrollLeft=0;const r=b.getBoundingClientRect();scrollTo({top:scrollY+r.top-document.querySelector('.top-nav').offsetHeight-12,behavior:'instant'})}")
+                        bounds = container.evaluate("b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,overflow:b.scrollWidth>b.clientWidth+1}}")
+                        assert not bounds['overflow'], (width, theme, view, bounds)
                         buttons = page.locator(f'#sub-0{index}-seg button.seg-item')
                         assert buttons.count() == (3, 7, 5, 6, 2)[index - 1]
+                        # Measure every button simultaneously, before Playwright may scroll one into view.
                         for button in buttons.all():
-                            button.scroll_into_view_if_needed()
                             geometry = button.evaluate(GEOMETRY)
-                            assert all(geometry[k] for k in ('visible', 'withinX', 'centerHit')), geometry
+                            assert all(geometry[k] for k in ('visible', 'withinX', 'withinY', 'centerHit')), geometry
+                            assert geometry['x'] >= bounds['left'] and geometry['x'] + geometry['width'] <= bounds['right'] + .5
                             secondary.append(geometry)
+                        for button in buttons.all():
                             button.click()
                         overflow = page.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
                         assert not overflow, (width, theme, view)
