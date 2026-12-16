@@ -2,7 +2,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any, AsyncGenerator
 
-from ad_growth.category_corpus import COMPETITORS, generate_mock_ad_data
+from ad_growth.category_corpus import validate_regional_lp_url
+
 
 class CategoryBlitzEngine:
     """Gemini-powered concurrent classification engine."""
@@ -10,18 +11,19 @@ class CategoryBlitzEngine:
     def __init__(self, semaphore_limit: int = 8):
         self.semaphore = asyncio.Semaphore(semaphore_limit)
 
-    async def classify_batch(self, category: str, market: str, ads_per_brand: int = 20) -> AsyncGenerator[dict[str, Any], None]:
-        """Classifies ad batch concurrently based on war zone."""
-        brands = COMPETITORS.get(category, {}).get(market.lower(), [])
-        ads = []
-        for brand in brands:
-            ads.extend(generate_mock_ad_data(brand, market, ads_per_brand))
-
+    async def classify_batch(self, ads: list[dict[str, Any]], market: str = "NA") -> AsyncGenerator[dict[str, Any], None]:
+        """Classifies ad batch concurrently and records regional landing-page validation."""
         async with self.semaphore:
             for ad in ads:
+                brand = ad.get("brand", "")
                 yield {
                     "ad_id": ad["ad_id"],
-                    "brand": ad["brand"],
+                    "brand": brand,
+                    "zone": ad.get("zone", ""),
+                    "priority": ad.get("priority", ""),
+                    "market": market,
                     "awareness_stage": "PROBLEM_AWARE",
-                    "lp_url": ad["lp_url"]
+                    "lp_url": ad.get("lp_url", ""),
+                    "region_valid": validate_regional_lp_url(brand, ad.get("lp_url", ""), market),
+                    "cost_usd": 0.0001,
                 }
