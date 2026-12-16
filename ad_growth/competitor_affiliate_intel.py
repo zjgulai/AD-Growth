@@ -8,6 +8,7 @@ from typing import Any
 from ad_growth.redirect_uncloaker import is_amazon_retail_host, registrable_domain, scan_affiliate_fingerprint_chain, static_unwrap_url
 from ad_growth.compliance_gate import BLOCKED_VETO, audit_creative_compliance
 from ad_growth.runtime_config import runtime_config
+from ad_growth.poach_offer_inputs import sku_route, validated_poach_text_fields
 
 EDITORIAL_DOMAINS = {"babylist.com", "forbes.com", "nytimes.com", "wirecutter.com", "parents.com", "healthline.com", "babygearlab.com"}
 DEAL_DOMAINS = {"slickdeals.net", "retailmenot.com", "couponbirds.com", "simplycodes.com", "wethrift.com", "joinhoney.com", "honey.com"}
@@ -248,17 +249,6 @@ def parse_competitor_aff_csv(csv_text: str) -> tuple[list[dict[str, Any]], list[
     return rows, warnings
 
 
-def _sku_route(competitor: str) -> tuple[str, str, str]:
-    text = (competitor or "").strip().lower()
-    if "eufy" in text:
-        return "M9", "M5", "Eufy wearable comparison"
-    if "elvie" in text or "willow" in text:
-        return "AIR_1", "M5", "premium discreet wearable comparison"
-    if "spectra" in text or "medela" in text:
-        return "V2", "M9", "clinical strength comparison"
-    return "S12_PRO", "M5", "value alternative comparison"
-
-
 def _compliance_market(market: str) -> str:
     return "NA" if (market or "NA").upper() in {"NA", "US", "CA"} else "EU"
 
@@ -279,7 +269,7 @@ def plan_momcozy_affiliate_poaching_counter_offer(
     planned_fan_discount_pct: float = 10.0,
 ) -> dict[str, Any]:
     """Build a closed-world, margin-floored counter-offer plan for one affiliate poaching target."""
-    channel_type = str(channel_type or "").strip().upper().replace("-", "_").replace(" ", "_")
+    competitor, publisher_name, publisher_domain_or_channel, promo_code, market, channel_type = validated_poach_text_fields(competitor, publisher_name, publisher_domain_or_channel, promo_code, market, channel_type)
     if channel_type not in CHANNEL_TYPES:
         raise ValueError("channel_type must be one of EDITORIAL_AUTHORITY, NICHE_CREATOR_IBCLC, PAID_SEARCH_COMPARISON_ARB, DEAL_COUPON_VELOCITY or UNKNOWN_REVIEW")
     monthly_traffic_or_views = _finite_nonnegative("monthly_traffic_or_views", monthly_traffic_or_views)
@@ -288,7 +278,7 @@ def plan_momcozy_affiliate_poaching_counter_offer(
     planned_fan_discount_pct = _finite_nonnegative("planned_fan_discount_pct", planned_fan_discount_pct, maximum=100.0)
     rank_position_in_article = _finite_nonnegative_int("rank_position_in_article", rank_position_in_article)
     momcozy_rank = _finite_nonnegative_int("momcozy_rank", momcozy_rank)
-    primary, fallback, route_reason = _sku_route(competitor)
+    primary, fallback, route_reason = sku_route(competitor)
     skus = runtime_config.get_skus()
     primary_sku = skus.get(primary, skus["M9"])
     fallback_sku = skus.get(fallback, skus["M5"])

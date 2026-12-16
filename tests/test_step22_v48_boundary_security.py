@@ -195,3 +195,115 @@ def test_safe_fetch_bytes_rejects_oversized_initial_url_before_dns_or_transport(
     monkeypatch.setattr(socket, "getaddrinfo", forbidden_dns)
     with pytest.raises(ValueError, match="initial url exceeds"):
         asyncio.run(security.safe_fetch_bytes("https://provider.example/" + "x" * 17000))
+
+
+def test_poach_planner_rejects_oversized_attacker_controlled_text_fields():
+    from ad_growth.competitor_affiliate_intel import plan_momcozy_affiliate_poaching_counter_offer
+
+    with pytest.raises(ValueError, match="publisher_name"):
+        plan_momcozy_affiliate_poaching_counter_offer(publisher_name="x" * 241)
+    with pytest.raises(ValueError, match="publisher_domain_or_channel"):
+        plan_momcozy_affiliate_poaching_counter_offer(publisher_domain_or_channel="x" * 254)
+    with pytest.raises(ValueError, match="competitor"):
+        plan_momcozy_affiliate_poaching_counter_offer(competitor="x" * 121)
+    with pytest.raises(ValueError, match="promo_code"):
+        plan_momcozy_affiliate_poaching_counter_offer(promo_code="x" * 81)
+
+
+def test_mcp_poach_batch_enforces_cumulative_output_budget(monkeypatch):
+    import ad_growth.brand_aff_mcp_tools as tools_module
+
+    class FakeMcp:
+        def tool(self):
+            return lambda fn: fn
+
+    monkeypatch.setattr(tools_module, "_plan_offer", lambda **kwargs: {"status": "OK", "padding": "x" * 600_000})
+    csv_text = "competitor,publisher_name\nEufy,one\nEufy,two\n"
+    payload = json.loads(tools_module.register_brand_aff_mcp_tools(FakeMcp(), store=None)["plan_momcozy_affiliate_poaching_counter_offer"](csv_text=csv_text))
+    assert payload["status"] == "error"
+    assert "output budget" in payload["error"]
+
+
+def test_mcp_transport_rejects_oversized_body_batch_and_response(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import app as app_module
+    import ad_growth.mcp_http_router as mcp_http_router
+    from ad_growth.storage import AdGrowthStore
+
+    monkeypatch.setattr(app_module, "store", AdGrowthStore(str(tmp_path / "v48-mcp-caps.duckdb")))
+    monkeypatch.setattr(mcp_http_router, "MAX_MCP_REQUEST_BODY_BYTES", 1024)
+    monkeypatch.setattr(mcp_http_router, "MAX_MCP_RESPONSE_BYTES", 256)
+    with TestClient(app_module.app) as client:
+        too_large_body = client.post("/mcp", content=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping", "params": {"padding": "x" * 2048}}), headers={"content-type": "application/json"})
+        assert too_large_body.status_code == 413
+        assert too_large_body.json()["error"]["data"]["error_code"] == "ERR_MCP_BODY_TOO_LARGE"
+
+        monkeypatch.setattr(mcp_http_router, "MAX_MCP_REQUEST_BODY_BYTES", 12 * 1024 * 1024)
+        too_many = client.post("/mcp", json=[{"jsonrpc": "2.0", "id": i, "method": "ping", "params": {}} for i in range(17)])
+        assert too_many.status_code == 400
+        assert too_many.json()["error"]["data"]["error_code"] == "ERR_MCP_BATCH_TOO_LARGE"
+
+        oversized_response = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        assert oversized_response.status_code == 413
+        assert oversized_response.json()["error"]["data"]["error_code"] == "ERR_MCP_RESPONSE_TOO_LARGE"
+
+
+def test_mcp_rpc_calls_are_rate_limited_per_authenticated_principal(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import app as app_module
+    import ad_growth.mcp_http_router as mcp_http_router
+    from ad_growth.security import rate_limiter
+    from ad_growth.storage import AdGrowthStore
+
+    monkeypatch.setenv("AUTH_ENABLED", "true")
+    monkeypatch.setenv("SESSION_SECRET", "v48-session-secret-32chars-minimum!")
+    monkeypatch.setenv("MCP_GUEST_TOKEN", "guest-v48-token-001")
+    monkeypatch.setattr(app_module, "store", AdGrowthStore(str(tmp_path / "v48-mcp-rate.duckdb")))
+    monkeypatch.setattr(mcp_http_router, "MCP_RPC_RATE_LIMIT_PER_MIN", 3)
+    rate_limiter.reset()
+    try:
+        with TestClient(app_module.app) as client:
+            headers = {"Authorization": "Bearer guest-v48-token-001"}
+            outcomes = [client.post("/mcp", json={"jsonrpc": "2.0", "id": i, "method": "ping", "params": {}}, headers=headers) for i in range(4)]
+        assert [item.status_code for item in outcomes] == [200, 200, 200, 429]
+        assert outcomes[-1].json()["error"]["data"]["error_code"] == "ERR_MCP_RATE_LIMITED"
+    finally:
+        rate_limiter.reset()
+
+
+def test_mcp_poach_batch_rejects_irrelevant_wide_csv_before_parsing():
+    import ad_growth.brand_aff_mcp_tools as tools_module
+
+    class FakeMcp:
+        def tool(self):
+            return lambda fn: fn
+
+    csv_text = "competitor,publisher_name,irrelevant_padding\nEufy,one," + "x" * 300_000 + "\n"
+    payload = json.loads(tools_module.register_brand_aff_mcp_tools(FakeMcp(), store=None)["plan_momcozy_affiliate_poaching_counter_offer"](csv_text=csv_text))
+    assert payload["status"] == "error"
+    assert "256KB" in payload["error"]
+
+
+def test_mcp_poach_planner_has_stricter_resource_tool_rate_limit(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    import app as app_module
+    import ad_growth.mcp_http_router as mcp_http_router
+    from ad_growth.security import rate_limiter
+    from ad_growth.storage import AdGrowthStore
+
+    monkeypatch.setenv("AUTH_ENABLED", "true")
+    monkeypatch.setenv("SESSION_SECRET", "v48-session-secret-32chars-minimum!")
+    monkeypatch.setenv("MCP_GUEST_TOKEN", "guest-v48-token-001")
+    monkeypatch.setattr(app_module, "store", AdGrowthStore(str(tmp_path / "v48-mcp-tool-rate.duckdb")))
+    monkeypatch.setattr(mcp_http_router, "MCP_RESOURCE_TOOL_RATE_LIMIT_PER_MIN", 2)
+    rate_limiter.reset()
+    try:
+        with TestClient(app_module.app) as client:
+            headers = {"Authorization": "Bearer guest-v48-token-001"}
+            call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "plan_momcozy_affiliate_poaching_counter_offer", "arguments": {"competitor": "Eufy"}}}
+            outcomes = [client.post("/mcp", json={**call, "id": i}, headers=headers) for i in range(3)]
+        texts = [item.json()["result"]["content"][0]["text"] for item in outcomes]
+        assert "\"status\": \"OK\"" in texts[0] and "\"status\": \"OK\"" in texts[1]
+        assert "ERR_MCP_RATE_LIMITED" in texts[2]
+    finally:
+        rate_limiter.reset()

@@ -42,7 +42,7 @@ The proxy accepts newline-delimited JSON-RPC on stdin, forwards each frame to re
 
 ## 3. Streamable HTTP contract
 
-`POST /mcp` accepts a single JSON-RPC 2.0 object or a batch array.
+`POST /mcp` accepts a single JSON-RPC 2.0 object or a batch array of at most 16 messages. The transport is fail-closed at a 12MB request-body cap and a 4MB serialized-response cap. Authenticated principals are limited to 120 JSON-RPC messages per minute; resource-intensive tools are additionally limited to 12 calls per minute per principal and tool. Exceeding these guards returns explicit `ERR_MCP_BODY_TOO_LARGE`, `ERR_MCP_BATCH_TOO_LARGE`, `ERR_MCP_RESPONSE_TOO_LARGE`, or `ERR_MCP_RATE_LIMITED` errors rather than silent truncation.
 
 Implemented methods:
 

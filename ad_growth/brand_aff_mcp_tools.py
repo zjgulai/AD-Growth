@@ -13,6 +13,9 @@ from ad_growth.brand_aff_service import MAX_INLINE_CSV_BYTES, competitor_aff_sum
 from ad_growth.brand_bidding_guard import uncloak_redirect_chain
 from ad_growth.competitor_affiliate_intel import parse_optional_bool, plan_momcozy_affiliate_poaching_counter_offer as _plan_offer
 
+MAX_POACH_BATCH_CSV_BYTES = 256 * 1024
+MAX_POACH_BATCH_OUTPUT_BYTES = 1024 * 1024
+
 
 def _json(payload: Any) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False)
@@ -156,12 +159,15 @@ def register_brand_aff_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
         try:
             _check_csv_text(csv_text)
             if csv_text.strip():
+                if len(csv_text.encode("utf-8")) > MAX_POACH_BATCH_CSV_BYTES:
+                    raise ValueError("poaching csv_text exceeds the 256KB batch input cap")
                 rows = _csv_rows(csv_text)
                 if len(rows) > 100:
                     raise ValueError("poaching csv_text batch cap is 100 rows")
                 plans = []
+                output_bytes = 0
                 for row in rows:
-                    plans.append(_plan_offer(
+                    plan = _plan_offer(
                         competitor=row.get("competitor") or competitor,
                         publisher_name=row.get("publisher_name") or publisher_name,
                         publisher_domain_or_channel=row.get("publisher_domain_or_channel") or publisher_domain_or_channel,
@@ -175,8 +181,16 @@ def register_brand_aff_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
                         momcozy_present=parse_optional_bool(row.get("momcozy_present")),
                         momcozy_rank=row.get("momcozy_rank") or 0,
                         planned_fan_discount_pct=row.get("planned_fan_discount_pct") or planned_fan_discount_pct,
-                    ))
-                return _json({"status": "OK", "batch_mode": "mcp_csv_text", "row_count": len(plans), "plans": plans})
+                    )
+                    output_bytes += len(json.dumps(plan, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"))
+                    if output_bytes > MAX_POACH_BATCH_OUTPUT_BYTES:
+                        raise ValueError("poaching csv_text batch output budget exceeded; reduce rows or field sizes")
+                    plans.append(plan)
+                payload = {"status": "OK", "batch_mode": "mcp_csv_text", "row_count": len(plans), "plans": plans}
+                serialized = _json(payload)
+                if len(serialized.encode("utf-8")) > MAX_POACH_BATCH_OUTPUT_BYTES:
+                    raise ValueError("poaching csv_text batch output budget exceeded; reduce rows or field sizes")
+                return serialized
             return _json(_plan_offer(
                 competitor=competitor, publisher_name=publisher_name, publisher_domain_or_channel=publisher_domain_or_channel,
                 channel_type=channel_type, market=market, monthly_traffic_or_views=monthly_traffic_or_views,

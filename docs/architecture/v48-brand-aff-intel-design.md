@@ -447,7 +447,7 @@ plan_momcozy_affiliate_poaching_counter_offer(
 )
 ```
 
-4 个新工具都支持 `csv_text`。`uncloak` 的 `csv_text` 用于批量 URL 解包；`plan_momcozy_affiliate_poaching_counter_offer` 的 `csv_text` 只用于批量目标评估，不持久化。所有 `csv_text` 遵循 10MB inline CSV 上限。`uncloak` 批量静态模式最多 100 行，联网模式最多 20 行。
+4 个新工具都支持 `csv_text`。`uncloak` 的 `csv_text` 用于批量 URL 解包；`plan_momcozy_affiliate_poaching_counter_offer` 的 `csv_text` 只用于批量目标评估，不持久化。所有 `csv_text` 遵循 10MB inline CSV 全局上限，单工具可以更严格。`uncloak` 批量静态模式最多 100 行，联网模式最多 20 行。poach planner 的攻击者可控文本字段有字符级上限（competitor 120、publisher_name 240、publisher_domain_or_channel 253、promo_code 80、channel_type 80、market 16）；其批量输入最多 100 行/256KB，累计 planner 输出预算为 1MB，防止低权限 MCP 调用把输入放大成数十 MB 响应。`/mcp` transport 另有 12MB request-body、16 条 JSON-RPC batch、4MB serialized-response、每认证 principal 120 RPC/min、资源密集工具 12 calls/min 的可用性护栏。
 
 ### 6.3 DuckDB
 

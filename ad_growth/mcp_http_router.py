@@ -24,6 +24,15 @@ from ad_growth.mcp_catalog_meta import (
     selected_tool_names,
 )
 from ad_growth.mcp_jobs import get_job_registry
+from ad_growth.mcp_transport_security import MCPBodyTooLargeError, capped_json_response, jsonrpc_error, principal_rate_key, read_limited_json_body, resource_rate_limited
+from ad_growth.security import rate_limiter
+
+MAX_MCP_REQUEST_BODY_BYTES = 12 * 1024 * 1024
+MAX_MCP_BATCH_MESSAGES = 16
+MAX_MCP_RESPONSE_BYTES = 4 * 1024 * 1024
+MCP_RPC_RATE_LIMIT_PER_MIN = 120
+MCP_RESOURCE_TOOL_RATE_LIMIT_PER_MIN = 12
+MCP_RESOURCE_INTENSIVE_TOOLS = set(HEAVY_ASYNC_TOOLS) | {"plan_momcozy_affiliate_poaching_counter_offer", "uncloak_and_attribute_suspicious_ad_url"}
 
 
 def _dump(obj: Any) -> dict[str, Any]:
@@ -134,6 +143,8 @@ async def _execute_tool(request: Request, mcp: Any, store: Any, principal: dict[
     required_role = _dynamic_required_role(tool_name, arguments)
     if not role_allows(role, required_role):
         return _role_error(tool_name, role, required_role)
+    if tool_name in MCP_RESOURCE_INTENSIVE_TOOLS and resource_rate_limited(principal, tool_name, MCP_RESOURCE_TOOL_RATE_LIMIT_PER_MIN):
+        return _tool_result(_json_error_payload("ERR_MCP_RATE_LIMITED", "该 MCP 工具调用超过每分钟资源安全上限。", tool_name=tool_name), is_error=True)
     registry = get_job_registry()
     if tool_name == "get_mcp_job_status":
         payload = await registry.wait_status(str(arguments.get("job_id", "")), float(arguments.get("wait_up_to_sec", 15.0) or 0.0), role)
@@ -224,19 +235,28 @@ def build_mcp_http_router(mcp: Any, store: Any) -> APIRouter:
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": str(exc)}}, headers
 
     @router.post("/mcp")
-    async def mcp_post(request: Request) -> JSONResponse:
+    async def mcp_post(request: Request) -> Response:
         principal = _request_principal(request)
         selected_names, selection_error = _selection_or_error(request)
         if selection_error:
             return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32602, "message": selection_error, "data": {"error_code": "ERR_MCP_UNKNOWN_TOOLSET"}}}, status_code=400)
         try:
-            body = await request.json()
+            body = await read_limited_json_body(request, MAX_MCP_REQUEST_BODY_BYTES)
+        except MCPBodyTooLargeError:
+            return JSONResponse(jsonrpc_error("MCP request body exceeds the 12MB zero-trust transport cap", "ERR_MCP_BODY_TOO_LARGE"), status_code=413)
         except Exception:
             return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}, status_code=400)
         is_batch = isinstance(body, list)
         messages = body if is_batch else [body]
         if not messages or any(not isinstance(item, dict) for item in messages):
             return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}, status_code=400)
+        if len(messages) > MAX_MCP_BATCH_MESSAGES:
+            return JSONResponse(jsonrpc_error("MCP JSON-RPC batch exceeds the 16-message zero-trust cap", "ERR_MCP_BATCH_TOO_LARGE", code=-32600), status_code=400)
+        rate_key = principal_rate_key(principal)
+        if rate_key:
+            for _ in messages:
+                if not rate_limiter.allow(f"{rate_key}:rpc", MCP_RPC_RATE_LIMIT_PER_MIN, 60):
+                    return JSONResponse(jsonrpc_error("MCP RPC rate limit exceeded for this principal", "ERR_MCP_RATE_LIMITED"), status_code=429)
         replies: list[dict[str, Any]] = []
         headers: dict[str, str] = {}
         for msg in messages:
@@ -247,7 +267,7 @@ def build_mcp_http_router(mcp: Any, store: Any) -> APIRouter:
         if not replies:
             return Response(status_code=202, headers=headers)
         payload: Any = replies if is_batch else replies[0]
-        return JSONResponse(payload, headers=headers)
+        return capped_json_response(payload, headers, MAX_MCP_RESPONSE_BYTES)
 
     @router.get("/mcp")
     async def mcp_get(request: Request) -> Any:
