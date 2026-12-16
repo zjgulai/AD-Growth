@@ -83,7 +83,7 @@ async function refreshCausalSummary() {
   document.getElementById("causal-scale-box").innerHTML = `<div class="decision-card ${verdictCls}" style="margin-bottom:16px;">
     <div class="decision-tag">${escapeHtml(humanizeCode(geo.scale_verdict || "HOLD_INSUFFICIENT_EVIDENCE"))}</div>
     <div class="decision-title">${geo.scale_verdict === "APPROVED_CONTROLLED_SCALE" ? "允许人工受控放量" : "禁止自动放量"}</div>
-    <div class="decision-body">${escapeHtml(reasons)}。排除污染 ${((geo.excluded_contaminated_pairs || []).length)} 组，非平行趋势 ${((geo.excluded_non_parallel_pairs || []).length)} 组；auto_write_allowed=false。</div>
+    <div class="decision-body">${escapeHtml(reasons)}。排除污染 ${((geo.excluded_contaminated_pairs || []).length)} 组，非平行趋势 ${((geo.excluded_non_parallel_pairs || []).length)} 组；自动写入已禁用。</div>
   </div>`;
   document.getElementById("causal-pair-tbody").innerHTML = (geo.pair_details || []).map(x => `<tr>
     <td><strong>${escapeHtml(x.pair_id)}</strong><br/><span class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(x.treat_geo)} vs ${escapeHtml(x.control_geo)} · 趋势差 ${x.parallel_trend_gap_pp}pp</span></td>

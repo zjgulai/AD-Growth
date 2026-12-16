@@ -405,7 +405,7 @@
   function startCategoryStream(mode) {
     if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
     const pill = document.getElementById("stream-status-pill");
-    pill.textContent = mode === "whole_category" ? "STREAMING 12 BRANDS..." : "STREAMING 5 BRANDS...";
+    pill.textContent = mode === "whole_category" ? "正在扫描 12 个品牌…" : "正在扫描 5 个品牌…";
     document.getElementById("live-tape").innerHTML = "";
     document.getElementById("stream-prog").style.width = "0%";
 
@@ -453,7 +453,7 @@
         tape.prepend(line);
         while (tape.children.length > 5) tape.removeChild(tape.lastChild);
       } else if (pkt.type === "complete") {
-        pill.textContent = `COMPLETE · ${pkt.brands_count} BRANDS · ${pkt.evergreen_count} WINNERS`;
+        pill.textContent = `扫描完成 · ${pkt.brands_count} 个品牌 · ${pkt.evergreen_count} 条常青赢家`;
         es.close(); activeEventSource = null;
       }
     };

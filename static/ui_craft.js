@@ -25,18 +25,18 @@ function fallbackEnum(tok) {
   if (/^(P0|P1|P2)_/.test(tok)) return tok.slice(0, 2) + " 业务告警";
   if (/^RC_/.test(tok)) return "根因待核查";
   if (/^TIER/.test(tok)) return "风险分层";
-  return "业务状态（已人工复核）";
+  return "待人工复核";
 }
 function humanizeCode(code) {
   const raw = String(code ?? "").trim();
   if (!raw) return "";
-  if (ENUM_ZH[raw]) return ENUM_ZH[raw];
-  const phrase = raw.replace(/\bexplicit demo baseline\b/gi, "内置示例基准").replace(/\bdemo_baseline\b/gi, "内置示例基准").replace(/\bhigh_fda_medical_risk\b/gi, "医疗高风险").replace(/\bhigh_fda_medical_risk\b/gi, "医疗高风险");
-  return phrase.replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, tok => ENUM_ZH[tok] || fallbackEnum(tok));
+  if (ENUM_ZH[raw]) return ENUM_ZH[raw]; if (ENUM_ZH[raw.toLowerCase()]) return ENUM_ZH[raw.toLowerCase()];
+  const phrase = raw.replace(/\bexplicit demo baseline\b/gi, "内置示例基准").replace(/\bdemo_baseline\b/gi, "内置示例基准").replace(/\bhigh_fda_medical_risk\b/gi, "医疗高风险");
+  return phrase.replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, tok => ENUM_ZH[tok] || ENUM_ZH[tok.toLowerCase()] || fallbackEnum(tok));
 }
 function humanizeText(text, aggressive = false) {
   const phrase = String(text ?? "").replace(/\bexplicit demo baseline\b/gi, "内置示例基准").replace(/\bdemo_baseline\b/gi, "内置示例基准").replace(/\bhigh_fda_medical_risk\b/gi, "医疗高风险");
-  return phrase.replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, tok => (ENUM_ZH[tok] || (SKU_TOKENS.has(tok) ? tok : (aggressive || ENUM_PREFIX.test(tok) ? fallbackEnum(tok) : tok))));
+  return phrase.replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, tok => (ENUM_ZH[tok] || ENUM_ZH[tok.toLowerCase()] || (SKU_TOKENS.has(tok) ? tok : (aggressive || ENUM_PREFIX.test(tok) ? fallbackEnum(tok) : tok))));
 }
 function craftEl(tag, cls, text) { const el = document.createElement(tag); if (cls) el.className = cls; if (text !== undefined && text !== null) el.textContent = String(text); return el; }
 const SLOT_LABELS = { na_main: "NA 北美", eu_main: "EU 欧洲", sandbox: "沙盒演练" }, SLOT_STORAGE_KEY = "adg_workspace_slot";
@@ -64,7 +64,7 @@ function renderWorkspaceBanner(status) {
     applyDemoBadges(true); return;
   }
   const age = Number(status.age_hours);
-  const ageText = Number.isFinite(age) ? `${Math.max(0, Math.round(age))} 小时前` : "刚刚";
+  const ageText = Number.isFinite(age) ? (age < 1 ? "不足 1 小时前" : `${Math.round(age)} 小时前`) : "刚刚";
   const stale = Boolean(status.is_stale_72h);
   box.className = `workspace-banner ws-live${stale ? " ws-stale" : ""}`;
   box.append(craftEl("span", "pill ok ws-freshness", `实测生产数据 · 更新于 ${ageText}`), craftEl("span", "ws-slot-hint", `当前槽位：${slotLabel}`));
@@ -289,14 +289,14 @@ function sanitizeTextNode(node, aggressive) { const next = humanizeText(node.nod
 function sanitizeTree(root, aggressiveRoot = false) {
   if (!root) return;
   const skip = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT)$/i;
-  if (root.nodeType === Node.TEXT_NODE) { const parent = root.parentElement; if (parent && !skip.test(parent.tagName)) sanitizeTextNode(root, aggressiveRoot || Boolean(parent.closest(".pill, .decision-tag, .incident-root"))); return; }
+  if (root.nodeType === Node.TEXT_NODE) { const parent = root.parentElement; if (parent && !skip.test(parent.tagName) && !parent.closest(".raw-block")) sanitizeTextNode(root, aggressiveRoot || Boolean(parent.closest(".pill, .decision-tag, .incident-root"))); return; }
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
   if (root.nodeType === Node.ELEMENT_NODE && skip.test(root.tagName)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node;
   while ((node = walker.nextNode())) {
     const parent = node.parentElement;
-    if (!parent || skip.test(parent.tagName)) continue;
+    if (!parent || skip.test(parent.tagName) || parent.closest(".raw-block")) continue;
     sanitizeTextNode(node, aggressiveRoot || Boolean(parent.closest(".pill, .decision-tag, .incident-root")));
   }
 }
@@ -319,8 +319,7 @@ function installObservers() {
   document.addEventListener("keydown", ev => { if (ev.key === "Escape") { closeSegMenus(); closeAccountMenu(); } });
   window.addEventListener("unhandledrejection", ev => { if (ev.reason && ev.reason.name === "AbortError") ev.preventDefault(); });
 }
-function initCraftUI() {
-  const acctMenu = document.getElementById("account-menu"); if (acctMenu && acctMenu.parentElement !== document.body) document.body.appendChild(acctMenu); syncSlotButtons();
+function initCraftUI() { const acctMenu = document.getElementById("account-menu"); if (acctMenu && acctMenu.parentElement !== document.body) document.body.appendChild(acctMenu); syncSlotButtons();
   document.querySelectorAll("#sub-01-seg, #sub-02-seg, #sub-03-seg, #sub-04-seg, #sub-05-seg").forEach(enhanceSegment);
   enhanceUploadDrawers();
   Object.entries(WRAP_TARGETS).forEach(([name, [label, cost]]) => wrapHeavyFunction(name, label, cost));

@@ -68,7 +68,7 @@ async function refreshSkuHealth() {
   if (!r) return;
   document.getElementById("sku-health-source-pill").textContent = omniSourceLabel(r.data_source_mode, r.source_filename);
   document.getElementById("sku-degradation-box").innerHTML = r.honest_degradation_triggered
-    ? `<div class="decision-card warn" style="margin-bottom:14px;"><div class="decision-tag">诚实降级已触发</div><div class="decision-body">缺失维度：${escapeHtml((r.missing_dimensions || []).join(" · "))}。禁止伪造净毛利或库存，仅按动销速度输出 PROVISIONAL_V1/V2；不产生正式 S 级。</div></div>`
+    ? `<div class="decision-card warn" style="margin-bottom:14px;"><div class="decision-tag">诚实降级已触发</div><div class="decision-body">缺失维度：${escapeHtml((r.missing_dimensions || []).join(" · "))}。禁止伪造净毛利或库存，仅按动销速度输出临时 V1/V2 分级；不产生正式 S 级。</div></div>`
     : `<div class="decision-card ok" style="margin-bottom:14px;"><div class="decision-tag">完整字段</div><div class="decision-body">固定权重：动销 30、净毛利 30、库存 25、口碑 15。S≥82，A 68–81.9，B 52–67.9，C&lt;52。</div></div>`;
   document.getElementById("sku-health-tbody").innerHTML = (r.skus || []).map(x => {
     const gradeCls = x.grade === "S" ? "ok" : (x.grade === "A" ? "blue" : (x.grade === "B" ? "warn" : "err"));
@@ -79,7 +79,7 @@ async function refreshSkuHealth() {
       <td class="mono">${x.net_margin_pct == null ? "未测" : `${x.net_margin_pct}%`}</td>
       <td><span class="pill ${x.inventory_alert ? "err" : "ok"}">${escapeHtml(humanizeCode(x.inventory_status))}</span></td>
       <td><span class="pill ${x.margin_strategy === "FORBID_PRICE_CUT_USE_GWP" ? "warn" : "ok"}">${x.margin_strategy === "FORBID_PRICE_CUT_USE_GWP" ? "禁止降价 · 用 GWP" : "标准毛利防御"}</span></td>
-      <td>${x.scaling_blocked ? '<span class="pill err">Blocked</span>' : '<span class="pill ok">Open</span>'}</td>
+      <td>${x.scaling_blocked ? '<span class="pill err">已阻断</span>' : '<span class="pill ok">可放量</span>'}</td>
     </tr>`;
   }).join("");
 }

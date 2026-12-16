@@ -48,7 +48,7 @@ function renderRadarResult(result) {
   providerPill.textContent = `${result.provider_used || result.provider || "unknown"}${result.provider_fallback_reason ? " · fallback" : ""}`.toUpperCase();
   providerPill.className = `pill ${result.provider_used === "deterministic_replay" ? "blue" : "ok"}`;
   const status = document.getElementById("radar-scan-status");
-  status.textContent = `${result.scanned_ads || 0} ADS · ${result.winners?.length || 0} EVERGREEN · ${result.persist?.persisted ? "PERSISTED" : "DECISION SUPPORT"}`;
+  status.textContent = `${result.scanned_ads || 0} 条广告 · ${result.winners?.length || 0} 条常青赢家 · ${result.persist?.persisted ? "已持久化" : "仅供决策参考"}`;
   status.className = `pill ${result.persist?.persisted ? "ok" : "blue"}`;
   renderRadarTopology();
   renderRadarWinnerLists();
@@ -158,7 +158,7 @@ function renderVocResult(result) {
     radarKpi("库存改派", `${latestVocPacks.filter(x => x.inventory_rerouted).length}`, "首选 SKU 低于 90% 安全库存时自动改派"),
   ].join("");
   const source = document.getElementById("voc-source-pill");
-  source.textContent = result.data_source_mode === "uploaded_csv" ? `UPLOADED · ${result.source_filename || "CSV"}` : "SAMPLE BASELINE";
+  source.textContent = result.data_source_mode === "uploaded_csv" ? `实测上传 · ${result.source_filename || "CSV"}` : "内置样本基线";
   source.className = `pill ${result.data_source_mode === "uploaded_csv" ? "ok" : "blue"}`;
   renderVocQuotes();
   renderVocPacks();
