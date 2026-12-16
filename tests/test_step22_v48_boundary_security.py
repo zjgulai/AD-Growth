@@ -307,3 +307,30 @@ def test_mcp_poach_planner_has_stricter_resource_tool_rate_limit(tmp_path, monke
         assert "ERR_MCP_RATE_LIMITED" in texts[2]
     finally:
         rate_limiter.reset()
+
+def test_pinned_transport_converts_httpx_request_to_httpcore_request():
+    import httpx
+    from ad_growth import security
+
+    class FakePool:
+        async def aclose(self):
+            pass
+
+        async def handle_async_request(self, request):
+            assert request.method == b"GET"
+            assert request.url.scheme == b"https"
+            assert request.url.host == b"api.example.com"
+            assert request.url.target == b"/v1/items?x=1"
+            assert any(k.lower() == b"x-api-key" and v == b"test-key" for k, v in request.headers)
+            async def body():
+                yield b'{"ok": true}'
+            return type("CoreResponse", (), {"status": 200, "headers": [(b"content-type", b"application/json")], "stream": body(), "extensions": {}})()
+
+    transport = security._PinnedHTTPTransport()
+    transport.pool = FakePool()
+    request = httpx.Request("GET", "https://api.example.com/v1/items?x=1", headers={"x-api-key": "test-key"})
+    response = asyncio.run(transport.handle_async_request(request))
+    body = asyncio.run(response.aread())
+    assert response.status_code == 200 and body == b'{"ok": true}'
+    asyncio.run(transport.aclose())
+

@@ -375,6 +375,19 @@ class _PinnedAnyIOBackend(AnyIOBackend):
         return await super().connect_tcp(pinned_ip, port, timeout=timeout, local_address=local_address, socket_options=socket_options)
 
 
+class _PinnedResponseStream(httpx.AsyncByteStream):
+    def __init__(self, stream: Any) -> None:
+        self._stream = stream
+
+    async def __aiter__(self):
+        async for chunk in self._stream:
+            yield chunk
+
+    async def aclose(self) -> None:
+        if hasattr(self._stream, "aclose"):
+            await self._stream.aclose()
+
+
 class _PinnedHTTPTransport(httpx.AsyncBaseTransport):
     """Small httpx transport backed by one short-lived httpcore pool with validated DNS pins."""
 
@@ -383,7 +396,26 @@ class _PinnedHTTPTransport(httpx.AsyncBaseTransport):
         self.pool = httpcore.AsyncConnectionPool(network_backend=self.backend, max_connections=8, max_keepalive_connections=0)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        return await self.pool.handle_async_request(request)
+        core_request = httpcore.Request(
+            method=request.method,
+            url=httpcore.URL(
+                scheme=request.url.raw_scheme,
+                host=request.url.raw_host,
+                port=request.url.port,
+                target=request.url.raw_path,
+            ),
+            headers=request.headers.raw,
+            content=request.stream,
+            extensions=request.extensions,
+        )
+        core_response = await self.pool.handle_async_request(core_request)
+        return httpx.Response(
+            status_code=core_response.status,
+            headers=core_response.headers,
+            stream=_PinnedResponseStream(core_response.stream),
+            extensions=core_response.extensions,
+            request=request,
+        )
 
     async def aclose(self) -> None:
         await self.pool.aclose()
