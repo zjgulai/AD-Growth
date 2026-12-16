@@ -1,10 +1,12 @@
-"""EMG-MCP v1.0 catalog: 58 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
+"""EMG-MCP v1.0 catalog: 60 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
 from __future__ import annotations
 
 import json
 from typing import Any
 
-PROTOCOL_VERSION = "4.9.0-live-autopilot"
+from ad_growth import __version__
+
+PROTOCOL_VERSION = __version__
 MCP_SERVER_NAME = "Momcozy-AD-Growth"
 MCP_SERVER_VERSION = PROTOCOL_VERSION
 MCP_PROTOCOL_VERSION = "2025-03-26"
@@ -18,6 +20,7 @@ ROLE_ORDER = {"guest": 0, "operator": 1, "admin": 2}
 TOOLSET_ORDER = ("core", "meta_ops", "creative_compliance", "omnichannel", "causal_defense", "data_hub_admin")
 ALWAYS_VISIBLE_TOOLS = {"list_available_mcp_toolsets", "get_mcp_job_status", "cancel_mcp_job"}
 HEAVY_ASYNC_TOOLS = {
+    "run_category_blitz_teardown",
     "run_entry_c_micro_cent_radar",
     "execute_budget_guarded_data_collection",
     "ingest_free_youtube_reddit_voc_to_counter_pack",
@@ -67,6 +70,8 @@ TOOL_METADATA: dict[str, dict[str, Any]] = {
     "audit_meta_object_names_tool": _m("meta_ops", "guest", "审计 Meta 对象命名", True, False, True, False),
     "record_executed_ticket_action": _m("meta_ops", "operator", "记录已执行工单动作", False, False, False, False),
     "list_action_logs_and_rollbacks": _m("meta_ops", "operator", "查询并复核 Action-Log 回滚账本", False, False, False, False),
+    "run_category_blitz_teardown": _m("creative_compliance", "operator", "运行全品类合成语料拆解演练", False, False, True, False),
+    "generate_category_whitespace_counter_play": _m("creative_compliance", "guest", "生成库存及合规受控的品类反击草案", True, False, True, False),
     "ingest_and_analyze_ads": _m("creative_compliance", "operator", "跑批拆解竞品素材", False, True, False, True),
     "enrich_video_or_image_ad": _m("creative_compliance", "operator", "多模态抽帧与素材理解", False, False, False, True),
     "audit_landing_page_mismatches": _m("creative_compliance", "guest", "审计落地页首屏断层", True, False, True, False),

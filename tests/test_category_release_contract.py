@@ -1,0 +1,87 @@
+"""Release assertions for wiring, source honesty and async MCP handoff."""
+import asyncio
+import json
+from pathlib import Path
+
+from bs4 import BeautifulSoup
+from fastapi.testclient import TestClient
+
+import app as app_module
+import mcp_server
+from ad_growth import __version__
+from ad_growth.mcp_catalog_meta import TOOL_METADATA, HEAVY_ASYNC_TOOLS
+from ad_growth.mcp_jobs import get_job_registry
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_release_version_and_static_assets_agree():
+    client = TestClient(app_module.app)
+    assert client.get('/healthz').json()['version'] == __version__ == '5.0.0-category-blitz'
+    soup = BeautifulSoup(client.get('/').text, 'html.parser')
+    assert soup.select_one('#category-blitz-mount')
+    assert not soup.select('#tile-grid')
+    assets = [node['src'] for node in soup.select('script[src]')]
+    assert assets.count('/static/category_blitz.js?v=5.0.0') == 1
+    assert len(soup.select('button.nav-link')) == 5
+    for i, count in enumerate((3, 7, 5, 6, 2), start=1):
+        buttons = soup.select(f'#sub-0{i}-seg button.seg-item')
+        assert len(buttons) == count
+        assert all('hidden' not in b.attrs and 'display:none' not in b.get('style', '') for b in buttons)
+    craft = (ROOT / 'static/ui_craft.js').read_text()
+    assert '更多工具' not in craft
+    assert 'seg-overflow-item' not in craft
+    warroom = (ROOT / 'static/warroom.js').read_text()
+    assert 'startCategoryStream(' not in warroom
+    assert 'initMatrixTiles(' not in warroom
+    blitz = (ROOT / 'static/category_blitz.js').read_text()
+    assert 'ensureDims' not in blitz
+    assert 'new EventSource' in blitz
+
+
+def test_new_mcp_tools_are_registered_and_executable():
+    tools = mcp_server.mcp._tool_manager._tools
+    assert len(tools) == len(TOOL_METADATA) == 60
+    for name in ('run_category_blitz_teardown', 'generate_category_whitespace_counter_play'):
+        assert name in tools
+        ann = tools[name].annotations
+        assert all(isinstance(getattr(ann, k), bool) for k in ('readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'))
+    assert 'run_category_blitz_teardown' in HEAVY_ASYNC_TOOLS
+    client = TestClient(app_module.app)
+    response = client.post('/mcp', json={'jsonrpc':'2.0', 'id':1, 'method':'tools/call', 'params':{
+        'name':'run_category_blitz_teardown', 'arguments':{'max_ads':32},
+    }})
+    body = response.json()
+    assert 'error' not in body
+    payload = json.loads(body['result']['content'][0]['text'])
+    assert payload['processed_ads'] == 32
+    assert payload['cost_receipt']['total_cost_usd'] == 0
+    assert payload['data_source_mode'] == 'synthetic_corpus'
+
+
+def test_category_mcp_zero_wait_returns_real_async_job():
+    registry = get_job_registry()
+    client = TestClient(app_module.app)
+    response = client.post('/mcp', headers={'X-MCP-Wait-Budget-Sec':'0', 'X-ADG-Workspace':'sandbox'}, json={
+        'jsonrpc':'2.0', 'id':2, 'method':'tools/call', 'params':{
+            'name':'run_category_blitz_teardown', 'arguments':{'max_ads':640},
+        },
+    })
+    payload = json.loads(response.json()['result']['content'][0]['text'])
+    assert payload['status'] == 'ACCEPTED_ASYNC_RUNNING'
+    result = asyncio.run(registry.wait_status(payload['job_id'], 10, 'admin'))
+    assert result['status'] == 'COMPLETED'
+    content = json.loads(result['result'])
+    assert content['processed_ads'] == 640
+    assert content['workspace_slot'] == 'sandbox'
+
+
+def test_category_unauthenticated_and_live_requests_fail_closed(monkeypatch):
+    client = TestClient(app_module.app)
+    monkeypatch.setenv('AUTH_ENABLED', 'true')
+    for path in ('registry', 'latest', 'stream'):
+        assert client.get('/api/v5/category-blitz/' + path).status_code == 401
+    monkeypatch.setenv('AUTH_ENABLED', 'false')
+    response = client.get('/api/v5/category-blitz/stream?mode=live_tri_key')
+    assert response.status_code in (409, 422)
+    assert 'text/event-stream' not in response.headers.get('content-type', '')

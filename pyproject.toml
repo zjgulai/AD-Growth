@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "momcozy-ad-growth"
-version = "4.9.0"
+version = "5.0.0"
 description = "Maternal cross-border ad growth intelligence, causal defense and EMG-MCP data hub"
 requires-python = ">=3.11"
 dynamic = ["dependencies"]

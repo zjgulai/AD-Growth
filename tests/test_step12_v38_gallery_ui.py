@@ -7,8 +7,8 @@ JS = (ROOT / "static" / "warroom.js").read_text(encoding="utf-8")
 
 
 def test_v38_gallery_ui_remains_split_and_under_file_budget():
-    assert '<link rel="stylesheet" href="/static/warroom.css?v=4.9.0"' in HTML
-    assert '<script src="/static/warroom.js?v=4.9.0"></script>' in HTML
+    assert '<link rel="stylesheet" href="/static/warroom.css?v=5.0.0"' in HTML
+    assert '<script src="/static/warroom.js?v=5.0.0"></script>' in HTML
     assert "<style>" not in HTML
     assert len(HTML.splitlines()) < 1000
     assert len(CSS.splitlines()) < 1000
@@ -55,7 +55,6 @@ def test_v38_preserves_existing_api_surface_inside_external_javascript():
         "/api/upload-orders-csv",
         "/api/reset-orders-reconciliation",
         "/api/upload-csv",
-        "/api/stream-category",
         "/api/fingerprint",
         "/api/runtime-config",
         "/api/runtime-config/presets",
@@ -63,7 +62,10 @@ def test_v38_preserves_existing_api_surface_inside_external_javascript():
         "/api/export-weekly-report",
     ]:
         assert api in JS
-    assert 'new EventSource(`/api/stream-category' in JS
+    blitz_js = (ROOT / "static/category_blitz.js").read_text()
+    assert 'new EventSource' in blitz_js and '/api/v5/category-blitz/stream' in blitz_js
+    from app import app
+    assert '/api/stream-category' in app.openapi()['paths']
     assert 'id="meta-dropzone"' in HTML
     assert 'id="orders-dropzone"' in HTML
     assert 'id="drawer-body"' in HTML
@@ -91,7 +93,10 @@ def test_v38_preserves_unmeasured_metric_and_dynamic_threshold_semantics():
     assert "measuredClass(fn.atc_pct" in JS
     assert "measuredClass(fn.ic_atc_pct" in JS
     assert "Number.isFinite(n)" in JS
-    assert "evergreen_winner_min_days" in JS
+    from ad_growth.runtime_config import runtime_config
+    assert "evergreen_winner_min_days" in runtime_config.get_params()
+    blitz_js = (ROOT / "static/category_blitz.js").read_text()
+    assert "is_evergreen" in blitz_js
     assert "&ge;45d" not in HTML
     assert "(>=45d)" not in HTML
 

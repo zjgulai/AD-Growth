@@ -14,9 +14,19 @@ _RUNTIME_SECRETS = (
     "LITESCRAPE_API_KEY",
     "PROXY_API_KEY",
     "MCP_GUEST_TOKEN",
+    "MCP_OPERATOR_TOKEN",
+    "MCP_ADMIN_TOKEN",
+    "AD_GROWTH_MCP_TOKEN",
+    "SKILL_DISCOVERY_TOKEN",
+    "FEISHU_WEBHOOK_URL",
+    "DINGTALK_WEBHOOK_URL",
 )
 
 os.environ["DUCKDB_PATH"] = os.path.join(tempfile.mkdtemp(prefix="adg-pytest-"), "test.duckdb")
 os.environ["SESSION_SECRET"] = "pytest-isolation-secret-0123456789"
+# Empty values prevent load_dotenv() from reintroducing local provider keys.
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+os.environ["AUTH_ENABLED"] = "false"
+os.environ["AUTO_NOTIFY_ON_BATCH"] = "false"
 for _key in _RUNTIME_SECRETS:
-    os.environ.pop(_key, None)
+    os.environ[_key] = ""

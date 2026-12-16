@@ -1,4 +1,4 @@
-/* v4.8.1 craft layer: slots, sandbox/live boundary, enum humanizer, progress, drawers, overflow segments */
+/* Craft layer: workspace boundaries, readable enums, feedback, drawers and visible navigation. */
 const ENUM_ZH = Object.fromEntries(`
 ACT_IMMEDIATE_PAUSE=立即关停止血|ACT_BID_UP_5_TO_12_PCT=小步提价 +5%~12%|ACT_2H_TROUBLESHOOT=2小时内紧急排障|ACT_FORBID_BUDGET_ADD=冻结追加预算·换钩子|ACT_HOLD_STEADY=保持稳态观察|ANO_SURGE=消耗超速激增|ANO_FRONT_LOAD=14点前消耗过载|ANO_STALL=消耗异常骤停|ANO_NIGHT_SPIKE=凌晨00-06点异常跑量
 PASS_PRELIMINARY_SCREEN=初筛通过·待人工确认|HUMAN_FINAL_REVIEW_REQUIRED=需人工终审签字|BLOCKED_VETO=P0 红线硬否决|REVISE_REQUIRED=需按建议修订|BLOCKED_COMPLIANCE_VETO=合规红线阻断·禁止外发|P0_AFFILIATE_TM_HIJACK=P0 联盟商标劫持|P0_COMPETITOR_TM_INFRINGEMENT=P0 竞对商标侵权|P0_COPYCAT_PHISHING=P0 仿冒钓鱼|P1_COUPON_PARASITE_ARBITRAGE=P1 优惠券寄生套利|P1_UNATTRIBUTED_BRAND_INTERCEPT_REVIEW=P1 未归因品牌截流复核|P2_COMPETITOR_CONQUEST_LEGAL=P2 合法竞品截流
@@ -43,7 +43,7 @@ function craftEl(tag, cls, text) { const el = document.createElement(tag); if (c
 const SLOT_LABELS = { na_main: "NA 北美", eu_main: "EU 欧洲", sandbox: "沙盒演练" }, SLOT_STORAGE_KEY = "adg_workspace_slot";
 const SKU_TOKENS = new Set(["M5", "M9", "AIR_1", "V2", "S12_PRO", "JELLY_BRA"]);
 function validSlot(v) { return ["na_main", "eu_main", "sandbox"].includes(v) ? v : "na_main"; } function readSavedSlot() { try { return validSlot(sessionStorage.getItem(SLOT_STORAGE_KEY) || "na_main"); } catch (_) { return "na_main"; } }
-let workspaceSlot = readSavedSlot(), activeCraftOp = null, craftOpSeq = 0, activeSegMenu = null, sanitizeScheduled = false;
+let workspaceSlot = readSavedSlot(), activeCraftOp = null, craftOpSeq = 0, sanitizeScheduled = false;
 let lastPrescription = { key: "", at: 0 };
 function syncSlotButtons() { document.querySelectorAll("#workspace-slot-seg .seg-item").forEach(btn => btn.classList.toggle("active", btn.dataset.slot === workspaceSlot)); }
 function buildWorkspaceHeaders(base) { const headers = new Headers(base || {}); if (!headers.has("X-ADG-Workspace")) headers.set("X-ADG-Workspace", workspaceSlot); return headers; }
@@ -92,7 +92,9 @@ function refreshCurrentViewData() {
   if (!fired && ["brief", "tickets", "planner"].includes(view)) call("refreshLeftBrain");
 }
 function setWorkspaceSlot(slot, btn) {
+  const previousSlot = workspaceSlot;
   workspaceSlot = validSlot(slot);
+  if (previousSlot !== workspaceSlot) document.dispatchEvent(new CustomEvent("workspace-slot-change", { detail: { slot: workspaceSlot } }));
   try { sessionStorage.setItem(SLOT_STORAGE_KEY, workspaceSlot); } catch (_) { /* private mode */ }
   syncSlotButtons(); if (btn) btn.classList.add("active");
   const slotHint = document.querySelector("#workspace-banner .ws-slot-hint");
@@ -223,17 +225,43 @@ function installFetchWrapper() {
     return response;
   };
 }
-function closeSegMenus() {
-  document.querySelectorAll(".seg-more-menu").forEach(m => { m.hidden = true; });
-  document.querySelectorAll(".seg-more-trigger").forEach(t => t.setAttribute("aria-expanded", "false"));
-  activeSegMenu = null;
-}
 function enhanceSegment(seg) {
-  // Navigation folding disabled for full visibility
-  return;
+  if (seg.dataset.grouped === "1") return;
+  const groups = {
+    "sub-01-seg": { 0: "决策洞察" }, "sub-02-seg": { 0: "诊断与对账", 4: "渠道与防护" },
+    "sub-03-seg": { 0: "品类证据", 1: "内容与合规", 3: "采集与反馈" },
+    "sub-04-seg": { 0: "经营规划", 3: "货盘与拓展" },
+    "sub-05-seg": { 0: "配置与数据" }
+  };
+  seg.dataset.grouped = "1"; seg.classList.add("secondary-nav");
+  seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "当前工作区功能");
+  [...seg.querySelectorAll(".seg-item")].forEach((btn, index) => {
+    const name = groups[seg.id]?.[index];
+    if (name) seg.insertBefore(craftEl("span", "secondary-nav-label", name), btn);
+    btn.hidden = false;
+  });
 }
-function toggleAccountMenu(ev) { if (ev) ev.stopPropagation(); const menu = document.getElementById("account-menu"), btn = document.getElementById("account-menu-btn"); if (!menu) return; const open = menu.hidden; if (open && btn) { const br = btn.getBoundingClientRect(), hb = document.querySelector(".top-nav")?.getBoundingClientRect() || br, width = Math.min(216, window.innerWidth - 24); menu.style.top = `${Math.round(Math.max(br.bottom, hb.bottom) + 8)}px`; menu.style.left = `${Math.round(Math.min(window.innerWidth - width - 12, Math.max(12, br.right - width)))}px`; menu.style.right = "auto"; } menu.hidden = !open; btn?.setAttribute("aria-expanded", String(open)); }
-function closeAccountMenu() { const menu = document.getElementById("account-menu"); if (menu && !menu.hidden) { menu.hidden = true; document.getElementById("account-menu-btn")?.setAttribute("aria-expanded", "false"); } }
+function toggleAccountMenu(ev) {
+  ev?.stopPropagation();
+  const menu = document.getElementById("account-menu"), btn = document.getElementById("account-menu-btn");
+  if (!menu || !btn) return;
+  if (!menu.hidden) { closeAccountMenu(true); return; }
+  menu.hidden = false;
+  const rect = btn.getBoundingClientRect(), width = Math.min(216, window.innerWidth - 24);
+  menu.style.width = `${width}px`;
+  menu.style.maxHeight = `${Math.max(0, window.innerHeight - 24)}px`;
+  menu.style.left = `${Math.min(window.innerWidth - width - 12, Math.max(12, rect.right - width))}px`;
+  menu.style.top = `${Math.max(12, Math.min(rect.bottom + 8, window.innerHeight - menu.offsetHeight - 12))}px`;
+  menu.style.right = "auto"; btn.setAttribute("aria-expanded", "true");
+  menu.querySelector("button, a[href]")?.focus();
+}
+function closeAccountMenu(restoreFocus = false) {
+  const menu = document.getElementById("account-menu");
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  const btn = document.getElementById("account-menu-btn"); btn?.setAttribute("aria-expanded", "false");
+  if (restoreFocus) btn?.focus();
+}
 function enhanceDrawer(container, host) {
   if (!container || container.dataset.craftDrawer === "1") return;
   container.dataset.craftDrawer = "1"; container.classList.add("data-drawer-body"); container.hidden = true;
@@ -287,10 +315,10 @@ function installObservers() {
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   document.addEventListener("click", ev => {
-    if (!ev.target.closest?.(".seg-more-trigger, .seg-more-menu")) closeSegMenus();
     if (!ev.target.closest?.("#account-menu, #account-menu-btn")) closeAccountMenu();
   });
-  document.addEventListener("keydown", ev => { if (ev.key === "Escape") { closeSegMenus(); closeAccountMenu(); } });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeAccountMenu(true); });
+  window.addEventListener("resize", () => closeAccountMenu());
   window.addEventListener("unhandledrejection", ev => { if (ev.reason && ev.reason.name === "AbortError") ev.preventDefault(); });
 }
 function initCraftUI() { const acctMenu = document.getElementById("account-menu"); if (acctMenu && acctMenu.parentElement !== document.body) document.body.appendChild(acctMenu); syncSlotButtons();

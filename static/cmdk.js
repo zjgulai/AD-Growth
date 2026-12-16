@@ -1,5 +1,6 @@
   let cmdkActiveIndex = 0;
   let cmdkFiltered = [];
+  let cmdkReturnFocus = null;
 
   function buildCmdKItems() {
     const items = [
@@ -69,14 +70,20 @@
   }
 
   function openCmdK() {
+    if (document.getElementById("drawer-bg")?.classList.contains("open")) closeDrawer();
+    cmdkReturnFocus = document.activeElement;
     document.getElementById("cmdk-overlay").classList.add("open");
     const input = document.getElementById("cmdk-input");
     input.value = "";
     cmdkActiveIndex = 0;
     renderCmdK("");
-    setTimeout(() => input.focus(), 0);
+    input.focus();
   }
-  function closeCmdK() { document.getElementById("cmdk-overlay").classList.remove("open"); }
+  function closeCmdK() {
+    document.getElementById("cmdk-overlay").classList.remove("open");
+    if (cmdkReturnFocus?.isConnected) cmdkReturnFocus.focus();
+    cmdkReturnFocus = null;
+  }
 
   function renderCmdK(query) {
     const q = (query || "").trim().toLowerCase();
@@ -195,7 +202,8 @@
       return;
     }
     if (!open) return;
-    if (e.key === "Escape") closeCmdK();
+    if (e.key === "Tab") { trapDialogKey(e, overlay.querySelector(".cmdk-panel"), closeCmdK); return; }
+    if (e.key === "Escape") { e.preventDefault(); closeCmdK(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); cmdkActiveIndex = Math.min(cmdkActiveIndex + 1, cmdkFiltered.length - 1); renderCmdK(document.getElementById("cmdk-input").value); }
     else if (e.key === "ArrowUp") { e.preventDefault(); cmdkActiveIndex = Math.max(cmdkActiveIndex - 1, 0); renderCmdK(document.getElementById("cmdk-input").value); }
     else if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); activateCmdK(cmdkActiveIndex); }

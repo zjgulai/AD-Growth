@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Momcozy AD-Growth v5.0.0 · Live Autopilot 增长工作台</title>
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=5.0.0" />
   <link rel="stylesheet" href="/static/warroom.css?v=5.0.0" />
 </head>
 <body>
@@ -342,11 +342,10 @@
       <div>
         <div class="field-eyebrow"><span>WHOLE-CATEGORY INTELLIGENCE</span><span>03 / 05</span></div>
         <h1 class="field-title">Steal the Whole Category.</h1>
-        <p class="field-sub">32 大母婴品牌 × 640 条在投广告实时闪电拆解、六维交叉切片、32×5 认知漏斗热力盘与落地页断层红绿对账。</p>
+        <p class="field-sub">32 品牌 × 最多 640 条合成语料：六维交叉筛选、品牌认知阶段分布与示例落地页承诺对照。不代表实时在投广告或转化效果。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn-pill primary" onclick="startCategoryBlitz()">⚡ 启动全品类闪电拆解</button>
-        <button class="btn-pill outline-blue" onclick="resetCategoryBlitz()">重置沙盘</button>
+        <button class="btn-pill outline-blue" id="blitz-reset" onclick="resetCategoryBlitz()">重置沙盘</button>
         <label class="file-pill">
           导入竞品 CSV
           <input type="file" accept=".csv" style="display:none" onchange="uploadCompetitorCSV(event)" />
@@ -355,7 +354,7 @@
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
       <div class="segmented" id="sub-03-seg">
-        <button class="seg-item active" onclick="switchSub03('matrix', this)">实时矩阵红榜</button>
+        <button class="seg-item active" onclick="switchSub03('matrix', this)">语料沙盘与指纹</button>
         <button class="seg-item" onclick="switchSub03('content', this)">NA/EU 内容工厂</button>
         <button class="seg-item" onclick="switchSub03('compliance', this)">四道合规否决闸</button>
         <button class="seg-item" onclick="switchSub03('radar', this)">Entry-C 雷达</button>
@@ -391,7 +390,7 @@
     <div class="tile-card" style="margin-top:20px;">
       <div class="tile-hd">
         <span class="tile-hd-title">落地页首屏断层与 FDA 医疗合规红榜</span>
-        <span class="tile-hd-mono">免重拍素材 · 当周修复即提 CVR</span>
+        <span class="tile-hd-mono">单独的 CSV / 基准情报 · 不推算转化提升</span>
       </div>
       <div style="overflow-x:auto;">
         <table>
@@ -753,7 +752,7 @@
       <div>
         <div class="field-eyebrow"><span>DESIGN.MD SPEC · SINGLE SOURCE OF TRUTH</span><span>05 / 05</span></div>
         <h1 class="field-title">参数、预设与公式口径。</h1>
-        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 58 个 MCP 工具；分段区同时承载数据源路由与密钥保险箱。</p>
+        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 60 个 MCP 工具；分段区同时承载数据源路由与密钥保险箱。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-pill" onclick="resetAllConfigDefaults()">全部恢复默认</button>
@@ -830,7 +829,7 @@
   <button class="btn-pill primary sm" onclick="saveRuntimeConfig()">保存并全局生效</button>
 </div>
 <div class="drawer-bg" id="drawer-bg" onclick="if(event.target===this)closeDrawer()">
-  <div class="drawer">
+  <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-describedby="drawer-sub" tabindex="-1">
     <div class="drawer-hd">
       <div>
         <h2 style="font-size:16px;font-weight:700;letter-spacing:-0.02em;" id="drawer-title">详情检视</h2>
@@ -838,7 +837,7 @@
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn-pill sm" id="drawer-copy-btn" onclick="copyDrawerRaw()">复制内容</button>
-        <button class="btn-pill sm" onclick="closeDrawer()">关闭</button>
+        <button class="btn-pill sm" id="drawer-close-btn" onclick="closeDrawer()">关闭</button>
       </div>
     </div>
     <div class="drawer-body" id="drawer-body"></div>
