@@ -125,7 +125,7 @@ function renderCredentialVault(payload, role) {
   if (!grid) return;
   const rows = payload.credentials || [];
   const count = document.getElementById("dh-vault-count");
-  if (count) count.textContent = `${payload.configured_count || 0}/${payload.total_count || rows.length || 8} 已就绪`;
+  if (count) { count.textContent = `${payload.configured_count || 0}/${payload.total_count || rows.length || 8} 已就绪`; count.className = payload.configured_count ? "pill ok" : "pill blue"; }
   const isAdmin = role === "admin";
   grid.innerHTML = rows.map(row => {
     const st = credentialStatus(row);
