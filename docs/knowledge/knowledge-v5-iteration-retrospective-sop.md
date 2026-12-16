@@ -13,7 +13,7 @@ source: ai
 # AD-Growth v5.0.0-category-blitz 迭代复盘
 
 本复盘基于 2026-12-17 会话对 v5.0.0 迭代（32 竞品语料库、四语种词库、导航平铺、品类沙盘）的实际执行过程，
-所有结论均以当日实测状态为准，非任务书口径。
+**本文第一节是早前 `7680840` 的历史快照，不是当前发布证明。** 此后代码、门禁和浏览器证据以 `docs/architecture/ADR-021-category-blitz-32brands-multilang-and-zero-occlusion-nav.md` 及本次验收报告为准。旧SSE的存在只证明HTTP可达，不能证明三键实时采集、Gemini、完整沙盘或合规库存检查已实现。
 
 ## 一、实测交付状态（发布前必须以此类检查为准，不得以任务书自述为准）
 
@@ -51,28 +51,25 @@ source: ai
 6. **生产部署与代码分发分离**：`GitHub 从服务器不可达`，此前 v4.8 靠 git bundle/scp，
    本次却直接 `git pull` 成功——说明网络状况会漂移，部署 SOP 不能写死一种分发方式。
    **规则：部署 SOP 写两条路径（`git pull --ff-only` 优先，bundle/scp 兜底），并各留一条健康检查命令。**
-7. **浏览器验收被安全分类器反复拦截**：登录密码经 `browser_type` 输入被拦（凭证具体化），
-   最终靠用户授权切 bypass 模式才完成。
-   **规则：涉及真实凭据的浏览器验收步骤，提前声明需 bypass/人工执行，或走 API+headless 断言替代 UI 输入。**
+7. **权限拒绝不等于工具不存在**：必须区分网络错误、工具参数错误和用户/权限系统拒绝。
+   **规则：拒绝后不能换工具、拆命令、换API或换代理执行同一被拒动作。仅通过应用提供的审批或用户明确要求的权限模式设置继续；不得把 bypass 作为常规部署前提。**
 
 ## 三、可复用方法与 SOP
 
 ### 3.1 版本迭代发布 SOP（本仓库适用）
 ```
 0. 基线确认   git fetch && git log -1 origin/main（记录 SHA；任务书基线滞后则以实际为准并声明）
-1. 分支       从最新 main 切 task/vXXX-*；任务书/ADR 草稿放 docs/architecture/，命名 *-draft-YYYYMMDD
-2. 实现       并行 Agent 时按文件拆分所有权；主会话串行收尾冲突
-3. 门禁       uv run pytest -q（全量，含历史断言型测试）+ node --check static/*.js
-               + kander check delivery --base <基线SHA> --json（若有）
-4. 合并       优先 gh pr create + gh pr merge --merge（避免本地 git merge 被自动模式拦截）
-5. 部署       ssh root@81.68.192.59 "cd /opt/AD-Growth && git pull --ff-only origin main
-               && docker compose --env-file .env.prod up -d --build ad-growth"
-               兜底：git bundle + scp（GitHub 不可达时）
-6. 健康检查   curl https://aigc.sagegogo.com/healthz（version 字段）+ docker ps 状态
-7. 浏览器验收 playwright 登录（admin）→ 逐项核对：导航平铺（DOM 无 .seg-more-trigger 生成）、
-               03 沙盘 SSE 流（/api/v5/category-blitz/stream 返回 data: 帧且无 console error）、
-               三槽切换、账号菜单无裁切
-8. 收尾       删除 task 分支与残留 worktree（git worktree list 检查 .claude/worktrees）
+1. 分支       从最新 main 切修复分支；未定稿方案放 drafts/，独占文件清单及跨模块契约先写清
+2. 实现       并行 Agent 按文件所有权拆分；主会话不同时改相同文件；worktree产物须逐一审核整合
+3. 门禁       在最终提交的干净 checkout 运行完整pytest；逐文件node --check；compileall；bash -n
+               kander check delivery --base <基线SHA> --json（此命令只检查提交，不包括未提交改动）
+4. 合并       审查问题修完且CI通过后合并；权限拒绝只能走正式审批，不用其他工具绕过
+5. 部署       完整SHA绑定、仅Git对象分发、build成功后停单实例冷备DuckDB及WAL再recreate
+               网络不通可用校验摘要的Git bundle/scp；绝不拷贝本机.env、数据库、密钥
+6. 健康检查   同时对账本地/远程main/服务器HEAD、health版本、实际加载静态文件SHA；Started不等于健康
+7. 浏览器验收 Playwright真实登录，执行scripts/verify_category_browser.py六态几何与交互回归
+               再验证640条完成、错误/取消、抽屉服务端回执，保存截图与JSON；截图并非交互证明
+8. 收尾       记录PASS/FAIL/未测及能力限制。只清理自己创建且已确认无待保存改动的临时工作树
 ```
 
 ### 3.2 验收前「事实对账」三步（防虚假交付）
@@ -81,14 +78,16 @@ source: ai
 3. 线上 `curl /healthz` + 浏览器 DOM 快照各留一份，写进交付消息。
 
 ### 3.3 生产密钥与保险箱
-- 生产 `admin` 密码仅存于服务器 `.env.prod`（`sha256`），agent 侧不得经 API 登录 admin 账号；
-  密钥录入用 `docker exec` 直接调 `save_provider_credential`（与 Admin UI 等价）——见
-  项目记忆 `ad-growth-vault-migration-constraint`。
-- 保险箱密文与 SESSION_SECRET 机器绑定，跨环境不可拷贝。
+- 用户已授权的管理员登录可用正式浏览器登录流程验证；不得把旧记忆的“无法登录”写成能力禁令。
+- 生产密钥优先通过现有保险箱管理入口，不在聊天、日志、截图回显密钥值；不能整份覆盖生产.env模板。
+- 保险箱密文依赖环境的 SESSION_SECRET；不轮换SESSION_SECRET、不跨环境复制数据库来“启用”密钥。
 
-## 四、下一步最小行动（按优先级）
-1. 修 `test_zero_undersized_fonts...` 的 JS 计数断言（12→13 或改包含式断言）使全量绿灯；
-2. `category_registry.py` 与 `category_corpus.py` 二选一（保留 corpus 侧，删 registry 或改为其别名层）；
-3. 补 `ui_craft.js` 折叠废除 + `index.html` 挂载 `category_blitz.js` 与 `?v=5.0.0` 指纹；
-4. 挂 `category_blitz_mcp` 注册链并把 MCP 工具 58→60、同步 `mcp_catalog_meta`/`skill_protocol`/README 计数；
-5. 版本号升 5.0.0-category-blitz（`__init__.py`/`pyproject.toml`/`PROTOCOL_VERSION`）后重新走 3.1 部署。
+## 四、本轮已验证的方法与边界
+
+- 唯一字典保留 `category_registry.py`；`category_corpus.py` 只派生兼容视图和标注清楚的示例，不再手写第二套名单。
+- 发布修复优先消除错误接线与虚假证据，而非只增加文件、计数或版本号。增加两个真实可调用工具比写两个占位函数重要。
+- 日志必须保留真实退出状态，不能用 `cmd | tail` 的0退出掩盖测试或部署失败；后台任务等通知，不把“已启动工作流”写成“已完成”。
+- 并行文件所有权与接口契约先定；不得主会话与代理同时写同一文件。代理报告需主会话复测，隔离worktree不会自动合入。
+- 正式浏览器测试已入库 `scripts/verify_category_browser.py`：六态几何检查、按钮触发、分页/取消/切槽/抽屉，不再让用户代测。
+- 独立审查发现的发布SHA可空、反击POST未限流、截图回归未入库已变为代码门禁；外部审查工具退出0仍须阅读报告，有 findings 就修。
+- v5合成沙盘与v4已有实时采集必须分开宣传；原任务书的Gemini/三键全品类实采仍是未实现能力，不能用发布版本号抹去。
