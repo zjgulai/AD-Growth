@@ -29,7 +29,11 @@ def items(frames: list[dict]) -> list[dict]:
 
 @pytest.fixture
 def client():
-    return TestClient(app_module.app)
+    from ad_growth.security import rate_limiter
+    rate_limiter.reset()
+    with TestClient(app_module.app) as test_client:
+        yield test_client
+    rate_limiter.reset()
 
 
 @pytest.fixture
