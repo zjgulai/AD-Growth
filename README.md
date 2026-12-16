@@ -14,6 +14,21 @@
 
 AD-Growth combines maternal ad intelligence, budget governance, causal evidence, compliance review, and cost-controlled data acquisition in one FastAPI/DuckDB application. v4.9 wires the paid Exa, Monid, and TikHub live engines into the existing Data Hub, Brand Guard, and Competitor Aff panels on top of the v4.8.1-craft foundation.
 
+## 可重复浏览器回归
+
+测试依赖与运行入口（本地服务必须使用隔离数据库及空供应商密钥）：
+
+```bash
+uv pip install --python .venv/bin/python '.[browser-test]'
+```
+
+```bash
+.venv/bin/python scripts/verify_category_browser.py --url http://127.0.0.1:8125
+```
+
+脚本使用已安装 Chrome，检查三视口×双主题、导航边界/遮挡、无自动扫描、640条演练、分页/取消/抽屉。受保护环境通过进程环境注入 `ADG_BROWSER_USER` / `ADG_BROWSER_PASSWORD`；不要写进源码或命令行参数。
+发布脚本必须提供完整的已验收 `ADG_RELEASE_SHA`；`--no-fetch` 仅用于已核对SHA的bundle分发，仍要求本机HEAD及origin/main等于该SHA。
+
 ## v4.9 Live Autopilot (Exa + Monid + TikHub)
 
 1. **Nine-key encrypted vault**: `PROVIDER_KEY_SPECS` adds `EXA_API_KEY` (pinned to `api.exa.ai` / `mcp.exa.ai`) to the eight existing provider keys. Secrets remain `enc:v1:` at rest, admin sees only the last four characters, operator/guest see zero masking. Exa verification defaults to local format validation with zero external HTTP; an explicit admin paid probe runs only when the zero-lock is off, the paid-wallet toggle is on, and daily budget allows, then records the actual cost.

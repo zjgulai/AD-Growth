@@ -9,6 +9,9 @@ description = "Maternal cross-border ad growth intelligence, causal defense and 
 requires-python = ">=3.11"
 dynamic = ["dependencies"]
 
+[project.optional-dependencies]
+browser-test = ["playwright>=1.50,<2"]
+
 [project.scripts]
 ad-growth-mcp = "mcp_server:main"
 ad-growth-mcp-proxy = "ad_growth.mcp_proxy:main"

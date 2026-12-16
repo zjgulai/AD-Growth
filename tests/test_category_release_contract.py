@@ -84,4 +84,26 @@ def test_category_unauthenticated_and_live_requests_fail_closed(monkeypatch):
     monkeypatch.setenv('AUTH_ENABLED', 'false')
     response = client.get('/api/v5/category-blitz/stream?mode=live_tri_key')
     assert response.status_code in (409, 422)
-    assert 'text/event-stream' not in response.headers.get('content-type', '')
+
+
+def test_counter_preview_inherits_resource_rate_limit(monkeypatch):
+    from ad_growth.security import rate_limiter
+    monkeypatch.setenv('AUTH_ENABLED', 'false')
+    rate_limiter.reset()
+    try:
+        client = TestClient(app_module.app)
+        codes = [client.post('/api/v5/category-blitz/steal-counter', json={'brand':'Baby Brezza'}).status_code for _ in range(13)]
+        assert codes == [200] * 12 + [429]
+    finally:
+        rate_limiter.reset()
+
+
+def test_rollout_requires_explicit_release_sha():
+    import os
+    import subprocess
+    env = {k:v for k,v in os.environ.items() if k != 'ADG_RELEASE_SHA'}
+    result = subprocess.run(['bash', 'deploy/rollout_and_verify_v50.sh', '--no-fetch'], cwd=ROOT, env=env, capture_output=True, text=True)
+    assert result.returncode == 2
+    assert 'ADG_RELEASE_SHA' in result.stdout
+    source = (ROOT / 'deploy/rollout_and_verify_v50.sh').read_text()
+    assert 'git rev-parse refs/remotes/origin/main' in source

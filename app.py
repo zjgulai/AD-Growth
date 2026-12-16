@@ -112,6 +112,7 @@ HEAVY_POST_PREFIXES = (
     "/api/run-entry-b",
     "/api/upload-",
     "/api/push-alert",
+    "/api/v5/category-blitz/steal-counter",
     "/api/v4/content/",
     "/api/v4/compliance/audit",
     "/api/v4/amazon-ppc/upload-csv", "/api/v4/amazon-ppc/reset",

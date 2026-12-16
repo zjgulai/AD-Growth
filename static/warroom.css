@@ -129,7 +129,7 @@
       display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px;
     }
     .brand-title { font-weight: 700; font-size: 14.5px; letter-spacing: -0.02em; white-space: nowrap; }
-    .brand-ver { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+    .brand-ver { font-family: var(--font-mono); font-size: 12px; color: var(--ink-secondary); white-space: nowrap; }
 
     .nav-links { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
     .nav-links::-webkit-scrollbar { display: none; }

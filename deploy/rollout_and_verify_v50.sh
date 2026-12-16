@@ -5,6 +5,7 @@ umask 077
 cd "$(dirname "$0")/.."
 EXPECTED_VERSION=5.0.0-category-blitz
 EXPECTED_SHA=${ADG_RELEASE_SHA:-}
+[[ $EXPECTED_SHA =~ ^[a-f0-9]{40}$ ]] || { printf '%s\n' '[FAIL] 必须提供完整 ADG_RELEASE_SHA（已验收提交）'; exit 2; }
 NO_FETCH=false
 case "${1:-}" in
   --no-fetch) NO_FETCH=true ;;
@@ -20,7 +21,7 @@ if [[ $NO_FETCH == false ]]; then
   git merge --ff-only refs/remotes/origin/main
 fi
 SHA=$(git rev-parse HEAD)
-[[ -z $EXPECTED_SHA || $SHA == "$EXPECTED_SHA" ]] || { printf '%s\n' '[FAIL] 发布 SHA 不匹配'; exit 1; }
+[[ $SHA == "$EXPECTED_SHA" && $(git rev-parse refs/remotes/origin/main) == "$EXPECTED_SHA" ]] || { printf '%s\n' '[FAIL] HEAD、origin/main、已验收 SHA 不一致'; exit 1; }
 # .env.prod is consumed by Compose, never sourced or echoed.
 PORT=$(python3 - <<'PY'
 import re
