@@ -23,7 +23,7 @@ Product identity:
   "product_slug": "ad_growth",
   "display_name": "AD-Growth 双脑增长与数据枢纽",
   "server_name": "Momcozy-AD-Growth",
-  "version": "4.8.0-brand-aff-intel",
+  "version": "4.8.1-craft",
   "mcp_protocol_version": "2025-03-26"
 }
 ```

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-PROTOCOL_VERSION = "4.8.0-brand-aff-intel"
+PROTOCOL_VERSION = "4.8.1-craft"
 MCP_SERVER_NAME = "Momcozy-AD-Growth"
 MCP_SERVER_VERSION = PROTOCOL_VERSION
 MCP_PROTOCOL_VERSION = "2025-03-26"

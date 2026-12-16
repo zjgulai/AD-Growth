@@ -1,4 +1,4 @@
-# AD-Growth v4.8.0-brand-aff-intel
+# AD-Growth v4.8.1-craft
 
 > Momcozy dual-brain growth and data-routing OS. Benchmark matrix: Momcozy vs Eufy, Elvie, Medela, and Spectra.
 
@@ -186,4 +186,4 @@ curl -s http://127.0.0.1:8100/healthz
 
 The default production topology is host-nginx mode: Docker publishes `127.0.0.1:8100` only, and host nginx terminates TLS for `aigc.sagegogo.com`. `/mcp` must disable proxy buffering and use a long read timeout. The app always runs one Uvicorn worker because embedded DuckDB is single-writer.
 
-Production acceptance checklist: `/healthz` reports `4.8.0-brand-aff-intel`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 55 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.
+Production acceptance checklist: `/healthz` reports `4.8.1-craft`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 55 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.

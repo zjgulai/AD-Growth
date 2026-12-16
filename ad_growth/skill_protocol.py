@@ -8,7 +8,7 @@ from typing import Any
 
 from ad_growth.runtime_config import runtime_config
 
-PROTOCOL_VERSION = "4.8.0-brand-aff-intel"
+PROTOCOL_VERSION = "4.8.1-craft"
 SKILL_PATH = "/skills/momcozy-ad-growth/SKILL.md"
 
 BASE_MCP_TOOLS = [

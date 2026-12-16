@@ -143,7 +143,7 @@ async function testMcpHandshake() {
   const toolsets = MCP_PRESETS[mcpHubState.preset].toolsets.join(",");
   try {
     const headers = { "Content-Type": "application/json", "X-MCP-Toolsets": toolsets };
-    const init = await fetch("/mcp", { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "tools-page-selftest", version: "4.8.0" } } }) });
+    const init = await fetch("/mcp", { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "tools-page-selftest", version: "4.8.1" } } }) });
     if (!init.ok) throw new Error(`initialize HTTP ${init.status}`);
     const initPayload = await init.json();
     const list = await fetch(`/mcp?toolsets=${encodeURIComponent(toolsets)}`, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }) });
