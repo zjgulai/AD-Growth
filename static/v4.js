@@ -67,17 +67,17 @@ async function refreshT6Monitor() {
   const res = await (await fetch(`/api/v4/t6-monitor?market=ALL`)).json();
   const modeLabel = res.data_source_mode === "uploaded_t6_csv" ? "实测 T6 CSV" : (res.data_source_mode === "derived_from_meta_csv" ? "衍生自 Meta 实测" : "示例快照");
   const sourcePill = document.getElementById("t6-source-pill");
-  if (sourcePill) sourcePill.textContent = `${modeLabel} · ${res.source_label || ""}`;
+  if (sourcePill) sourcePill.textContent = `${modeLabel} · ${humanizeText(res.source_label || "")}`;
   document.getElementById("t6-reallow-pill").textContent = `${modeLabel} · 关停释放可重配 $${res.released_reallocation_pool}`;
   document.getElementById("t6-tracks-container").innerHTML = res.tracks.map(t => {
     const cls = t.severity === "P0" ? "err" : (t.severity === "P1" ? "warn" : "ok");
     const anoHtml = t.anomalies.length
-      ? t.anomalies.map(a => `<span class="pill err">${escapeHtml(a)}</span>`).join(" ")
+      ? t.anomalies.map(a => `<span class="pill err">${escapeHtml(humanizeText(a))}</span>`).join(" ")
       : `<span class="pill ok">无进度/夜间异常</span>`;
     return `<div class="decision-card ${cls}" style="margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div>
-          <span class="decision-tag">${escapeHtml(t.market)} · ${escapeHtml(t.phase)} · ${escapeHtml(t.act_code)}</span>
+          <span class="decision-tag">${escapeHtml(t.market)} · ${escapeHtml(t.phase)} · ${escapeHtml(humanizeCode(t.act_code))}</span>
           <div class="decision-title" style="margin-top:2px;">${escapeHtml(t.channel_id)}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -86,7 +86,7 @@ async function refreshT6Monitor() {
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">${anoHtml}</div>
-      <div class="decision-body"><strong>ACT 执行动作：</strong>${escapeHtml(t.act_instruction)}</div>
+      <div class="decision-body"><strong>执行动作：</strong>${escapeHtml(humanizeText(t.act_instruction))}</div>
     </div>`;
   }).join("");
 }
@@ -112,7 +112,7 @@ async function refreshPreflight() {
   const lenNote = Object.entries(res.name_lengths || {})
     .map(([k, v]) => `${k.replace("_name", "")}:${v}字符`).join(" · ");
   document.getElementById("pf-output-box").innerHTML = `
-    <div class="spec-formula" style="margin-bottom:8px;"><strong>Campaign:</strong> ${escapeHtml(res.names.campaign_name)} <span style="color:var(--ink-muted);font-size:11px;">(${res.tcpl_anchor} · ${lenNote})</span></div>
+    <div class="spec-formula" style="margin-bottom:8px;"><strong>Campaign:</strong> ${escapeHtml(res.names.campaign_name)} <span style="color:var(--ink-muted);font-size:12px;">(${res.tcpl_anchor} · ${lenNote})</span></div>
     <div class="spec-formula" style="margin-bottom:8px;"><strong>AdSet:</strong> ${escapeHtml(res.names.adset_name)}</div>
     <div class="spec-formula" style="margin-bottom:8px;"><strong>Ad:</strong> ${escapeHtml(res.names.ad_name)} ${res.ad_status_tag ? `<span class="pill blue">${escapeHtml(res.ad_status_tag)}</span>` : ""}</div>
     <div class="kpi-label" style="margin:10px 0 4px;">Meta 动态 UTM (发布前贴入 URL Parameters · 含 ad_id/placement 防篡改主键)</div>
@@ -144,7 +144,7 @@ async function refreshMetaRules() {
         <strong style="font-size:13px;">${escapeHtml(r.rule_id)}</strong>
         <span class="pill ${r.pool.includes('Testing') ? 'blue' : ''}">${escapeHtml(r.pool)}</span>
       </div>
-      <div class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(r.name_filter)} · ${escapeHtml(r.schedule)}</div>
+      <div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(r.name_filter)} · ${escapeHtml(r.schedule)}</div>
       <div class="spec-formula" style="padding:6px 9px;">IF ${escapeHtml(r.conditions)}</div>
       <div style="font-size:12.5px;font-weight:600;color:var(--action);">THEN → ${escapeHtml(r.action)}</div>
     </div>
@@ -170,14 +170,14 @@ async function refreshBudgetConstitution() {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
   })).json();
   const sym = res.market.symbol;
-  document.getElementById("bc-binding-pill").textContent = `瓶颈约束: ${res.binding_constraint}`;
+  document.getElementById("bc-binding-pill").textContent = `瓶颈约束: ${humanizeText(res.binding_constraint)}`;
   const alertsHtml = res.guardrail_alerts.length
-    ? `<div class="decision-card err" style="margin-bottom:14px;"><div class="decision-body">${res.guardrail_alerts.map(escapeHtml).join("<br/>")}</div></div>`
+    ? `<div class="decision-card err" style="margin-bottom:14px;"><div class="decision-body">${res.guardrail_alerts.map(a => escapeHtml(humanizeText(a))).join("<br/>")}</div></div>`
     : "";
   document.getElementById("bc-output-box").innerHTML = `
     ${alertsHtml}
     <div class="grid-3">
-      <div class="kpi-tile"><div class="kpi-label">月度总盘上限 (${res.market.currency})</div><div class="kpi-big num" style="font-size:32px;">${sym}${res.monthly_total_cap.toLocaleString()}</div><div class="kpi-foot">三轨取最小 · 瓶颈: ${escapeHtml(res.binding_constraint)}</div></div>
+      <div class="kpi-tile"><div class="kpi-label">月度总盘上限 (${res.market.currency})</div><div class="kpi-big num" style="font-size:32px;">${sym}${res.monthly_total_cap.toLocaleString()}</div><div class="kpi-foot">三轨取最小 · 瓶颈: ${escapeHtml(humanizeText(res.binding_constraint))}</div></div>
       <div class="kpi-tile"><div class="kpi-label">常规平台矩阵盘 (88%)</div><div class="kpi-big num" style="font-size:32px;color:var(--action);">${sym}${res.active_matrix_budget.toLocaleString()}</div><div class="kpi-foot">最大余数法精确取整对账</div></div>
       <div class="kpi-tile"><div class="kpi-label">锁定机动金 (12% · 授权≠消耗)</div><div class="kpi-big num" style="font-size:32px;color:var(--warn-ink);">${sym}${res.reserve_pool.total.toLocaleString()}</div><div class="kpi-foot">${res.reserve_pool.buckets.map(b => `${b.label.split(' ')[0]} ${sym}${b.amount.toLocaleString()}`).join(' · ')}</div></div>
     </div>
@@ -242,8 +242,8 @@ async function refreshActionLogs() {
     const cls = x.review_status === "ROLLBACK_REQUIRED" ? "err" : (x.review_status === "PENDING_REVIEW" ? "warn" : "ok");
     return `<div class="decision-card ${cls}">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <div><div class="decision-tag">${escapeHtml(x.priority)} · ${escapeHtml(x.operator)} · ${escapeHtml(x.created_at)}</div>
-        <div class="decision-title">${escapeHtml(x.ad_id)} · ${escapeHtml(x.review_status)}</div></div>
+        <div><div class="decision-tag">${escapeHtml(humanizeCode(x.priority))} · ${escapeHtml(x.operator)} · ${escapeHtml(x.created_at)}</div>
+        <div class="decision-title">${escapeHtml(x.ad_id)} · ${escapeHtml(humanizeCode(x.review_status))}</div></div>
         <span class="pill">基线 CPA $${x.baseline_cpa_usd} · ROAS ${x.baseline_roas}x</span>
       </div>
       <div class="decision-body"><strong>动作：</strong>${escapeHtml(x.action_detail || "")}<br/><strong>复核：</strong>${escapeHtml(x.rollback_reason || "等待下一批次 Meta 实测数据复核")}</div>

@@ -179,7 +179,7 @@
       activateSub04("skuhealth");
       setTimeout(() => document.getElementById("sku-file")?.click(), 80);
     }
-    else if (kind === "action" && value === "export_action_logs") window.open("/api/v4/action-logs/export-csv");
+    else if (kind === "action" && value === "export_action_logs") window.open("/api/v4/action-logs/export-csv?workspace=" + encodeURIComponent(typeof workspaceSlot !== "undefined" ? workspaceSlot : "na_main"));
     else if (kind === "action" && value === "generate_listing") {
       activateSub03("content");
       setTimeout(() => { if (typeof generateTrustContentPackUI === "function") generateTrustContentPackUI(); }, 120);

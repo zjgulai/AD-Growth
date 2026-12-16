@@ -330,8 +330,8 @@ def test_v41_preserves_5_step_nav_split_assets_and_zero_neon_contract():
     css = (REPO_ROOT / "static" / "warroom.css").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") == 9  # external split assets only; no inline application script
-    assert 'src="/static/warroom.js"' in html and 'src="/static/v4.js"></script>' in html and 'src="/static/content_compliance.js"></script>' in html and 'src="/static/cmdk.js"></script>' in html
+    assert html.count("<script") == 10  # external split assets only; no inline application script
+    assert 'src="/static/warroom.js?v=4.8.1"' in html and 'src="/static/v4.js?v=4.8.1"></script>' in html and 'src="/static/content_compliance.js?v=4.8.1"></script>' in html and 'src="/static/cmdk.js?v=4.8.1"></script>' in html
     assert "linear-gradient" not in css and "radial-gradient" not in css
     assert "cmdk-overlay" in html and "cmdk-trigger" in html
     assert "sub-02-actionlog" in html and "rollback-alert-pill" in html

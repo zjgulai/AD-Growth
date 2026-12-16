@@ -130,7 +130,7 @@ function renderCredentialVault(payload, role) {
   grid.innerHTML = rows.map(row => {
     const st = credentialStatus(row);
     const masked = row.masked_preview ? ` <span class="mono">${escapeHtml(row.masked_preview)}</span>` : "";
-    const verify = row.last_verify_status ? `<span class="pill ${row.last_verify_status === "VERIFIED_OK" ? "ok" : "warn"}">${escapeHtml(row.last_verify_status)}</span>` : "";
+    const verify = row.last_verify_status ? `<span class="pill ${row.last_verify_status === "VERIFIED_OK" ? "ok" : "warn"}">${escapeHtml(humanizeCode(row.last_verify_status))}</span>` : "";
     const adminEditor = isAdmin ? `
       <input class="vault-input" id="dh-key-${row.key_name}" type="password" autocomplete="new-password" placeholder="粘贴 ${escapeHtml(row.key_name)}，保存后不回显" />
       <div class="vault-actions">
@@ -168,7 +168,7 @@ async function verifyProviderCredential(keyName) {
   const resp = await fetch(`/api/v4/credentials/${keyName}/verify`, { method: "POST" });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) { alert(resp.status === 403 ? "仅 admin 可验活密钥" : (data.detail || "验活失败")); return; }
-  alert(`${keyName}: ${data.status || "UNKNOWN"}`);
+  alert(`${keyName}: ${humanizeCode(data.status || "UNKNOWN")}`);
   await refreshDataHubConsole();
 }
 
@@ -289,7 +289,7 @@ async function runSocialVocIngest() {
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
     if (data.status !== "COMPLETED") {
-      status.textContent = `已拦截:${data.status} — ${data.blocker || "配额或熔断触发,未产生任何费用"}`;
+      status.textContent = `已拦截：${humanizeCode(data.status)} — ${humanizeText(data.blocker || "配额或熔断触发，未产生任何费用")}`;
       return;
     }
     const s = data.summary || {};
@@ -306,7 +306,8 @@ async function runSocialVocIngest() {
     out.innerHTML = `<div style="font-size:13px;font-weight:700;margin-bottom:4px;">反击包 ${(data.counter_packs || []).length} 个 · 负面证据 ${s.negative_review_count || 0} 条(来源:${escapeHtml((s.sources || []).join("/") || "none")})</div>${packs}`;
     refreshDataHubConsole();
   } catch (err) {
-    status.textContent = `执行失败:${err.message}`;
+    if (err && err.name === "AbortError") { status.textContent = "已取消本次 $0 社媒拉取"; return; }
+    status.textContent = `执行失败：${err.message}`;
   } finally {
     btn.disabled = false;
   }

@@ -7,19 +7,42 @@ from ad_growth.db_lock import DB_WRITE_LOCK
 from ad_growth.config import settings
 from ad_growth.decision_engine import LiveAdPerformance
 from ad_growth.runtime_config import runtime_config
+from ad_growth.workspace_slots import current_slot, slot_db_path
 
 
 class AdGrowthStore:
     def __init__(self, db_path: str | None = None) -> None:
-        self.db_path = db_path or settings.duckdb_path
-        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._init_db()
+        self._root_db_path = str(db_path or settings.duckdb_path)
+        self._initialized_slot_paths: set[str] = {self._root_db_path}
+        Path(self._root_db_path).parent.mkdir(parents=True, exist_ok=True)
+        self._init_db_at(self._root_db_path)
+
+    @property
+    def root_db_path(self) -> str:
+        return self._root_db_path
+
+    @property
+    def db_path(self) -> str:
+        slot = current_slot()
+        if slot == "na_main":
+            return self._root_db_path
+        path = slot_db_path(self._root_db_path, slot)
+        if path not in self._initialized_slot_paths:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            with DB_WRITE_LOCK:
+                if path not in self._initialized_slot_paths:
+                    self._init_db_at(path)
+                    self._initialized_slot_paths.add(path)
+        return path
 
     def _conn(self) -> duckdb.DuckDBPyConnection:
         return duckdb.connect(self.db_path)
 
     def _init_db(self) -> None:
-        with DB_WRITE_LOCK, self._conn() as con:
+        self._init_db_at(self.db_path)
+
+    def _init_db_at(self, db_path: str) -> None:
+        with DB_WRITE_LOCK, duckdb.connect(db_path) as con:
             con.execute(
                 """
                 CREATE TABLE IF NOT EXISTS analyzed_ads (

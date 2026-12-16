@@ -54,7 +54,7 @@
     const t = document.getElementById("toast");
     t.textContent = msg;
     t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 2500);
+    setTimeout(() => t.classList.remove("show"), 2400);
   }
 
   // ==================== LIGHT / MATTE DARK THEME ====================
@@ -78,7 +78,7 @@
       startCategoryStream("whole_category");
     }
     if (viewId === "category") loadCategoryIntel();
-    if (viewId === "config") loadRuntimeConfig();
+    updateDirtyDock(); if (viewId === "config") loadRuntimeConfig();
   }
 
   function setCaliber(mode) {
@@ -302,7 +302,7 @@
             <div style="font-size:13.5px;color:var(--ink-secondary);margin-top:4px;">${escapeHtml(t.headline || "")}</div>
           </div>
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
-            <span class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(t.automation_level)}</span>
+            <span class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(humanizeCode(t.automation_level))}</span>
             <div>${lockBadge}</div>
           </div>
         </div>
@@ -405,7 +405,7 @@
   function startCategoryStream(mode) {
     if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
     const pill = document.getElementById("stream-status-pill");
-    pill.textContent = mode === "whole_category" ? "STREAMING 12 BRANDS..." : "STREAMING 5 BRANDS...";
+    pill.textContent = mode === "whole_category" ? "正在扫描 12 个品牌…" : "正在扫描 5 个品牌…";
     document.getElementById("live-tape").innerHTML = "";
     document.getElementById("stream-prog").style.width = "0%";
 
@@ -453,7 +453,7 @@
         tape.prepend(line);
         while (tape.children.length > 5) tape.removeChild(tape.lastChild);
       } else if (pkt.type === "complete") {
-        pill.textContent = `COMPLETE · ${pkt.brands_count} BRANDS · ${pkt.evergreen_count} WINNERS`;
+        pill.textContent = `扫描完成 · ${pkt.brands_count} 个品牌 · ${pkt.evergreen_count} 条常青赢家`;
         es.close(); activeEventSource = null;
       }
     };
@@ -478,9 +478,9 @@
 
     document.getElementById("mismatch-tbody").innerHTML = latestMismatches.map(r => `
       <tr>
-        <td><strong>${escapeHtml(r.brand)}</strong><div class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(r.ad_id)} · ${r.days_active}d</div></td>
+        <td><strong>${escapeHtml(r.brand)}</strong><div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(r.ad_id)} · ${r.days_active}d</div></td>
         <td><strong>${escapeHtml(r.headline)}</strong><div style="font-size:12px;color:var(--ink-secondary);">${escapeHtml(r.body_copy.slice(0, 78))}...</div></td>
-        <td><div class="mono" style="font-size:11px;color:var(--action);">${escapeHtml(r.landing_page_url)}</div><div style="font-size:12.5px;">${escapeHtml(r.lp_hero_text)}</div></td>
+        <td><div class="mono" style="font-size:12px;color:var(--action);">${escapeHtml(r.landing_page_url)}</div><div style="font-size:12.5px;">${escapeHtml(r.lp_hero_text)}</div></td>
         <td>${r.message_match !== 'MATCHES' ? `<span class="pill err">${escapeHtml(r.message_match)}</span>` : ''}${r.claim_risk === 'high_fda_medical_risk' ? `<div style="margin-top:4px;"><span class="pill err">HIGH_FDA_RISK</span></div>` : ''}</td>
         <td><strong>${escapeHtml(r.action_recommendation)}</strong>${r.brand !== 'Momcozy' ? `<div style="margin-top:6px;"><button class="btn-pill sm" onclick="openBrief('${jsStr(r.brand)}')">生成脚本</button></div>` : ''}</td>
       </tr>`).join("");
@@ -539,14 +539,14 @@
             <span class="pill blue">Opp ${q.opportunity_score}</span>
           </div>
           <div style="font-size:13px;color:var(--ink-secondary);">迎战产线：<strong>${escapeHtml(q.assigned_sku)}</strong> ｜ 优惠护栏：${escapeHtml(q.offer_guardrail)}</div>
-          <div class="mono" style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(q.day7_kill_rule)}</div>
+          <div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(q.day7_kill_rule)}</div>
         </div>`).join("");
 
     if (runtimeConfigData) {
       const p = runtimeConfigData.params;
       document.getElementById("planner-sku-tbody").innerHTML = runtimeConfigData.skus.map(s => `
         <tr>
-          <td><strong>${escapeHtml(s.sku_code)}</strong> · ${escapeHtml(s.display_name)}<div class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(s.tactical_role)} · ${escapeHtml(s.maternal_lifecycle)}</div></td>
+          <td><strong>${escapeHtml(s.sku_code)}</strong> · ${escapeHtml(s.display_name)}<div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(s.tactical_role)} · ${escapeHtml(s.maternal_lifecycle)}</div></td>
           <td class="mono">$${s.aov_usd}</td>
           <td class="mono">${s.base_gross_margin_pct}%</td>
           <td class="mono" style="color:${s.tiktok_net_margin_pct < p.tiktok_min_margin_pct ? 'var(--err-ink)' : 'var(--ok-ink)'};font-weight:700;">${s.tiktok_net_margin_pct}%</td>
@@ -649,12 +649,12 @@
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
                 <div>
                   <div style="font-size:14.5px;font-weight:700;">${escapeHtml(it.label)} ${isDirty ? '<span class="pill warn">待保存</span>' : (isNonDef ? '<span class="pill blue">已自定义</span>' : '')}</div>
-                  <div class="mono" style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">${escapeHtml(it.key)} · 出厂默认 ${it.default} ${escapeHtml(it.unit)}</div>
+                  <div class="mono" style="font-size:12px;color:var(--ink-muted);margin-top:2px;">${escapeHtml(it.key)} · 出厂默认 ${it.default} ${escapeHtml(it.unit)}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                   <input type="number" value="${val}" min="${it.min}" max="${it.max}" step="${it.step}" style="width:94px;text-align:right;font-family:var(--font-mono);font-weight:700;"
                          onchange="onParamChange('${it.key}', this.value, '${it.type}')" />
-                  <span class="mono" style="font-size:11px;color:var(--ink-muted);min-width:44px;">${escapeHtml(it.unit)}</span>
+                  <span class="mono" style="font-size:12px;color:var(--ink-muted);min-width:44px;">${escapeHtml(it.unit)}</span>
                 </div>
               </div>
               <div style="font-size:13px;color:var(--ink-secondary);"><span class="pill blue" style="margin-right:6px;">口径</span>${escapeHtml(it.caliber)}</div>
@@ -675,7 +675,7 @@
     if (!runtimeConfigData) return;
     document.getElementById("cfg-sku-tbody").innerHTML = Object.values(draftSkus).map(s => `
       <tr>
-        <td><strong>${escapeHtml(s.sku_code)}</strong> · ${escapeHtml(s.display_name)}<div class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(s.tactical_role)}</div></td>
+        <td><strong>${escapeHtml(s.sku_code)}</strong> · ${escapeHtml(s.display_name)}<div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(s.tactical_role)}</div></td>
         <td><input type="number" step="1" style="width:82px;" value="${s.aov_usd}" onchange="onSkuChange('${s.sku_code}','aov_usd',this.value)" /></td>
         <td><input type="number" step="0.5" style="width:74px;" value="${s.base_gross_margin_pct}" onchange="onSkuChange('${s.sku_code}','base_gross_margin_pct',this.value)" /></td>
         <td><input type="number" step="0.5" style="width:74px;" value="${s.tiktok_net_margin_pct}" onchange="onSkuChange('${s.sku_code}','tiktok_net_margin_pct',this.value)" /></td>
@@ -702,7 +702,7 @@
       }
     }
     document.getElementById("dirty-count").textContent = n;
-    document.getElementById("save-dock").classList.toggle("visible", n > 0);
+    const dock = document.getElementById("save-dock"), show = n > 0 && activeView === "config"; if (dock) { dock.hidden = !show; dock.classList.toggle("visible", show); }
   }
 
   function discardConfigEdits() { loadRuntimeConfig(); showToast("已撤销未保存修改"); }
@@ -910,21 +910,21 @@
   function exportWeeklySnapshot(downloadOnly = false) {
     const sku = document.getElementById("sel-sku")?.value || "M5";
     const budget = parseFloat(document.getElementById("inp-budget")?.value || "1500");
-    const url = `/api/export-weekly-report?daily_budget_usd=${encodeURIComponent(budget)}&sku_code=${encodeURIComponent(sku)}&channel=${encodeURIComponent(selectedChannel)}&simulate_p0_halt=${simulateP0}&download=${downloadOnly}`;
+    const url = `/api/export-weekly-report?daily_budget_usd=${encodeURIComponent(budget)}&sku_code=${encodeURIComponent(sku)}&channel=${encodeURIComponent(selectedChannel)}&simulate_p0_halt=${simulateP0}&download=${downloadOnly}&workspace=${encodeURIComponent(typeof workspaceSlot !== "undefined" ? workspaceSlot : "na_main")}`;
     window.open(url, "_blank");
     showToast("已在新标签页打开高管周报快照");
   }
 
   // Drag-and-Drop bindings
-  [["meta-dropzone", uploadMetaFileObject], ["orders-dropzone", uploadOrdersFileObject]].forEach(([id, fn]) => {
+  [["meta-dropzone", "uploadMetaFileObject"], ["orders-dropzone", "uploadOrdersFileObject"]].forEach(([id, fnName]) => {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("dragover"); });
     el.addEventListener("dragleave", () => el.classList.remove("dragover"));
     el.addEventListener("drop", e => {
       e.preventDefault(); el.classList.remove("dragover");
-      const f = e.dataTransfer.files[0];
-      if (f) fn(f);
+      const f = e.dataTransfer.files[0]; const fn = window[fnName];
+      if (f && typeof fn === "function") fn(f);
     });
   });
 
@@ -941,7 +941,7 @@
       if (badge) {
         const roleNames = { admin: "Admin", operator: "Operator", guest: "VIP Guest" };
         badge.textContent = `${roleNames[user.role] || user.role} · ${user.label || user.username}`;
-        badge.style.display = "";
+        badge.style.display = ""; const acctBtn = document.getElementById("account-menu-btn"); if (acctBtn) acctBtn.textContent = `${roleNames[user.role] || user.role} ▾`;
       }
       const logoutBtn = document.getElementById("nav-logout-btn");
       if (logoutBtn) logoutBtn.style.display = "";

@@ -29,6 +29,11 @@ def _now() -> str:
 
 
 def _connect(store_or_db_path: Any) -> duckdb.DuckDBPyConnection:
+    root_path = getattr(store_or_db_path, "root_db_path", None)
+    if root_path:
+        path = Path(str(root_path))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return duckdb.connect(str(path))
     if hasattr(store_or_db_path, "_conn"):
         return store_or_db_path._conn()
     raw_path = getattr(store_or_db_path, "db_path", store_or_db_path) or os.getenv("DUCKDB_PATH", settings.duckdb_path)

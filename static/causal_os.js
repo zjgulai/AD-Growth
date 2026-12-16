@@ -38,12 +38,13 @@ async function refreshTriggerHub() {
   const conflicts = r.conflicts || [];
   document.getElementById("trigger-conflicts").innerHTML = conflicts.length ? conflicts.map(c => `
     <div class="conflict-card ${c.conflict_type === "RESTOCK_SCALE_VS_CLEARANCE_LOW_MARGIN" ? "conflict-warn" : ""}">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><strong>${escapeHtml(c.conflict_type)}</strong><span class="pill err">${escapeHtml(c.winning_rule)}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><strong>${escapeHtml(humanizeCode(c.conflict_type))}</strong><span class="pill err">${escapeHtml(humanizeCode(c.winning_rule))}</span></div>
       <div class="conflict-grid">
         <div><span class="kpi-label">增长主张</span><p>${escapeHtml(c.side_a_growth_claim || "未标注")}</p></div>
         <div><span class="kpi-label">约束证据</span><p>${escapeHtml(c.side_b_constraint_claim || "未标注")}</p></div>
       </div>
-      <div class="decision-body">${escapeHtml(c.arbitration_decision)}</div>
+      <div class="decision-body">${escapeHtml(humanizeText(c.arbitration_decision))}</div>
+      <div><button type="button" class="btn-pill outline-blue sm trigger-jump-btn" onclick="jumpFromTriggerHub('', '', '${jsStr(c.conflict_type || "")}')">直达处置 →</button></div>
     </div>`).join("") : `<div class="decision-card ok" style="margin-bottom:12px;"><div class="decision-body">当前未检测到跨域战略冲突。</div></div>`;
   const tierShort = {
     TIER1_COMPLIANCE: "T1 合规",
@@ -55,9 +56,10 @@ async function refreshTriggerHub() {
   document.getElementById("trigger-incidents").innerHTML = (r.incidents || []).map(x => `
     <div class="trigger-incident">
       <div class="trigger-incident-main">
-        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;"><span class="pill ${cls(x.severity)}">${escapeHtml(x.severity)}</span><span class="pill blue">${escapeHtml(tierShort[x.tier] || x.tier)}</span><span class="mono incident-root">${escapeHtml(x.root_cause)}</span></div>
+        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;"><span class="pill ${cls(x.severity)}">${escapeHtml(x.severity)}</span><span class="pill blue">${escapeHtml(tierShort[x.tier] || humanizeCode(x.tier))}</span><span class="mono incident-root">${escapeHtml(humanizeText(x.root_cause, true))}</span></div>
         <div class="incident-title">${escapeHtml(x.title)}</div>
-        <div class="incident-evidence">${(x.evidence_items || []).slice(0, 2).map(escapeHtml).join("<br/>")}</div>
+        <div class="incident-evidence">${(x.evidence_items || []).slice(0, 2).map(e => escapeHtml(humanizeText(e))).join("<br/>")}</div>
+        <div style="margin-top:8px;"><button type="button" class="btn-pill outline-blue sm trigger-jump-btn" onclick="jumpFromTriggerHub('${jsStr((x.source_engines || [])[0] || "")}', '${jsStr(x.root_cause || "")}', '')">直达处置 →</button></div>
       </div>
       <div class="incident-side"><span class="mono">${x.folded_symptom_count}x</span><span>折叠</span></div>
     </div>`).join("") || `<div class="decision-card ok"><div class="decision-body">暂无跨域异常。</div></div>`;
@@ -73,22 +75,22 @@ async function refreshCausalSummary() {
   document.getElementById("causal-kpis").innerHTML = [
     causalMetric("真实增量 iROAS", causalPct(geo.iroas, "x"), `有效配对 ${geo.valid_pair_count || 0} 组`),
     causalMetric("平台自报 ROAS", causalPct(geo.weighted_platform_roas, "x"), `归因泡沫 ${causalPct(geo.attribution_inflation_pct)}`),
-    causalMetric("置信度", geo.confidence_label || "未测", geo.honest_low_sample ? "INSUFFICIENT_GEO_PAIRS" : "单侧增量显著性"),
+    causalMetric("置信度", geo.confidence_label || "未测", geo.honest_low_sample ? humanizeCode("INSUFFICIENT_GEO_PAIRS") : "单侧增量显著性"),
     causalMetric("Hill 预期增益", hill.expected_net_revenue_gain != null ? `$${Number(hill.expected_net_revenue_gain).toLocaleString()}` : "未测", "仅常规预算 · 12%机动金不动"),
   ].join("");
   const verdictCls = geo.scale_verdict === "APPROVED_CONTROLLED_SCALE" ? "ok" : (geo.scale_verdict === "FREEZE_ATTRIBUTION_BUBBLE" ? "err" : "warn");
   const reasons = (geo.scale_verdict_reasons || []).join(" · ") || "证据通过";
   document.getElementById("causal-scale-box").innerHTML = `<div class="decision-card ${verdictCls}" style="margin-bottom:16px;">
-    <div class="decision-tag">${escapeHtml(geo.scale_verdict || "HOLD_INSUFFICIENT_EVIDENCE")}</div>
+    <div class="decision-tag">${escapeHtml(humanizeCode(geo.scale_verdict || "HOLD_INSUFFICIENT_EVIDENCE"))}</div>
     <div class="decision-title">${geo.scale_verdict === "APPROVED_CONTROLLED_SCALE" ? "允许人工受控放量" : "禁止自动放量"}</div>
-    <div class="decision-body">${escapeHtml(reasons)}。排除污染 ${((geo.excluded_contaminated_pairs || []).length)} 组，非平行趋势 ${((geo.excluded_non_parallel_pairs || []).length)} 组；auto_write_allowed=false。</div>
+    <div class="decision-body">${escapeHtml(reasons)}。排除污染 ${((geo.excluded_contaminated_pairs || []).length)} 组，非平行趋势 ${((geo.excluded_non_parallel_pairs || []).length)} 组；自动写入已禁用。</div>
   </div>`;
   document.getElementById("causal-pair-tbody").innerHTML = (geo.pair_details || []).map(x => `<tr>
-    <td><strong>${escapeHtml(x.pair_id)}</strong><br/><span class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(x.treat_geo)} vs ${escapeHtml(x.control_geo)} · 趋势差 ${x.parallel_trend_gap_pp}pp</span></td>
+    <td><strong>${escapeHtml(x.pair_id)}</strong><br/><span class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(x.treat_geo)} vs ${escapeHtml(x.control_geo)} · 趋势差 ${x.parallel_trend_gap_pp}pp</span></td>
     <td>${escapeHtml(x.channel)}</td>
     <td class="mono">$${Number(x.incremental_rev || 0).toLocaleString()} / $${Number(x.incremental_ad_spend || 0).toLocaleString()}</td>
     <td class="mono">${x.pair_iroas == null ? "剔除" : `${x.pair_iroas}x`}</td>
-    <td>${x.exclusion_reason ? `<span class="pill err">${escapeHtml(x.exclusion_reason)}</span>` : '<span class="pill ok">VALID</span>'}</td>
+    <td>${x.exclusion_reason ? `<span class="pill err">${escapeHtml(humanizeCode(x.exclusion_reason))}</span>` : '<span class="pill ok">VALID</span>'}</td>
   </tr>`).join("");
   document.getElementById("hill-tbody").innerHTML = (hill.channels || []).map(x => `<tr>
     <td><strong>${escapeHtml(x.channel)}</strong></td>
@@ -127,17 +129,17 @@ async function refreshDefenseSummary() {
   ].join("");
   const freshCls = s => s === "FRESH_0D" ? "ok" : (s === "STALE_WARN_1_3D" ? "warn" : "err");
   document.getElementById("audience-tbody").innerHTML = (audience.packs || []).map(x => `<tr>
-    <td><strong>${escapeHtml(x.pack_name)}</strong><br/><span class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(x.pack_id)} · ${x.days_since_update}天未刷</span></td>
-    <td><span class="pill ${x.is_exclusion_pack ? "blue" : ""}">${escapeHtml(x.pack_type)}</span><br/><span class="mono" style="font-size:11px;">P${x.exclusion_priority}</span></td>
+    <td><strong>${escapeHtml(x.pack_name)}</strong><br/><span class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(x.pack_id)} · ${x.days_since_update}天未刷</span></td>
+    <td><span class="pill ${x.is_exclusion_pack ? "blue" : ""}">${escapeHtml(humanizeCode(x.pack_type))}</span><br/><span class="mono" style="font-size:12px;">P${x.exclusion_priority}</span></td>
     <td class="mono">${Number(x.effective_size || 0).toLocaleString()}</td>
     <td class="mono">${x.rfm_operational_score} / $${Number(x.ltv_strategic_value || 0).toLocaleString()}</td>
-    <td><span class="pill ${freshCls(x.freshness_status)}">${escapeHtml(x.freshness_status)}</span><br/><span style="font-size:11px;color:var(--ink-muted);">${escapeHtml(x.action_required)}</span></td>
+    <td><span class="pill ${freshCls(x.freshness_status)}">${escapeHtml(humanizeCode(x.freshness_status))}</span><br/><span style="font-size:12px;color:var(--ink-muted);">${escapeHtml(humanizeText(x.action_required))}</span></td>
   </tr>`).join("");
   document.getElementById("fraud-tbody").innerHTML = (fraud.campaigns || []).map(x => `<tr>
-    <td><strong>${escapeHtml(x.campaign_id)}</strong><br/><span class="mono" style="font-size:11px;color:var(--ink-muted);">${escapeHtml(x.channel)} · ${escapeHtml(x.sku_code)}</span></td>
+    <td><strong>${escapeHtml(x.campaign_id)}</strong><br/><span class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(x.channel)} · ${escapeHtml(x.sku_code)}</span></td>
     <td class="mono">CVR z ${x.cvr_zscore} · Clicks z ${x.clicks_zscore}<br/>12点前 ${x.spend_before_12h_pct}% · 9-11点 ${x.clicks_09_11_pct}%</td>
-    <td>${(x.signals || []).map(sig => `<span class="pill warn">${escapeHtml(sig)}</span>`).join(" ") || '<span class="pill ok">无</span>'}</td>
-    <td><span class="pill ${x.verdict === "P0_CLICK_FRAUD_SUSPECTED" ? "err" : (x.verdict === "CLEAN_TRAFFIC" ? "ok" : "warn")}">${escapeHtml(x.verdict)}</span></td>
+    <td>${(x.signals || []).map(sig => `<span class="pill warn">${escapeHtml(humanizeCode(sig))}</span>`).join(" ") || '<span class="pill ok">无</span>'}</td>
+    <td><span class="pill ${x.verdict === "P0_CLICK_FRAUD_SUSPECTED" ? "err" : (x.verdict === "CLEAN_TRAFFIC" ? "ok" : "warn")}">${escapeHtml(humanizeCode(x.verdict))}</span></td>
     <td>${x.listing_hijack_alert ? `<span class="pill err">${x.unauthorized_3p_sellers} 个 · P0</span>` : '<span class="pill ok">无</span>'}</td>
   </tr>`).join("");
 }
@@ -178,3 +180,29 @@ setTimeout(() => {
   refreshDefenseSummary();
   refreshTriggerHub();
 }, 850);
+
+function triggerJumpTarget(engine, rootCause, conflictType) {
+  const eng = String(engine || ""), rc = String(rootCause || ""), ct = String(conflictType || "");
+  if (ct) {
+    if (/INVENTORY|MARGIN/i.test(ct)) return { view: "planner", switchFn: "switchSub04", tab: "skuhealth", panelId: "sub-04-skuhealth" };
+    return { view: "brief", switchFn: "switchSub01", tab: "causal", panelId: "sub-01-causal" };
+  }
+  if (/compliance/i.test(eng) || rc.startsWith("RC_COMPLIANCE")) return { view: "category", switchFn: "switchSub03", tab: "compliance", panelId: "sub-03-compliance" };
+  if (/t6/i.test(eng)) return { view: "tickets", switchFn: "switchSub02", tab: "t6", panelId: "sub-02-t6" };
+  if (/amazon/i.test(eng)) return { view: "tickets", switchFn: "switchSub02", tab: "amazonppc", panelId: "sub-02-amazonppc" };
+  if (/brand/i.test(eng)) return { view: "tickets", switchFn: "switchSub02", tab: "brandguard", panelId: "sub-02-brandguard" };
+  if (/defense/i.test(eng)) return { view: "tickets", switchFn: "switchSub02", tab: "defense", panelId: "sub-02-defense" };
+  if (/creator/i.test(eng)) return { view: "planner", switchFn: "switchSub04", tab: "creators", panelId: "sub-04-creators" };
+  if (/sku_health/i.test(eng)) return { view: "planner", switchFn: "switchSub04", tab: "skuhealth", panelId: "sub-04-skuhealth" };
+  if (/causal/i.test(eng)) return { view: "brief", switchFn: "switchSub01", tab: "causal", panelId: "sub-01-causal" };
+  if (/l0|meta_8gate/i.test(eng) || rc.startsWith("RC_L0") || rc.startsWith("RC_META")) return { view: "tickets", switchFn: "switchSub02", tab: "g0g8", panelId: "sub-02-g0g8" };
+  return { view: "brief", switchFn: "switchSub01", tab: "trigger", panelId: "sub-01-trigger" };
+}
+function jumpFromTriggerHub(engine, rootCause, conflictType) {
+  const target = triggerJumpTarget(engine, rootCause, conflictType);
+  const segIds = { brief: "sub-01-seg", tickets: "sub-02-seg", category: "sub-03-seg", planner: "sub-04-seg", config: "sub-05-seg" };
+  if (typeof switchView === "function") switchView(target.view);
+  const btn = [...document.querySelectorAll(`#${segIds[target.view]} > button.seg-item`)].find(b => (b.getAttribute("onclick") || "").includes(`'${target.tab}'`));
+  if (typeof window[target.switchFn] === "function") window[target.switchFn](target.tab, btn);
+  setTimeout(() => document.getElementById(target.panelId)?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+}

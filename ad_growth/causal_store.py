@@ -16,8 +16,15 @@ class CausalStore:
     """Small persistence companion that reuses the main store path without editing storage.py."""
 
     def __init__(self, store_or_db_path: Any) -> None:
-        self.db_path = getattr(store_or_db_path, "db_path", store_or_db_path)
+        self._source = store_or_db_path
+        self._static_db_path = str(store_or_db_path)
         self._init_db()
+
+    @property
+    def db_path(self) -> str:
+        if hasattr(self._source, "db_path"):
+            return str(self._source.db_path)
+        return self._static_db_path
 
     def _conn(self) -> duckdb.DuckDBPyConnection:
         return duckdb.connect(self.db_path)

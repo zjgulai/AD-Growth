@@ -52,22 +52,18 @@ function verdictClass(verdict) {
 }
 
 function verdictLabel(verdict) {
-  return {
-    BLOCKED_VETO: "BLOCKED_VETO · 硬否决",
-    HUMAN_FINAL_REVIEW_REQUIRED: "HUMAN_FINAL_REVIEW_REQUIRED · 强制人工终审",
-    REVISE_REQUIRED: "REVISE_REQUIRED · 需修改",
-    PASS_PRELIMINARY_SCREEN: "PASS_PRELIMINARY_SCREEN · 通过机器初筛",
-  }[verdict] || verdict || "未审计";
+  return humanizeCode(verdict || "未审计");
 }
 
 function gateStatusPill(status) {
   const cls = status === "BLOCKED" ? "err" : (status === "REVISE" || status === "ESCALATE") ? "warn" : "ok";
-  return `<span class="pill ${cls}">${escapeHtml(status)}</span>`;
+  const labels = { BLOCKED: "硬否决", REVISE: "需修订", ESCALATE: "升级人审", PASS: "通过" };
+  return `<span class="pill ${cls}">${escapeHtml(labels[status] || humanizeCode(status))}</span>`;
 }
 
 function renderVerdictBanner(verdict, compact = false) {
   const cls = verdictClass(verdict?.verdict);
-  const blocking = (verdict?.blocking_gates || []).join(" · ") || "无";
+  const blocking = (verdict?.blocking_gates || []).map(humanizeCode).join(" · ") || "无";
   return `<div class="verdict-banner ${cls}">
     <div>
       <div class="verdict-title">${escapeHtml(verdictLabel(verdict?.verdict))}</div>
@@ -111,7 +107,7 @@ function renderHookMatrix(hooks) {
         <div style="font-size:12.5px;color:var(--ink-secondary);">${escapeHtml(h.hook_zh || "")}</div>
         <div>${benefits.map(t => `<span class="pill blue" style="margin-right:4px;">${escapeHtml(t)}</span>`).join("")}</div>
         <div style="font-size:12.5px;color:var(--ink-secondary);"><strong>首视觉动作：</strong>${escapeHtml(h.first_3s_visual_action || h.first_visual_action || "")}</div>
-        <div style="font-size:11.5px;color:var(--ink-muted);"><strong>禁拍：</strong>${escapeHtml((h.do_not_shoot_list || []).slice(0, 2).join("；"))}</div>
+        <div style="font-size:12px;color:var(--ink-muted);"><strong>禁拍：</strong>${escapeHtml((h.do_not_shoot_list || []).slice(0, 2).join("；"))}</div>
       </div>`;
     }).join("")}</div>
   </div>`;
@@ -236,13 +232,13 @@ async function generateTrustContentPackUI() {
   if (!data) return;
   latestContentPack = data;
   renderContentPack(data);
-  showToast(data.compliance_verdict?.verdict === "PASS_PRELIMINARY_SCREEN" ? "内容包已通过机器初筛" : `内容包裁决：${data.compliance_verdict?.verdict}`);
+  showToast(data.compliance_verdict?.verdict === "PASS_PRELIMINARY_SCREEN" ? "内容包已通过机器初筛" : `内容包裁决：${humanizeCode(data.compliance_verdict?.verdict)}`);
 }
 
 function renderGateCard(gate) {
   const statusCls = gate.status === "BLOCKED" ? "blocked" : gate.status === "REVISE" ? "revise" : gate.status === "ESCALATE" ? "escalate" : "pass";
   const matches = gate.matched_terms || [];
-  const dimensions = gate.dimensions ? `<div style="margin-top:8px;">${Object.entries(gate.dimensions).map(([k, v]) => `<div style="font-size:11.5px;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--hairline);padding:5px 0;"><span class="mono">${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join("")}</div>` : "";
+  const dimensions = gate.dimensions ? `<div style="margin-top:8px;">${Object.entries(gate.dimensions).map(([k, v]) => `<div style="font-size:12px;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--hairline);padding:5px 0;"><span class="mono">${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join("")}</div>` : "";
   const checklist = gate.infant_human_review_checklist?.length ? `<ul class="fact-list" style="margin-top:8px;">${gate.infant_human_review_checklist.map(x => `<li>${escapeHtml(x)}</li>`).join("")}</ul>` : "";
   return `<div class="gate-card ${statusCls}">
     <div class="gate-title"><span>${escapeHtml(gate.gate_id)}</span>${gateStatusPill(gate.status)}</div>
@@ -343,8 +339,8 @@ async function refreshComplianceLogs() {
       <td class="mono">${escapeHtml(row.created_at || "")}</td>
       <td><strong>${escapeHtml(row.market || "")}</strong> · ${escapeHtml(row.sku_code || "")}</td>
       <td>${escapeHtml(row.asset_type || "")}</td>
-      <td><span class="pill ${cls}">${escapeHtml(row.verdict || "")}</span></td>
-      <td>${escapeHtml(((row.blocking_gates || [])).join(" · ") || "-")}</td>
+      <td><span class="pill ${cls}">${escapeHtml(humanizeCode(row.verdict || ""))}</span></td>
+      <td>${escapeHtml(((row.blocking_gates || []).map(humanizeCode)).join(" · ") || "-")}</td>
       <td>${escapeHtml(row.operator || "")}</td>
     </tr>`;
   }).join("")}</tbody></table>`;

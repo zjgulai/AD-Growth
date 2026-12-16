@@ -3,24 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momcozy AD-Growth v4.8 · Brand/Aff Intelligence 增长工作台</title>
+  <title>Momcozy AD-Growth v4.8.1 · Brand/Aff Craft 增长工作台</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/warroom.css" />
+  <link rel="stylesheet" href="/static/warroom.css?v=4.8.1" />
 </head>
 <body>
-<!-- =========================================================================
-     TOP GALLERY NAVIGATION BAR
-     ========================================================================= -->
 <header class="top-nav">
   <div class="nav-inner">
     <div class="brand" onclick="switchView('brief')">
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v4.8 Brand/Aff Intel</div>
+        <div class="brand-ver">v4.8.1 Craft</div>
       </div>
     </div>
-
+    <div class="segmented slot-switch" id="workspace-slot-seg" aria-label="工作区槽位" title="三槽物理隔离：NA 北美 / EU 欧洲 / 沙盒演练">
+      <button class="seg-item active" type="button" data-slot="na_main" onclick="setWorkspaceSlot('na_main', this)">NA 北美</button>
+      <button class="seg-item" type="button" data-slot="eu_main" onclick="setWorkspaceSlot('eu_main', this)">EU 欧洲</button>
+      <button class="seg-item" type="button" data-slot="sandbox" onclick="setWorkspaceSlot('sandbox', this)">沙盒</button>
+    </div>
     <nav class="nav-links" aria-label="主工作区导航">
       <button class="nav-link active" id="nav-brief" onclick="switchView('brief')">
         <span class="nav-num">01</span> 今日决策
@@ -39,28 +40,28 @@
         <span class="nav-num">05</span> 参数口径
       </button>
     </nav>
-
     <div class="nav-right">
-    <button class="btn-pill sm" id="skill-md-btn" onclick="openSkillProtocolDrawer()">SKILL.md</button>
-    <a class="btn-pill sm" href="/tools" style="text-decoration:none;">数据工具库</a>
-    <button class="cmdk-trigger" id="cmdk-trigger" onclick="openCmdK()">⌘K</button>
-      <div class="segmented" title="亮色画廊 / Lapis 哑光暗色切换">
-        <button class="seg-item active" id="theme-light" onclick="setTheme('light')">Light</button>
-        <button class="seg-item" id="theme-dark" onclick="setTheme('dark')">Dark</button>
-      </div>
       <button class="btn-pill sm" id="header-preset-btn" onclick="switchView('config')">日常稳健模式</button>
-      <button class="btn-pill primary sm" onclick="exportWeeklySnapshot(false)">导出周报 PDF</button>
-      <span class="pill blue" id="nav-user-badge" style="display:none" title="当前登录角色"></span>
-      <button class="btn-pill sm" id="nav-logout-btn" style="display:none" onclick="logout()">退出</button>
+      <button class="cmdk-trigger" id="cmdk-trigger" onclick="openCmdK()">⌘K</button>
+      <button class="btn-pill primary sm" onclick="exportWeeklySnapshot(false)">导出周报</button>
+      <div class="account-menu-wrap">
+        <button class="btn-pill sm" id="account-menu-btn" type="button" aria-haspopup="menu" aria-expanded="false" onclick="toggleAccountMenu(event)">Admin ▾</button>
+        <div class="account-menu" id="account-menu" role="menu" hidden>
+          <span class="pill blue" id="nav-user-badge" style="display:none" title="当前登录角色"></span>
+          <div class="segmented" title="亮色画廊 / Lapis 哑光暗色切换">
+            <button class="seg-item active" id="theme-light" onclick="setTheme('light')">Light</button>
+            <button class="seg-item" id="theme-dark" onclick="setTheme('dark')">Dark</button>
+          </div>
+          <a class="btn-pill sm" href="/tools" style="text-decoration:none;">数据工具库</a>
+          <button class="btn-pill sm" id="skill-md-btn" onclick="openSkillProtocolDrawer()">SKILL.md 挂载</button>
+          <button class="btn-pill sm" id="nav-logout-btn" style="display:none" onclick="logout()">退出登录</button>
+        </div>
+      </div>
     </div>
   </div>
 </header>
-
 <main class="container">
-
-  <!-- =========================================================================
-       01 / 05 · MORNING DECISION BRIEF (5-Second Executive Clarity)
-       ========================================================================= -->
+<div id="workspace-banner" class="workspace-banner" hidden></div>
   <section id="view-brief" class="view-section active">
     <div class="field-header">
       <div>
@@ -84,18 +85,13 @@
         </label>
       </div>
     </div>
-
     <div class="segmented" id="sub-01-seg" style="margin-bottom:20px;">
       <button class="seg-item active" onclick="switchSub01('overview', this)">今日经营总览</button>
-      <button class="seg-item" onclick="switchSub01('trigger', this)">跨域异常路由 &amp; 冲突仲裁 (Trigger Hub)</button>
-      <button class="seg-item" onclick="switchSub01('causal', this)">geo-DiD 真实增量 &amp; Hill 边际分配</button>
+      <button class="seg-item" onclick="switchSub01('trigger', this)">跨域异常仲裁</button>
+      <button class="seg-item" onclick="switchSub01('causal', this)">geo-DiD 增量</button>
     </div>
     <div id="sub-01-overview">
-
-    <!-- Poster-Scale Hero KPIs -->
     <div class="grid-4" id="brief-kpi-grid"></div>
-
-    <!-- Palette-Ratio Style Visual Summary Strip -->
     <div class="tile-card">
       <div class="tile-hd" style="margin-bottom:14px;">
         <span class="tile-hd-title">预算结构与货盘安全比例尺</span>
@@ -104,8 +100,6 @@
       <div class="ratio-strip" id="brief-ratio-strip"></div>
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:13px;color:var(--ink-secondary);" id="brief-ratio-legend"></div>
     </div>
-
-    <!-- Today's Top 3 Decisions (Apple Instruction Card Style) -->
     <div style="display:flex;justify-content:space-between;align-items:center;margin:26px 0 14px;">
       <span class="tile-hd-mono">TODAY'S TOP 3 DECISIONS · 业务立即执行清单</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -115,7 +109,6 @@
     </div>
     <div class="grid-3" id="brief-decisions-grid"></div>
     </div>
-
     <div id="sub-01-trigger" style="display:none;">
       <div class="trigger-flow-strip" id="trigger-flow-strip">原始异常信号 — 条 → 同根因折叠后 — 条 · 战略冲突 — 项</div>
       <div class="grid-4 omni-metric-grid" id="trigger-kpis"></div>
@@ -125,7 +118,6 @@
         <div id="trigger-incidents"></div>
       </div>
     </div>
-
     <div id="sub-01-causal" style="display:none;">
       <div class="tile-card omni-panel">
         <div class="tile-hd"><div><span class="tile-hd-title">geo-DiD 真增量实验 + <span class="text-nowrap">Hill mROAS 预算重配</span></span><span class="pill blue" id="causal-source-pill">样本基线</span></div><span class="tile-hd-mono"><span class="text-nowrap">iROAS≥1.5</span> · <span class="text-nowrap">置信度≥95%</span> · <span class="text-nowrap">排除品牌词/自然流蚕食</span></span></div>
@@ -144,10 +136,6 @@
       </div>
     </div>
   </section>
-
-  <!-- =========================================================================
-       02 / 05 · META CSV + L0 G2 ORDER RECONCILIATION & G0-G8 TICKETS
-       ========================================================================= -->
   <section id="view-tickets" class="view-section">
     <div class="field-header">
       <div>
@@ -160,38 +148,34 @@
         <button class="btn-pill sm" onclick="resetMetaSnapshot()">恢复默认账户快照</button>
       </div>
     </div>
-
-
-    <!-- v4.0 Lapis Sub-Segment inside 02 Diagnostics (Keeps Top Nav Strictly at 5 Steps) -->
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
       <div class="segmented" id="sub-02-seg">
-        <button class="seg-item active" onclick="switchSub02('g0g8', this)">G0–G8 五段式工单 &amp; L0 对账</button>
-        <button class="seg-item" onclick="switchSub02('t6', this)">T6 双轨异常监控 (进度×7日ROI)</button>
-        <button class="seg-item" onclick="switchSub02('preflight', this)">上线前命名/UTM 门禁 &amp; 6条规则编译</button>
-        <button class="seg-item" onclick="switchSub02('actionlog', this)">21列 Action-Log &amp; 回滚复核</button>
-        <button class="seg-item" onclick="switchSub02('amazonppc', this)">Amazon 搜索词四层分流 &amp; A10</button>
-        <button class="seg-item" onclick="switchSub02('defense', this)">T4 人群新鲜度 &amp; 反欺诈雷达</button>
-        <button class="seg-item" onclick="switchSub02('brandguard', this)">品牌词违规竞价抓捕 (TM+)</button>
+        <button class="seg-item active" onclick="switchSub02('g0g8', this)">G0–G8 工单对账</button>
+        <button class="seg-item" onclick="switchSub02('t6', this)">T6 双轨监控</button>
+        <button class="seg-item" onclick="switchSub02('preflight', this)">上线前命名门禁</button>
+        <button class="seg-item" onclick="switchSub02('actionlog', this)">21列 Action-Log</button>
+        <button class="seg-item" onclick="switchSub02('amazonppc', this)">Amazon 四层分流</button>
+        <button class="seg-item" onclick="switchSub02('defense', this)">T4 人群与欺诈</button>
+        <button class="seg-item" onclick="switchSub02('brandguard', this)">品牌词违规抓捕</button>
       </div>
       <div class="segmented" id="v4-mkt-02-seg">
         <button class="seg-item active" onclick="setGlobalMarket('NA', this)">NA 北美 (USD)</button>
         <button class="seg-item" onclick="setGlobalMarket('EU', this)">EU 欧洲 (EUR)</button>
       </div>
     </div>
-
     <div id="sub-02-t6" style="display:none;">
       <div class="tile-card">
         <div class="tile-hd">
           <div>
             <span class="tile-hd-title">T6 双轨监控：消耗进度轨 × 滚动 7 日 ROI 轨</span>
+            <span class="pill blue" id="t6-source-pill" style="margin-left:8px;">演示基线</span>
             <span class="pill blue" id="t6-reallow-pill" style="margin-left:8px;">可重配预算 $0</span>
           </div>
           <span class="tile-hd-mono">铁律：重配释放预算严禁动用 12% 机动金</span>
         </div>
-        <div id="t6-write-controls" style="display:flex;gap:8px;margin-bottom:12px;"><input type="file" id="t6-file" accept=".csv"/><button class="btn-pill outline-blue sm" onclick="uploadT6Csv()">上传 T6 实测</button><a class="btn-pill outline-blue sm" href="/api/v4/sample-t6-csv">下载样本</a><button class="btn-pill outline-blue sm" onclick="resetT6()">恢复默认</button><span class="pill blue" id="t6-source-pill">演示基线</span></div><div id="t6-tracks-container"></div>
+        <div id="t6-write-controls" style="display:flex;gap:8px;margin-bottom:12px;"><input type="file" id="t6-file" accept=".csv"/><button class="btn-pill outline-blue sm" onclick="uploadT6Csv()">上传 T6 实测</button><a class="btn-pill outline-blue sm" href="/api/v4/sample-t6-csv">下载样本</a><button class="btn-pill outline-blue sm" onclick="resetT6()">恢复默认</button></div><div id="t6-tracks-container"></div>
       </div>
     </div>
-
     <div id="sub-02-preflight" style="display:none;">
       <div class="grid-2">
         <div class="tile-card" style="margin-bottom:0;">
@@ -240,7 +224,6 @@
           </div>
           <div id="pf-output-box"></div>
         </div>
-
         <div class="tile-card" style="margin-bottom:0;">
           <div class="tile-hd">
             <span class="tile-hd-title">TCPL 倍数 6 条 Meta Automated Rules 编译器</span>
@@ -263,8 +246,7 @@
         </div>
       </div>
     </div>
-
-    <div id="sub-02-actionlog" style="display:none;"><div class="tile-card"><div class="tile-hd"><span class="tile-hd-title">21列 Action-Log &amp; 自动回滚复核</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><div class="segmented" id="actionlog-filter-seg"><button class="seg-item active" onclick="filterActionLogs('all',this)">全部</button><button class="seg-item" onclick="filterActionLogs('PENDING_REVIEW',this)">待复核</button><button class="seg-item" onclick="filterActionLogs('ROLLBACK_REQUIRED',this)">需回滚</button></div><button class="btn-pill outline-blue sm" onclick="window.open('/api/v4/action-logs/export-csv')">导出 21列 CSV</button></div></div><div id="actionlog-list"></div></div></div>
+    <div id="sub-02-actionlog" style="display:none;"><div class="tile-card"><div class="tile-hd"><span class="tile-hd-title">21列 Action-Log &amp; 自动回滚复核</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><div class="segmented" id="actionlog-filter-seg"><button class="seg-item active" onclick="filterActionLogs('all',this)">全部</button><button class="seg-item" onclick="filterActionLogs('PENDING_REVIEW',this)">待复核</button><button class="seg-item" onclick="filterActionLogs('ROLLBACK_REQUIRED',this)">需回滚</button></div><button class="btn-pill outline-blue sm" onclick="window.open('/api/v4/action-logs/export-csv?workspace=' + encodeURIComponent(typeof workspaceSlot !== 'undefined' ? workspaceSlot : 'na_main'))">导出 21列 CSV</button></div></div><div id="actionlog-list"></div></div></div>
     <div id="sub-02-amazonppc" style="display:none;">
       <div class="tile-card omni-panel">
         <div class="tile-hd">
@@ -283,7 +265,6 @@
         <div class="table-scroll"><table><thead><tr><th>搜索词 / 匹配</th><th>点击·订单·ACOS</th><th>后验 CVR / ACOS</th><th>四层路由</th><th>调价建议</th><th>7日只读实验</th></tr></thead><tbody id="amz-tbody"></tbody></table></div>
       </div>
     </div>
-
     <div id="sub-02-defense" style="display:none;">
       <div class="tile-card omni-panel">
         <div class="tile-hd"><div><span class="tile-hd-title">T4 人群新鲜度锁 + B7 点击欺诈 / <span class="text-nowrap">跟卖雷达</span></span><span class="pill blue" id="defense-source-pill">样本基线</span></div><span class="tile-hd-mono">排除优先 · 双轨 RFM/LTV · 任意2项点击异常即 P0</span></div>
@@ -303,11 +284,8 @@
         </div>
       </div>
     </div>
-
     <div id="sub-02-brandguard" style="display:none;"><div id="brandguard-panel-mount"></div></div>
     <div id="sub-02-g0g8">
-
-    <!-- Side-by-Side Minimalist Upload Trays -->
     <div class="grid-2">
       <div class="drop-tray" id="meta-dropzone">
         <div>
@@ -327,7 +305,6 @@
           <button class="btn-pill sm" onclick="inspectImportReport()">字段对账单</button>
         </div>
       </div>
-
       <div class="drop-tray" id="orders-dropzone">
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -348,8 +325,6 @@
         </div>
       </div>
     </div>
-
-    <!-- Filter Bar -->
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:10px 0 18px;">
       <div class="segmented" id="ticket-filter-seg">
         <button class="seg-item active" onclick="filterTickets('ALL', this)">全部工单</button>
@@ -359,15 +334,9 @@
       </div>
       <span class="tile-hd-mono">铁律: ONE-VARIABLE 单变量 · 4H / 24H / 72H 回滚门禁</span>
     </div>
-
-    <!-- Editorial Five-Part Action Cards -->
     <div id="tickets-cards-container"></div>
     </div>
   </section>
-
-  <!-- =========================================================================
-       03 / 05 · STEAL THE WHOLE CATEGORY (Museum-Grade Ceramic Live Matrix)
-       ========================================================================= -->
   <section id="view-category" class="view-section">
     <div class="field-header">
       <div>
@@ -384,20 +353,17 @@
         </label>
       </div>
     </div>
-
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
       <div class="segmented" id="sub-03-seg">
-        <button class="seg-item active" onclick="switchSub03('matrix', this)">全品类实时矩阵 &amp; 断层红榜</button>
-        <button class="seg-item" onclick="switchSub03('content', this)">NA/EU 双轨内容工厂 &amp; 6-8s 说服链</button>
-        <button class="seg-item" onclick="switchSub03('compliance', this)">四道 P0 合规否决闸审计器 (Veto Gate)</button>
-        <button class="seg-item" onclick="switchSub03('radar', this)">Entry-C 微美分雷达 &amp; 一拍三剪</button>
-        <button class="seg-item" onclick="switchSub03('voc', this)">竞品差评 VoC 直通车</button>
+        <button class="seg-item active" onclick="switchSub03('matrix', this)">实时矩阵红榜</button>
+        <button class="seg-item" onclick="switchSub03('content', this)">NA/EU 内容工厂</button>
+        <button class="seg-item" onclick="switchSub03('compliance', this)">四道合规否决闸</button>
+        <button class="seg-item" onclick="switchSub03('radar', this)">Entry-C 雷达</button>
+        <button class="seg-item" onclick="switchSub03('voc', this)">差评 VoC 直通车</button>
       </div>
       <span class="tile-hd-mono">TRUSTBRIEF FACTS · INDEPENDENT VETO · HUMAN FINAL REVIEW</span>
     </div>
-
     <div id="sub-03-matrix">
-    <!-- Live Matrix Museum Tile -->
     <div class="tile-card">
       <div class="tile-hd">
         <div>
@@ -414,9 +380,7 @@
           <button class="seg-item" onclick="filterMatrixBrand('LEAKS_ONLY', this)">仅看断层</button>
         </div>
       </div>
-
-      <!-- Crisp 6 Telemetry Numbers -->
-      <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px;">
+      <div class="telem-grid">
         <div><div class="kpi-label">Ads Scanned</div><div class="mono" style="font-size:24px;font-weight:700;" id="s-ads">0/144</div></div>
         <div><div class="kpi-label">Typed Judgements</div><div class="mono" style="font-size:24px;font-weight:700;color:var(--action);" id="s-judge">0</div></div>
         <div><div class="kpi-label">Throughput</div><div class="mono" style="font-size:24px;font-weight:700;" id="s-speed">0/s</div></div>
@@ -424,17 +388,14 @@
         <div><div class="kpi-label">Token Cost</div><div class="mono" style="font-size:24px;font-weight:700;" id="s-cost">$0.0000</div></div>
         <div><div class="kpi-label">LP / FDA Leaks</div><div class="mono" style="font-size:24px;font-weight:700;color:var(--err-ink);" id="s-leaks">0</div></div>
       </div>
-
       <div class="progress-hairline"><div class="progress-fill" id="stream-prog"></div></div>
-
       <div class="matrix-tray">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-family:var(--font-mono);font-size:11px;color:var(--ink-muted);">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-family:var(--font-mono);font-size:12px;color:var(--ink-muted);">
           <span>点击任意瓷块在右侧抽屉查看 16 维母婴拆解与反制产线</span>
           <span id="matrix-legend-copy">● 蓝=首屏闭环 &nbsp; ● 琥珀=常青赢家 &nbsp; ● 红=断层/FDA红警 &nbsp; ● 青金石=并发扫描中</span>
         </div>
         <div class="ceramic-grid" id="tile-grid"></div>
       </div>
-
       <div class="grid-2" style="margin-bottom:0;margin-top:16px;">
         <div>
           <div class="tile-hd-mono" style="margin-bottom:10px;">实时痛点权重分布 (LONGEVITY WEIGHTED)</div>
@@ -446,8 +407,6 @@
         </div>
       </div>
     </div>
-
-    <!-- 5-Brand Fingerprint + White-Space Opportunities -->
     <div class="grid-2">
       <div class="tile-card" style="margin-bottom:0;">
         <div class="tile-hd">
@@ -463,7 +422,6 @@
         </div>
         <div id="fp-bars-box"></div>
       </div>
-
       <div class="tile-card" style="margin-bottom:0;">
         <div class="tile-hd">
           <span class="tile-hd-title">空白心智截胡机会矩阵</span>
@@ -472,8 +430,6 @@
         <div id="intel-ws-box" style="display:flex;flex-direction:column;gap:12px;"></div>
       </div>
     </div>
-
-    <!-- Landing Page Mismatch Table -->
     <div class="tile-card" style="margin-top:20px;">
       <div class="tile-hd">
         <span class="tile-hd-title">落地页首屏断层与 FDA 医疗合规红榜</span>
@@ -495,7 +451,6 @@
       </div>
     </div>
     </div>
-
     <div id="sub-03-content" style="display:none;">
       <div class="tile-card">
         <div class="tile-hd">
@@ -505,7 +460,6 @@
           </div>
           <span class="tile-hd-mono">英文 Hook ≤12 词 · 利益点 ≤2 · 机器初筛仅供参考</span>
         </div>
-
         <div class="content-control-grid">
           <div>
             <div class="kpi-label" style="margin-bottom:5px;">目标市场</div>
@@ -545,7 +499,6 @@
             </select>
           </div>
         </div>
-
         <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0 18px;">
           <label class="check-pill"><input type="checkbox" id="cf-ugc" /> 达人 UGC 素材</label>
           <label class="check-pill"><input type="checkbox" id="cf-infant" /> 婴儿/新生儿出镜</label>
@@ -553,11 +506,9 @@
           <button class="btn-pill primary" onclick="generateTrustContentPackUI()">生成双轨内容包</button>
           <span class="pill warn">婴儿出镜永不自动放行</span>
         </div>
-
         <div id="cf-output-box"></div>
       </div>
     </div>
-
     <div id="sub-03-compliance" style="display:none;">
       <div class="tile-card">
         <div class="tile-hd">
@@ -567,7 +518,6 @@
           </div>
           <span class="tile-hd-mono">G1 事实 · G2 基调 · G3 披露 · G4 医疗/婴儿</span>
         </div>
-
         <div class="content-control-grid">
           <div>
             <div class="kpi-label" style="margin-bottom:5px;">目标市场</div>
@@ -603,7 +553,6 @@
             <label class="check-pill" id="cmp-save-wrap"><input type="checkbox" id="cmp-save" /> 留痕</label>
           </div>
         </div>
-
         <div class="grid-2" style="align-items:start;">
           <div>
             <div class="kpi-label" style="margin-bottom:6px;">待审文案</div>
@@ -614,7 +563,6 @@
             <textarea id="cmp-visual" class="audit-textarea" rows="10" placeholder="例如：妈妈独处吸乳；如出现 infant/newborn/baby latching，将强制人工终审…"></textarea>
           </div>
         </div>
-
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 18px;">
           <button class="btn-pill primary" onclick="runComplianceAuditUI()">执行四道 P0 门禁初筛</button>
           <button class="btn-pill" onclick="fillComplianceSample('pass_na')">✅ 合规北美脚本</button>
@@ -623,9 +571,7 @@
           <button class="btn-pill" onclick="fillComplianceSample('infant_review')">👶 婴儿出镜强制人审样例</button>
           <button class="btn-pill outline-blue" onclick="refreshComplianceLogs()">刷新留痕</button>
         </div>
-
         <div id="cmp-result-box"></div>
-
         <div class="tile-card" style="margin-top:18px;margin-bottom:0;background:var(--surface-muted);">
           <div class="tile-hd">
             <span class="tile-hd-title">合规审计留痕</span>
@@ -638,7 +584,6 @@
         </div>
       </div>
     </div>
-
     <div id="sub-03-radar" style="display:none;">
       <div class="tile-card radar-panel">
         <div class="tile-hd">
@@ -672,22 +617,21 @@
         </div>
       </div>
     </div>
-
     <div id="sub-03-voc" style="display:none;">
       <div class="tile-card voc-panel" id="voc-dropzone">
         <div class="tile-hd">
           <div>
             <span class="tile-hd-title">竞品 1–2 星差评 VoC 直通车</span>
+            <span class="pill blue" id="voc-source-pill" style="margin-left:8px;">内置样本基线</span>
             <span class="pill ok" style="margin-left:8px;">PII REDACTED · TRADEMARK SAFE</span>
           </div>
           <span class="tile-hd-mono">INVENTORY LOCK → 3-CUT PACK → AMAZON 6–8S → P0 GATES</span>
         </div>
-        <div class="radar-action-row">
+        <div class="radar-action-row" id="voc-write-controls">
           <label class="file-pill outline-blue voc-write-control">上传差评 CSV<input id="voc-file-input" type="file" accept=".csv" style="display:none" onchange="uploadVocCsvInput(event)" /></label>
           <a class="btn-pill sm" href="/api/v4/voc/sample-csv" download>下载样本 CSV</a>
           <button class="btn-pill" onclick="refreshVocSummary()">加载内置样本 / 已存快照</button>
           <button class="btn-pill voc-write-control" onclick="resetVocSnapshotUI()">清除上传快照</button>
-          <span class="pill blue" id="voc-source-pill">SAMPLE BASELINE</span>
         </div>
         <div class="radar-kpi-grid" id="voc-summary-grid"></div>
         <div class="grid-2" style="margin-bottom:0;">
@@ -696,12 +640,7 @@
         </div>
       </div>
     </div>
-
   </section>
-
-  <!-- =========================================================================
-       04 / 05 · SKU ECONOMICS & TCPL 80/20 SLOT PLANNER
-       ========================================================================= -->
   <section id="view-planner" class="view-section">
     <div class="field-header">
       <div>
@@ -711,25 +650,20 @@
       </div>
       <button class="btn-pill outline-blue" onclick="switchView('config')">调整货盘参数与公式</button>
     </div>
-
-
-    <!-- v4.0 Lapis Sub-Segment inside 04 Planner (Keeps Top Nav Strictly at 5 Steps) -->
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
       <div class="segmented" id="sub-04-seg">
-        <button class="seg-item active" onclick="switchSub04('slots', this)">SKU 货盘 &amp; 80/20 赛马槽位</button>
-        <button class="seg-item" onclick="switchSub04('budget', this)">T1–T2 月度预算宪法 &amp; 12% 机动金</button>
-        <button class="seg-item" onclick="switchSub04('tcpl', this)">TCPL 三步校准 (NA/EU · 抗50%丢单)</button>
-        <button class="seg-item" onclick="switchSub04('skuhealth', this)">SKU S/A/B/C 健康分级 (诚实降级)</button>
-        <button class="seg-item" onclick="switchSub04('creators', this)">TikTok/联盟达人 NetCVR 排毒台</button>
-        <button class="seg-item" onclick="switchSub04('competitorAff', this)">站外竞对 Aff 布局与挖角雷达</button>
+        <button class="seg-item active" onclick="switchSub04('slots', this)">SKU 货盘槽位</button>
+        <button class="seg-item" onclick="switchSub04('budget', this)">月度预算宪法</button>
+        <button class="seg-item" onclick="switchSub04('tcpl', this)">TCPL 三步校准</button>
+        <button class="seg-item" onclick="switchSub04('skuhealth', this)">SKU 健康分级</button>
+        <button class="seg-item" onclick="switchSub04('creators', this)">达人排毒台</button>
+        <button class="seg-item" onclick="switchSub04('competitorAff', this)">竞对 Aff 雷达</button>
       </div>
       <div class="segmented" id="v4-mkt-04-seg">
         <button class="seg-item active" onclick="setGlobalMarket('NA', this)">NA 北美 (USD · 不含税)</button>
         <button class="seg-item" onclick="setGlobalMarket('EU', this)">EU 欧洲 (EUR · 扣19% VAT-OSS)</button>
       </div>
     </div>
-
-    <!-- Sub 04-B: T1-T2 Monthly Budget Constitution -->
     <div id="sub-04-budget" style="display:none;">
       <div class="tile-card">
         <div class="tile-hd">
@@ -746,8 +680,6 @@
         <div id="bc-output-box"></div>
       </div>
     </div>
-
-    <!-- Sub 04-C: NA/EU TCPL 3-Step Strict Calibration -->
     <div id="sub-04-tcpl" style="display:none;">
       <div class="tile-card">
         <div class="tile-hd">
@@ -773,7 +705,6 @@
         <div id="tcpl-output-box"></div>
       </div>
     </div>
-
     <div id="sub-04-skuhealth" style="display:none;">
       <div class="tile-card omni-panel">
         <div class="tile-hd">
@@ -791,7 +722,6 @@
         <div class="table-scroll"><table><thead><tr><th>SKU</th><th>正式/临时分级</th><th>总分</th><th>净毛利</th><th>库存状态</th><th>价格纪律</th><th>缩放阻断</th></tr></thead><tbody id="sku-health-tbody"></tbody></table></div>
       </div>
     </div>
-
     <div id="sub-04-creators" style="display:none;">
       <div class="tile-card omni-panel">
         <div class="tile-hd">
@@ -808,11 +738,8 @@
         <div class="table-scroll"><table><thead><tr><th>达人 / 市场</th><th>GMV·订单</th><th>CVR / RFR / NetCVR</th><th>净贡献 / 净利率</th><th>受众与归因</th><th>分层</th><th>Brief</th></tr></thead><tbody id="creator-tbody"></tbody></table></div>
       </div>
     </div>
-
     <div id="sub-04-competitor-aff" style="display:none;"><div id="compaff-panel-mount"></div></div>
     <div id="sub-04-slots">
-
-    <!-- Controls Bar -->
     <div class="tile-card">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:18px;">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -834,16 +761,11 @@
           </div>
         </div>
       </div>
-
       <div id="planner-gate-callout" class="decision-card" style="margin-bottom:18px;"></div>
-
       <div class="grid-4" id="slot-math-grid" style="margin-bottom:18px;"></div>
-
       <div class="tile-hd-mono" style="margin-bottom:10px;">本周按空余槽位严选的反击上新队列</div>
       <div id="slot-queue-box" style="display:flex;flex-direction:column;gap:10px;"></div>
     </div>
-
-    <!-- Full 6-SKU Gate Overview -->
     <div class="tile-card">
       <div class="tile-hd">
         <span class="tile-hd-title">Momcozy 6 大母婴主力产线风控一览</span>
@@ -868,10 +790,6 @@
     </div>
     </div>
   </section>
-
-  <!-- =========================================================================
-       05 / 05 · UNIFIED PARAMETER, PRESETS & FORMULA SPEC (DESIGN.md STYLE)
-       ========================================================================= -->
   <section id="view-config" class="view-section">
     <div class="field-header">
       <div>
@@ -884,14 +802,11 @@
         <button class="btn-pill primary" onclick="saveRuntimeConfig()">保存并全局生效</button>
       </div>
     </div>
-
     <div class="segmented" id="sub-05-seg" style="margin-bottom:18px;">
       <button class="seg-item active" onclick="switchSub05('params', this)">参数预设与公式口径</button>
       <button class="seg-item" onclick="switchSub05('datahub', this)">数据源路由与密钥保险箱</button>
     </div>
-
     <div id="sub05-panel-params">
-    <!-- Scenario Presets Gallery -->
     <div class="tile-card">
       <div class="tile-hd">
         <div>
@@ -900,9 +815,7 @@
         </div>
         <span class="tile-hd-mono">切换内置预设自动保留真实 SKU 库存</span>
       </div>
-
       <div class="grid-3" id="presets-grid" style="margin-bottom:18px;"></div>
-
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:16px;border-top:1px solid var(--hairline);">
         <span style="font-size:13px;font-weight:700;">另存当前参数为自定义预设：</span>
         <input type="text" id="new-preset-name" placeholder="预设名称（如：母亲节冲刺）" style="min-width:200px;" />
@@ -913,8 +826,6 @@
         <button class="btn-pill outline-blue" onclick="saveCurrentAsCustomPreset()">保存预设</button>
       </div>
     </div>
-
-    <!-- Search + Lapis Segmented Group Filter -->
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:18px;">
       <input type="text" id="cfg-search" placeholder="搜索参数名、Key、口径或公式（如 TCPL、毛利、频次、EQ）..." style="min-width:340px;flex:1;max-width:460px;" oninput="renderConfigCards()" />
       <div class="segmented" id="cfg-group-seg" style="overflow-x:auto;">
@@ -927,10 +838,7 @@
         <button class="seg-item" onclick="filterConfigGroup('sku_matrix', this)">6大SKU表</button>
       </div>
     </div>
-
     <div id="cfg-groups-container"></div>
-
-    <!-- Editable 6-SKU Matrix -->
     <div class="tile-card" id="cfg-sku-section" style="margin-top:20px;">
       <div class="tile-hd">
         <span class="tile-hd-title">六、Momcozy 6 大主力 SKU 货盘账本</span>
@@ -955,24 +863,19 @@
       </div>
     </div>
     </div>
-
     <div id="sub05-panel-datahub" style="display:none"></div>
   </section>
-
 </main>
-
-<!-- Minimalist Unsaved Changes Dock -->
-<div class="save-dock" id="save-dock">
+<div class="save-dock" id="save-dock" hidden>
   <span style="font-size:13px;font-weight:600;">已修改 <strong class="mono" style="color:var(--action);" id="dirty-count">0</strong> 项参数（未保存）</span>
   <button class="btn-pill sm" onclick="discardConfigEdits()">撤销</button>
   <button class="btn-pill primary sm" onclick="saveRuntimeConfig()">保存并全局生效</button>
 </div>
-<!-- Right Editorial Field-Note Drawer -->
 <div class="drawer-bg" id="drawer-bg" onclick="if(event.target===this)closeDrawer()">
   <div class="drawer">
     <div class="drawer-hd">
       <div>
-        <h3 style="font-size:16px;font-weight:700;letter-spacing:-0.02em;" id="drawer-title">详情检视</h3>
+        <h2 style="font-size:16px;font-weight:700;letter-spacing:-0.02em;" id="drawer-title">详情检视</h2>
         <div style="font-size:12.5px;color:var(--ink-muted);" id="drawer-sub">Field Note</div>
       </div>
       <div style="display:flex;gap:8px;">
@@ -983,17 +886,17 @@
     <div class="drawer-body" id="drawer-body"></div>
   </div>
 </div>
-
 <div class="cmdk-overlay" id="cmdk-overlay" onclick="closeCmdK()"><div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="全局命令面板" onclick="event.stopPropagation()"><input id="cmdk-input" class="cmdk-input" aria-label="搜索命令" placeholder="搜索工作区、SKU、参数或动作…"/><div id="cmdk-results"></div></div></div>
 <div class="toast" id="toast">已保存</div>
-<script src="/static/warroom.js"></script>
-<script src="/static/v4.js"></script>
-<script src="/static/content_compliance.js"></script>
-<script src="/static/omnichannel.js"></script>
-<script src="/static/causal_os.js"></script>
-<script src="/static/live_radar.js"></script>
-<script src="/static/data_hub.js"></script>
-<script src="/static/brand_aff_intel.js"></script>
-<script src="/static/cmdk.js"></script>
+<script src="/static/ui_craft.js?v=4.8.1"></script>
+<script src="/static/warroom.js?v=4.8.1"></script>
+<script src="/static/v4.js?v=4.8.1"></script>
+<script src="/static/content_compliance.js?v=4.8.1"></script>
+<script src="/static/omnichannel.js?v=4.8.1"></script>
+<script src="/static/causal_os.js?v=4.8.1"></script>
+<script src="/static/live_radar.js?v=4.8.1"></script>
+<script src="/static/data_hub.js?v=4.8.1"></script>
+<script src="/static/brand_aff_intel.js?v=4.8.1"></script>
+<script src="/static/cmdk.js?v=4.8.1"></script>
 </body>
 </html>

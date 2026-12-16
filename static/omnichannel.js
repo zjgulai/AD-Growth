@@ -36,12 +36,12 @@ async function refreshAmazonPpc() {
     </div>`;
   const clsFor = layer => layer === "NEGATIVE_EXACT_BAYES" ? "err" : (layer === "HARVEST_EXACT" ? "ok" : (layer === "EXPAND_PHRASE_BROAD" ? "blue" : ""));
   document.getElementById("amz-tbody").innerHTML = (r.terms || []).map(t => `<tr>
-    <td><strong>${escapeHtml(t.search_term)}</strong><br/><span class="mono" style="font-size:10.5px;color:var(--ink-muted);">${escapeHtml(t.match_type)} · ${escapeHtml(t.campaign_name)}${t.is_brand_term ? " · 品牌词" : ""}${t.organic_rank ? ` · 自然#${t.organic_rank}` : ""}</span></td>
+    <td><strong>${escapeHtml(t.search_term)}</strong><br/><span class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(t.match_type)} · ${escapeHtml(t.campaign_name)}${t.is_brand_term ? " · 品牌词" : ""}${t.organic_rank ? ` · 自然#${t.organic_rank}` : ""}</span></td>
     <td class="mono">${t.clicks} clicks · ${t.orders} orders<br/>${t.actual_acos_pct == null ? "实测 ACOS 未测" : `实测 ACOS ${t.actual_acos_pct}%`}</td>
     <td class="mono">${t.posterior_cvr_pct}% / ${t.posterior_acos_pct}%</td>
     <td><span class="pill ${clsFor(t.layer)}">${escapeHtml(t.layer)}</span>${t.uncovered_gold_term ? '<br/><span class="pill ok" style="margin-top:4px;">未覆盖金词</span>' : ""}${t.a10_synergy_action ? '<br/><span class="pill warn" style="margin-top:4px;">Top3 蚕食降档</span>' : ""}</td>
-    <td class="mono">${omniSignedPct(t.recommended_bid_adjustment_pct)}<br/><span style="font-size:11px;color:var(--ink-muted);">边界 ±15%</span></td>
-    <td style="min-width:260px;"><div style="font-size:12.5px;">${escapeHtml(t.recommended_action)}</div>${t.a10_recovery_line ? `<div style="font-size:11.5px;color:var(--warn-ink);margin-top:4px;">${escapeHtml(t.a10_recovery_line)}</div>` : ""}<div style="font-size:11px;color:var(--ink-muted);margin-top:4px;">auto_write_allowed=false</div></td>
+    <td class="mono">${omniSignedPct(t.recommended_bid_adjustment_pct)}<br/><span style="font-size:12px;color:var(--ink-muted);">边界 ±15%</span></td>
+    <td style="min-width:260px;"><div style="font-size:12.5px;">${escapeHtml(humanizeText(t.recommended_action))}</div>${t.a10_recovery_line ? `<div style="font-size:12px;color:var(--warn-ink);margin-top:4px;">${escapeHtml(t.a10_recovery_line)}</div>` : ""}<div style="font-size:12px;color:var(--ink-muted);margin-top:4px;">auto_write_allowed=false</div></td>
   </tr>`).join("");
 }
 async function uploadAmazonPpcCsv() {
@@ -68,18 +68,18 @@ async function refreshSkuHealth() {
   if (!r) return;
   document.getElementById("sku-health-source-pill").textContent = omniSourceLabel(r.data_source_mode, r.source_filename);
   document.getElementById("sku-degradation-box").innerHTML = r.honest_degradation_triggered
-    ? `<div class="decision-card warn" style="margin-bottom:14px;"><div class="decision-tag">诚实降级已触发</div><div class="decision-body">缺失维度：${escapeHtml((r.missing_dimensions || []).join(" · "))}。禁止伪造净毛利或库存，仅按动销速度输出 PROVISIONAL_V1/V2；不产生正式 S 级。</div></div>`
+    ? `<div class="decision-card warn" style="margin-bottom:14px;"><div class="decision-tag">诚实降级已触发</div><div class="decision-body">缺失维度：${escapeHtml((r.missing_dimensions || []).join(" · "))}。禁止伪造净毛利或库存，仅按动销速度输出临时 V1/V2 分级；不产生正式 S 级。</div></div>`
     : `<div class="decision-card ok" style="margin-bottom:14px;"><div class="decision-tag">完整字段</div><div class="decision-body">固定权重：动销 30、净毛利 30、库存 25、口碑 15。S≥82，A 68–81.9，B 52–67.9，C&lt;52。</div></div>`;
   document.getElementById("sku-health-tbody").innerHTML = (r.skus || []).map(x => {
     const gradeCls = x.grade === "S" ? "ok" : (x.grade === "A" ? "blue" : (x.grade === "B" ? "warn" : "err"));
     return `<tr>
-      <td><strong>${escapeHtml(x.sku_code)}</strong><br/><span style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(x.display_name || "")}</span></td>
-      <td><span class="pill ${gradeCls}">${escapeHtml(x.grade)}</span><br/><span class="mono" style="font-size:10.5px;color:var(--ink-muted);">${escapeHtml(x.grading_mode)}</span></td>
+      <td><strong>${escapeHtml(x.sku_code)}</strong><br/><span style="font-size:12px;color:var(--ink-muted);">${escapeHtml(x.display_name || "")}</span></td>
+      <td><span class="pill ${gradeCls}">${escapeHtml(x.grade)}</span><br/><span class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(humanizeCode(x.grading_mode))}</span></td>
       <td class="mono">${x.total_score == null ? "未测" : `${x.total_score}/100`}</td>
       <td class="mono">${x.net_margin_pct == null ? "未测" : `${x.net_margin_pct}%`}</td>
-      <td><span class="pill ${x.inventory_alert ? "err" : "ok"}">${escapeHtml(x.inventory_status)}</span></td>
+      <td><span class="pill ${x.inventory_alert ? "err" : "ok"}">${escapeHtml(humanizeCode(x.inventory_status))}</span></td>
       <td><span class="pill ${x.margin_strategy === "FORBID_PRICE_CUT_USE_GWP" ? "warn" : "ok"}">${x.margin_strategy === "FORBID_PRICE_CUT_USE_GWP" ? "禁止降价 · 用 GWP" : "标准毛利防御"}</span></td>
-      <td>${x.scaling_blocked ? '<span class="pill err">Blocked</span>' : '<span class="pill ok">Open</span>'}</td>
+      <td>${x.scaling_blocked ? '<span class="pill err">已阻断</span>' : '<span class="pill ok">可放量</span>'}</td>
     </tr>`;
   }).join("");
 }
@@ -113,12 +113,12 @@ async function refreshCreators() {
   ].join("");
   const tierCls = t => t === "WHITELIST_SPARK_SCALE" ? "ok" : (t === "DETOX_ELIMINATE" ? "err" : "warn");
   document.getElementById("creator-tbody").innerHTML = (r.creators || []).map(x => `<tr>
-    <td><strong>${escapeHtml(x.creator_handle)}</strong><br/><span class="mono" style="font-size:10.5px;color:var(--ink-muted);">${escapeHtml(x.market)} · ${escapeHtml(x.sku_code)}</span></td>
+    <td><strong>${escapeHtml(x.creator_handle)}</strong><br/><span class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(x.market)} · ${escapeHtml(x.sku_code)}</span></td>
     <td class="mono">$${Number(x.gmv || 0).toLocaleString()}<br/>${x.orders} orders</td>
     <td class="mono">${x.raw_cvr_pct}% / ${x.refund_rate_pct}% / <strong>${x.net_cvr_pct}%</strong></td>
     <td class="mono">$${Number(x.net_contribution || 0).toLocaleString()}<br/>${x.net_margin_pct == null ? "净利率未测" : `${x.net_margin_pct}%`}</td>
-    <td><span class="pill ${x.audience_match_pct >= 60 ? "ok" : "err"}">受众 ${x.audience_match_pct}%</span><br/><span class="mono" style="font-size:10.5px;color:var(--ink-muted);">UTM ${x.utm_orders} · 码 ${x.code_orders}</span>${x.coupon_leak_suspected ? '<br/><span class="pill err" style="margin-top:4px;">券站漏单疑似</span>' : ""}</td>
-    <td><span class="pill ${tierCls(x.tier)}">${escapeHtml(x.tier)}</span><br/><span style="font-size:11.5px;color:var(--ink-secondary);">${escapeHtml(x.tier_action)}</span></td>
+    <td><span class="pill ${x.audience_match_pct >= 60 ? "ok" : "err"}">受众 ${x.audience_match_pct}%</span><br/><span class="mono" style="font-size:12px;color:var(--ink-muted);">UTM ${x.utm_orders} · 码 ${x.code_orders}</span>${x.coupon_leak_suspected ? '<br/><span class="pill err" style="margin-top:4px;">券站漏单疑似</span>' : ""}</td>
+    <td><span class="pill ${tierCls(x.tier)}">${escapeHtml(humanizeCode(x.tier))}</span><br/><span style="font-size:12px;color:var(--ink-secondary);">${escapeHtml(x.tier_action)}</span></td>
     <td><button class="btn-pill outline-blue sm" onclick="openCreatorBrief('${jsStr(x.creator_handle)}','${jsStr(x.sku_code)}','${jsStr(x.market)}')">合规 Brief</button></td>
   </tr>`).join("");
 }
