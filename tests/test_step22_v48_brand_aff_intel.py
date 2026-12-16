@@ -238,7 +238,7 @@ def test_mcp_55_tools_annotations_and_async_handoff_for_new_scanners():
     from ad_growth.mcp_jobs import get_job_registry
     mcp_server.compose_local_mcp()
     registered = set(mcp_server.mcp._tool_manager._tools)
-    assert len(TOOL_METADATA) == 58
+    assert len(TOOL_METADATA) == 60
     assert registered == set(TOOL_METADATA)
     expected = {
         "scan_offsite_brand_bidding_violations": ("causal_defense", "operator", False, False, True, True),
@@ -253,7 +253,7 @@ def test_mcp_55_tools_annotations_and_async_handoff_for_new_scanners():
         ann = meta["annotations"]
         assert (ann["readOnlyHint"], ann["destructiveHint"], ann["idempotentHint"], ann["openWorldHint"]) == (ro, destructive, idem, openworld)
     assert {"scan_offsite_brand_bidding_violations", "analyze_competitor_affiliate_landscape"}.issubset(HEAVY_ASYNC_TOOLS)
-    assert build_public_manifest()["tool_count"] == 58
+    assert build_public_manifest()["tool_count"] == 60
     assert _dynamic_required_role("uncloak_and_attribute_suspicious_ad_url", {"allow_network": False}) == "guest"
     assert _dynamic_required_role("uncloak_and_attribute_suspicious_ad_url", {"allow_network": True}) == "operator"
     assert _dynamic_required_role("analyze_competitor_affiliate_landscape", {"csv_text": "", "refresh": False, "max_cost_usd": 0}) == "guest"
@@ -270,7 +270,7 @@ def test_mcp_55_tools_annotations_and_async_handoff_for_new_scanners():
         tool.fn = slow_scan
         with TestClient(app_module.app) as client:
             tools = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}).json()["result"]["tools"]
-            assert len(tools) == 58
+            assert len(tools) == 60
             response = client.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "scan_offsite_brand_bidding_violations", "arguments": {}}}, headers={"X-MCP-Wait-Budget-Sec": "0.05"})
             envelope = json.loads(response.json()["result"]["content"][0]["text"])
             assert envelope["status"] == "ACCEPTED_ASYNC_RUNNING"

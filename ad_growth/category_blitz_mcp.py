@@ -1,20 +1,55 @@
+"""Two real async tools sharing the same validated service as HTTP, without router imports."""
 from __future__ import annotations
-from typing import Any
 
-def register_category_blitz_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
+import asyncio
+import json
+import logging
+from typing import Any, Callable
+
+from pydantic import ValidationError
+
+from ad_growth.category_blitz import BlitzRequest, CounterRequest, generate_counter_play, run_blitz
+
+logger = logging.getLogger(__name__)
+
+
+def _error(exc: Exception) -> str:
+    if isinstance(exc, ValidationError):
+        detail = exc.errors(include_url=False, include_context=False, include_input=False)
+    else:
+        logger.error("category tool failed: %s", type(exc).__name__)
+        detail = "示例处理失败；未执行外部写入"
+    return json.dumps({"status": "error", "error": detail, "auto_write_allowed": False}, ensure_ascii=False)
+
+
+def register_category_blitz_mcp_tools(mcp: Any, store: Any) -> dict[str, Callable[..., Any]]:
     @mcp.tool()
-    def run_category_blitz_teardown(brand_count: int = 32, ads_per_brand: int = 20) -> str:
-        """Run real-time concurrent category blitz teardown."""
-        _ = (brand_count, ads_per_brand, store)
-        return "Not implemented"
+    async def run_category_blitz_teardown(
+        brand_count: int = 32, ads_per_brand: int = 20, max_ads: int = 640,
+        mode: str = "turbo_corpus", locale: str | None = None, market: str | None = None,
+        zone: str = "all",
+    ) -> str:
+        """Run bounded $0 synthetic examples, never live collection or LLM inference."""
+        if mode == "live_tri_key":
+            return json.dumps({"status": "error", "error": "live_tri_key is not available in v5; use existing v4 scanners"})
+        try:
+            options = BlitzRequest(brand_count=brand_count, ads_per_brand=ads_per_brand, max_ads=max_ads,
+                                   mode=mode, locale=locale, market=market, zone=zone)
+            return json.dumps(await run_blitz(options), ensure_ascii=False, allow_nan=False)
+        except Exception as exc:
+            return _error(exc)
 
     @mcp.tool()
-    def generate_category_whitespace_counter_play(sku: str = "M9") -> str:
-        """Generate counter-play for category whitespace."""
-        _ = (sku, store)
-        return "Not implemented"
+    async def generate_category_whitespace_counter_play(
+        brand: str = "Elvie", market: str = "NA", awareness_stage: str = "PROBLEM_AWARE",
+    ) -> str:
+        """Build stock-gated, compliance-audited example scripts requiring human review; no writes."""
+        try:
+            options = CounterRequest(brand=brand, market=market, awareness_stage=awareness_stage)
+            result = await asyncio.to_thread(generate_counter_play, options)
+            return json.dumps(result, ensure_ascii=False, allow_nan=False)
+        except Exception as exc:
+            return _error(exc)
 
-    return {
-        "run_category_blitz_teardown": run_category_blitz_teardown,
-        "generate_category_whitespace_counter_play": generate_category_whitespace_counter_play
-    }
+    return {"run_category_blitz_teardown": run_category_blitz_teardown,
+            "generate_category_whitespace_counter_play": generate_category_whitespace_counter_play}

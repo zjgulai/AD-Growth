@@ -1,5 +1,5 @@
 ---
-title: Category Registry and Query Engine for AD-Growth v5.0.0-category-blitz
+title: Category Blitz 发布边界与验证契约
 doc_type: architecture
 module: category-blitz
 topic: registry-and-queries
@@ -7,24 +7,39 @@ status: stable
 created: 2026-12-17
 updated: 2026-12-17
 owner: self
-source: human+ai
+source: ai
 ---
 
-# Category Registry and Query Engine
+# 数据源不能由 UI 文案替代
 
-This document outlines the architecture for the `category_registry.py` and `category_queries.py` modules, which provide the 32-brand competitor registry and multi-language query compiler for the `v5.0.0-category-blitz` release.
+本次修复把旧瓷砖流与新沙盘接线、导航、版本元数据、MCP 注册统一起来。
+**v5 全品类流当前只实现合成语料演练，不是三键实时采集。** 这是功能限制，不能通过换名或截图宣称满足原任务书的 `LIVE_TRI_KEY`。
 
-## 1. Category Registry (`ad_growth/category_registry.py`)
+## 数据与接口
 
-- Contains Momcozy benchmarks and 32 competitor brand definitions.
-- Provides structured competitor configurations including markets, threat tiers, stock anchors, and negative filter terms.
-- Ensures zero `KeyError` by providing safe SKU anchors.
+- `category_registry.py` 是 32 纯竞品唯一字典，16 吸奶器、8 内衣、8 周边；Momcozy 独立基准。
+- `category_corpus.py` 从注册表派生示例；所有行带 `synthetic_corpus`，费用为 0。示例 LP 文本、存活天数不构成真实在投证据。
+- `category_queries.py` 编译四站点查询计划、显式域名及路径边界检查；编译查询不等于执行采集，域名匹配不代替 SSRF 公网验证。
+- `stream` 使用 `init → batch → complete`，失败发 error、取消不伪造 complete。每批至多32条、最大640条；前端只按服务器终态计数。
+- `latest` 是有界进程缓存，按 workspace/mode/locale/zone 隔离；重启会丢失，不宣称持久化台账。
+- 两个 MCP 工具调用相同服务，不返回占位字符串。整站60工具，拆解工具复用已有45秒异步工单保护。
 
-## 2. Category Query Engine (`ad_growth/category_queries.py`)
+## 反击草案的边界
 
-- Compiles localized search queries for three battlegrounds across US, UK, DE, and FR markets.
-- Implements tri-key routing:
-    - `exa_lp_direct`: Direct LP scanning.
-    - `exa_editorial_radar`: External content/review radar with domain exclusion.
-    - `monid_serp_and_ads`: Paid advertising SERP intelligence with negative term filtering.
-- Implements domain authority checks for European localized landings.
+- 读取运行配置库存并执行至少90%库存闸，不把默认配置声称为 ERP 实时库存。
+- 复用三时长制作单与合规审计；UI 展示真实返回状态而非硬编码 PASS。
+- 周边类产品未有真实 SKU 库存和事实底座时明确阻断；不能拿 M5/M9 泵库存证明温奶器有货。
+- 所有输出均为草案，不能自动发布、不能更改广告账户、不能替代人工终审。
+
+## 前端与发布验收
+
+- 无页面加载/切页自动扫描；只有点击开始按钮才请求流；切换 workspace 清理旧请求与结果。
+- 主导航在1280/1440保持五项同排；390允许3+2，全部可见。二级23项不折叠，保持原按钮身份。
+- 验收记录可见性、水平边界、中心点遮挡、账号浮层、六维筛选、分页、取消、抽屉与控制台；截图不能代替交互断言。
+- 全量测试与发布提交绑定；本地/远程main/服务器HEAD、健康版本、加载脚本必须逐一对账。
+- 单实例 DuckDB 部署先构建镜像，再停实例冷备数据库与 WAL，重建容器并验证；失败回滚镜像。此过程有短暂中断，不是零停机滚动发布。
+- 无法从服务器访问 GitHub 时，用校验过的 Git bundle + SSH 分发同一提交，不复制本机数据库、`.env` 或密钥。
+
+## 仍未满足的原任务书项
+
+v5三键并发全网采集、Gemini微批分类/embedding、真实落地页测量与真实转化漏损评估尚未实现；不能出具这些能力的验收通过结论。现有 v4 真实采集面板保留，但其可用性仍需独立的预算内供应商实测。

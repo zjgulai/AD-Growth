@@ -1,8 +1,33 @@
-# AD-Growth v4.9.0-live-autopilot
+# AD-Growth v5.0.0-category-blitz
+
+## v5.0 发布边界
+
+- 32 个纯竞品（16 吸奶器 / 8 内衣 / 8 周边）共用一份注册表，Momcozy 单独作为基准。
+- 03 页的 640 条六维沙盘是 **$0 合成语料演练**，不是实时在投广告或落地页实测；没有依据的 CVR 漏损率不展示。只有点击按钮才启动，切页不自动采集。
+- 新增 `run_category_blitz_teardown` 与 `generate_category_whitespace_counter_play`，当前共 **60 tools**；支持有界异步工单，反击草案必须经过库存检查和机器合规初筛，发布仍需人工审核。
+- `live_tri_key` 全品类流尚未实现，明确拒绝而不伪造数据；已存在的 v4 Entry-C / 品牌保护 / 联盟扫描保留原有真实采集能力和预算控制。
+- 周边产品没有独立的库存与事实底座时阻止生成脚本，不把吸奶器 M5/M9 的库存当成洗奶瓶机的库存。
+- 导航与沙盘发布必须以浏览器尺寸矩阵、无自动扫描、筛选/取消/抽屉操作及截图验收为准。部署脚本是单容器重建，会有短暂中断，不宣称零停机滚动发布。
+
 
 > Momcozy dual-brain growth and data-routing OS. Benchmark matrix: Momcozy vs Eufy, Elvie, Medela, and Spectra.
 
 AD-Growth combines maternal ad intelligence, budget governance, causal evidence, compliance review, and cost-controlled data acquisition in one FastAPI/DuckDB application. v4.9 wires the paid Exa, Monid, and TikHub live engines into the existing Data Hub, Brand Guard, and Competitor Aff panels on top of the v4.8.1-craft foundation.
+
+## 可重复浏览器回归
+
+测试依赖与运行入口（本地服务必须使用隔离数据库及空供应商密钥）：
+
+```bash
+uv pip install --python .venv/bin/python '.[browser-test]'
+```
+
+```bash
+.venv/bin/python scripts/verify_category_browser.py --url http://127.0.0.1:8125
+```
+
+脚本使用已安装 Chrome，检查三视口×双主题、导航边界/遮挡、无自动扫描、640条演练、分页/取消/抽屉。受保护环境通过进程环境注入 `ADG_BROWSER_USER` / `ADG_BROWSER_PASSWORD`；不要写进源码或命令行参数。
+发布脚本必须提供完整的已验收 `ADG_RELEASE_SHA`；`--no-fetch` 仅用于已核对SHA的bundle分发，仍要求本机HEAD及origin/main等于该SHA。
 
 ## v4.9 Live Autopilot (Exa + Monid + TikHub)
 
@@ -24,24 +49,24 @@ AD-Growth combines maternal ad intelligence, budget governance, causal evidence,
 
 1. **Canonical production URL**: `https://aigc.sagegogo.com/mcp` (`product_slug: ad_growth`, display name `AD-Growth 双脑增长与数据枢纽`).
 2. **Hard domain separation**: `aigc.sagegogo.com/mcp` is the 投放诊断/雷达/合规/数据路由引擎; `https://ad.sagegogo.com/mcp/` is the separate AD-Agent advertising knowledge-base retrieval service. Do not mix or overwrite either endpoint.
-3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools, bringing the current catalog to 58. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
+3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools, bringing the v4.9 catalog to 58; v5.0 adds two synthetic-category/counter-draft tools for 60. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
 4. **Six job toolsets**: clients can reduce context exposure with `?toolsets=` or `X-MCP-Toolsets`; the three core meta/job tools remain visible in every explicit bundle.
 5. **Three-role RBAC**: `guest`, `operator`, and `admin` tokens are independent operational credentials. They are never mixed into the eight external provider keys in the Web Credential Vault.
 6. **Dual transport**: production uses in-process Streamable HTTP `/mcp`; workstations can use a zero-local-DuckDB stdio thin proxy or the local offline stdio server.
 7. **Async heavy-job handoff**: v4.7 used bounded synchronous execution for seven heavy tools; v4.8 adds the two intelligence scans for a current total of nine. The default wait budget is 45 seconds; timeout returns `ACCEPTED_ASYNC_RUNNING` plus a `job_id` while the shielded task continues in the background.
 8. **Resources and prompts**: six zero-secret `adgrowth://` resources and four SOP prompts are exposed through both HTTP MCP and the local FastMCP composition root.
 
-## Current v4.9 toolsets
+## Current v5.0 toolsets
 
 | Toolset | Count | Primary user | Scope |
 |---|---:|---|---|
 | `core` | 10 | every host | toolset discovery, async jobs, runtime read models, L0 reconciliation status |
 | `meta_ops` | 10 | Meta buyer | Meta CSV import, G0-G8, TCPL, budget constitution, action ledger |
-| `creative_compliance` | 9 | creative/compliance | competitor creative analysis, multimodal enrichment, LP mismatch, content packs |
+| `creative_compliance` | 11 | creative/compliance | competitor creative analysis, synthetic category sandbox, inventory-checked counter drafts, LP mismatch, content packs |
 | `omnichannel` | 9 | Amazon/creator operator | Amazon PPC, creator detox, SKU health, profit/inventory gates |
 | `causal_defense` | 7 | growth director | geo-DiD, Hill marginal ROAS, T4/fraud defense, executive snapshot |
 | `data_hub_admin` | 13 | data/admin | Entry-C radar, data router, VoC ingest, runtime mutation, notification, AD-Agent bridge |
-| **Total** | **58** |  |  |
+| **Total** | **60** |  |  |
 
 Use `list_available_mcp_toolsets` for the machine-readable exact mapping. Explicit bundles always keep `list_available_mcp_toolsets`, `get_mcp_job_status`, and `cancel_mcp_job` visible.
 
@@ -161,7 +186,7 @@ Open <http://127.0.0.1:8000>. The project works without an LLM key through deter
 ## Repository map
 
 ```text
-ad_growth/mcp_catalog_meta.py       58-tool metadata, toolsets, resources, prompts, host templates
+ad_growth/mcp_catalog_meta.py       60-tool metadata, toolsets, resources, prompts, host templates
 ad_growth/exa_client.py             Exa search/contents client with costDollars receipting
 ad_growth/monid_client.py           Monid inspect/run/poll client with dual-status zero-charge guard
 ad_growth/tikhub_client.py          TikHub YouTube description and creator metrics client
@@ -199,4 +224,4 @@ curl -s http://127.0.0.1:8100/healthz
 
 The default production topology is host-nginx mode: Docker publishes `127.0.0.1:8100` only, and host nginx terminates TLS for `aigc.sagegogo.com`. `/mcp` must disable proxy buffering and use a long read timeout. The app always runs one Uvicorn worker because embedded DuckDB is single-writer.
 
-Production acceptance checklist: `/healthz` reports `4.9.0-live-autopilot`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 58 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.
+Production acceptance checklist: `/healthz` reports `5.0.0-category-blitz`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 60 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.

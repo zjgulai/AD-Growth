@@ -1,4 +1,4 @@
-"""Step 23 / v4.9.0-live-autopilot acceptance: workspace slots, sandbox boundary, zero-enum UI and visual debt."""
+"""Step 23 / v5.0.0-category-blitz acceptance: workspace slots, sandbox boundary, zero-enum UI and visual debt."""
 from __future__ import annotations
 
 import json
@@ -167,7 +167,7 @@ def test_index_and_tools_html_enforce_cache_busting_and_no_cache_headers():
         refs = re.findall(r'(?:href|src)="(/static/[^"]+\.(?:css|js))(?:\?[^"]*)?"', html)
         assert refs, name
         for ref in refs:
-            assert f'{ref}?v=4.9.0' in html, f"{name} missing cache busting for {ref}"
+            assert f'{ref}?v=5.0.0' in html, f"{name} missing cache busting for {ref}"
         assert "ui_craft.js" in html if name == "index.html" else "tools.js" in html
     script = (REPO_ROOT / "scripts" / "measure_craft_baseline.py").read_text(encoding="utf-8")
     assert len(script.splitlines()) <= 180 and "/api/v4/workspace-status" in script
@@ -193,7 +193,13 @@ def test_zero_undersized_fonts_zero_border_left_and_heading_hierarchy():
     for prev, cur in zip(levels, levels[1:]):
         assert cur <= prev + 1, f"heading skip {prev}->{cur}"
     assert soup.find(id="drawer-title").name == "h2"
-    assert len(list(STATIC.glob("*.js"))) == 12
+    referenced_scripts = {
+        Path(tag["src"].split("?")[0]).name
+        for page in ("index.html", "tools.html")
+        for tag in BeautifulSoup((STATIC / page).read_text(), "html.parser").select("script[src]")
+    }
+    assert referenced_scripts == {path.name for path in STATIC.glob("*.js")}
+    assert "category_blitz.js" in referenced_scripts
 
 
 def test_sticky_param_bar_hidden_by_default_and_backup_script_covers_all_slots(tmp_path):
@@ -236,7 +242,7 @@ def test_ui_craft_contracts_for_slots_banner_progress_drawers_and_trigger_jump()
         assert soup.find(id=legacy_id) is not None, legacy_id
     assert soup.find(id="workspace-banner") is not None and soup.find(id="voc-write-controls") is not None
     craft = (STATIC / "ui_craft.js").read_text(encoding="utf-8")
-    for token in ("humanizeCode", "演练沙盒模式", "实测生产数据", "数据已陈旧", "示例演练", "AbortController", "取消", "数据源与样本", "更多工具", "X-ADG-Workspace", "setWorkspaceSlot"):
+    for token in ("humanizeCode", "演练沙盒模式", "实测生产数据", "数据已陈旧", "示例演练", "AbortController", "取消", "数据源与样本", "X-ADG-Workspace", "setWorkspaceSlot"):
         assert token in craft, token
     causal = (STATIC / "causal_os.js").read_text(encoding="utf-8")
     assert "直达处置 →" in causal and "jumpFromTriggerHub" in causal

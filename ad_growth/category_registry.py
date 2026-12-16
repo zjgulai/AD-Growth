@@ -1,9 +1,6 @@
+"""Authoritative competitor metadata; regional entries are allowlists, not live evidence."""
+from typing import TypedDict
 
-"""
-#00 Momcozy 自家基准锚点 + 核准的北美/欧洲 32 个核心竞品注册表
-"""
-
-from typing import Any, Dict, List, TypedDict, Optional
 
 class CompetitorConfig(TypedDict):
     rank: int
@@ -16,6 +13,7 @@ class CompetitorConfig(TypedDict):
     threat_tier: str
     momcozy_counter_line: str
     stock_anchor_sku: str
+    display_product_line: str
     search_anchor: str
     negative_terms: tuple[str, ...]
 
@@ -27,7 +25,14 @@ MOMCOZY_ANCHOR = {
 }
 
 # 32 Competitors Registry
-COMPETITOR_REGISTRY: Dict[str, CompetitorConfig] = {
+COMPETITOR_REGISTRY: dict[str, CompetitorConfig] = {
+    "eufy": {
+        "rank": 1, "brand_id": "eufy", "brand_name": "Eufy Baby", "battleground": "PUMP_CORE",
+        "primary_domain": "eufy.com", "eu_domains": ("eufy.com/uk", "eufy.com/eu-de"),
+        "markets": "NA+EU", "threat_tier": "P0", "momcozy_counter_line": "M9",
+        "stock_anchor_sku": "M9", "search_anchor": "eufy wearable breast pump",
+        "negative_terms": ("security camera", "robot vacuum", "doorbell")
+    },
     "elvie": {
         "rank": 2, "brand_id": "elvie", "brand_name": "Elvie", "battleground": "PUMP_CORE",
         "primary_domain": "elvie.com", "eu_domains": ("elvie.com",),
@@ -219,7 +224,7 @@ COMPETITOR_REGISTRY: Dict[str, CompetitorConfig] = {
     },
     "philips": {
         "rank": 29, "brand_id": "philips", "brand_name": "Philips", "battleground": "FEEDING_GEAR",
-        "primary_domain": "philips.com", "eu_domains": ("usa.philips.com", "philips.co.uk", "philips.de", "philips.fr"),
+        "primary_domain": "philips.com", "eu_domains": ("philips.co.uk", "philips.de", "philips.fr"),
         "markets": "NA+EU", "threat_tier": "P0", "momcozy_counter_line": "M9",
         "stock_anchor_sku": "M9", "search_anchor": "philips avent bottle warmer sterilizer",
         "negative_terms": ("shaver", "sonicare", "toothbrush", "airfryer", "television", "hue")
@@ -240,10 +245,27 @@ COMPETITOR_REGISTRY: Dict[str, CompetitorConfig] = {
     },
     "babymoov": {
         "rank": 32, "brand_id": "babymoov", "brand_name": "Babymoov", "battleground": "FEEDING_GEAR",
-        "primary_domain": "babymoov.com", "eu_domains": ("babymoov.fr", "babymoov.de", "babymoov.co.uk", "babymoov.us"),
+        "primary_domain": "babymoov.com", "eu_domains": ("babymoov.fr", "babymoov.de", "babymoov.co.uk"),
         "markets": "NA+EU", "threat_tier": "P1", "momcozy_counter_line": "M5",
         "stock_anchor_sku": "M5", "search_anchor": "babymoov moov feed portable bottle warmer sterilizer",
         "negative_terms": ()
     }
 }
 
+ZONE_BY_BATTLEGROUND = {
+    "PUMP_CORE": "breast_pump", "INTIMATE_BRA": "nursing_bra", "FEEDING_GEAR": "nursing_appliance",
+}
+ZONE_ANCHORS = {
+    "breast_pump": "breast pump", "nursing_bra": "nursing bra", "nursing_appliance": "bottle warmer",
+}
+ZONE_LABELS = {
+    "breast_pump": "吸奶器主战场", "nursing_bra": "哺乳与吸奶内衣", "nursing_appliance": "温奶·洗消·保冷周边",
+}
+
+# A commercial display line is not a stocked SKU. Keep the legacy stock anchor auditable.
+for _entry in COMPETITOR_REGISTRY.values():
+    _entry["display_product_line"] = (
+        "温奶·洗消·保冷周边（待核实 SKU）" if _entry["battleground"] == "FEEDING_GEAR"
+        else _entry["momcozy_counter_line"]
+    )
+del _entry

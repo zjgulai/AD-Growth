@@ -2,9 +2,6 @@
   let caliberMode = "ceo_rmb";
   let selectedChannel = "tiktok_shop";
   let simulateP0 = false;
-  let activeEventSource = null;
-  let tileCache = {};
-  let activeMatrixBrand = "ALL";
   let activeTicketFilter = "ALL";
   let activeConfigGroup = "ALL";
 
@@ -17,6 +14,7 @@
   let draftSkus = {};
   let drawerRawText = "";
   let drawerCopyEnabled = true;
+  let drawerReturnFocus = null;
   let latestBatchTrend = null;
   let latestActionSummary = null;
   let currentUserRole = null;
@@ -74,9 +72,6 @@
     document.getElementById(`nav-${viewId}`)?.classList.add("active");
     window.scrollTo({ top: 0, behavior: "smooth" });
 
-    if (viewId === "category" && Object.keys(tileCache).length === 0) {
-      startCategoryStream("whole_category");
-    }
     if (viewId === "category") loadCategoryIntel();
     updateDirtyDock(); if (viewId === "config") loadRuntimeConfig();
   }
@@ -106,23 +101,57 @@
 
   // ==================== SLIDE-OVER FIELD NOTE DRAWER ====================
   function openDrawer(title, subtitle, kvPairs, rawContent, isMarkdown = false, options = {}) {
+    if (document.getElementById("cmdk-overlay")?.classList.contains("open")) closeCmdK();
+    const backdrop = document.getElementById("drawer-bg");
+    if (!backdrop.classList.contains("open")) drawerReturnFocus = document.activeElement;
+    if (options.returnFocus) drawerReturnFocus = options.returnFocus;
     document.getElementById("drawer-title").textContent = title;
     document.getElementById("drawer-sub").textContent = subtitle;
     drawerRawText = typeof rawContent === "string" ? rawContent : JSON.stringify(rawContent, null, 2);
     drawerCopyEnabled = options?.allowCopy !== false;
     const copyBtn = document.getElementById("drawer-copy-btn");
     if (copyBtn) copyBtn.style.display = drawerCopyEnabled ? "" : "none";
-    const kvHtml = (kvPairs && kvPairs.length)
-      ? `<div class="kv-grid">${kvPairs.map(([k, v]) => `<div class="kv-box"><div class="kpi-label">${escapeHtml(k)}</div><div style="font-size:13.5px;font-weight:600;margin-top:3px;word-break:break-word;">${escapeHtml(v)}</div></div>`).join("")}</div>`
-      : "";
-    document.getElementById("drawer-body").innerHTML = `
-      ${kvHtml}
-      <div class="tile-hd-mono" style="margin-top:8px;">${isMarkdown ? "MARKDOWN & ONTOLOGY OUTPUT" : "STRUCTURED PAYLOAD (JSON)"}</div>
-      <div class="raw-block">${escapeHtml(drawerRawText)}</div>
-    `;
-    document.getElementById("drawer-bg").classList.add("open");
+    const body = document.getElementById("drawer-body");
+    body.replaceChildren();
+    if (kvPairs?.length) {
+      const grid = document.createElement("div"); grid.className = "kv-grid";
+      kvPairs.forEach(([key, value]) => {
+        const box = document.createElement("div"); box.className = "kv-box";
+        const label = document.createElement("div"); label.className = "kpi-label"; label.textContent = key;
+        const content = document.createElement("div"); content.className = "drawer-value"; content.textContent = value ?? "未提供";
+        box.append(label, content); grid.append(box);
+      });
+      body.append(grid);
+    }
+    if (options.showRaw !== false) {
+      const label = document.createElement("div"); label.className = "tile-hd-mono";
+      label.textContent = isMarkdown ? "Markdown 原文" : "结构化原始回执";
+      const raw = document.createElement("div"); raw.className = "raw-block"; raw.textContent = drawerRawText;
+      body.append(label, raw);
+    }
+    backdrop.classList.add("open");
+    document.getElementById("drawer-close-btn").focus();
   }
-  function closeDrawer() { document.getElementById("drawer-bg").classList.remove("open"); }
+  function closeDrawer() {
+    const backdrop = document.getElementById("drawer-bg");
+    if (!backdrop.classList.contains("open")) return;
+    backdrop.classList.remove("open");
+    document.dispatchEvent(new Event("drawer-close"));
+    const target = drawerReturnFocus?.isConnected ? drawerReturnFocus : document.getElementById(`nav-${activeView}`);
+    target?.focus(); drawerReturnFocus = null;
+  }
+  function trapDialogKey(event, panel, close) {
+    if (event.key === "Escape") { event.preventDefault(); close(); return; }
+    if (event.key !== "Tab") return;
+    const focusable = [...panel.querySelectorAll('button, a[href], input, select, textarea, [tabindex="0"]')].filter(node => !node.disabled && node.offsetParent !== null);
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (!first) { event.preventDefault(); panel.focus(); return; }
+    if (!panel.contains(document.activeElement) || (event.shiftKey && document.activeElement === first)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  }
+  document.addEventListener("keydown", event => {
+    if (document.getElementById("drawer-bg")?.classList.contains("open")) trapDialogKey(event, document.querySelector("#drawer-bg .drawer"), closeDrawer);
+  });
   function copyDrawerRaw() {
     if (!drawerCopyEnabled) { showToast("合规 veto：禁止复制该 BD Brief"); return; }
     navigator.clipboard?.writeText(drawerRawText); showToast("已复制到剪贴板");
@@ -352,114 +381,7 @@
     }
   }
 
-  // ==================== 03: STEAL THE WHOLE CATEGORY CERAMIC MATRIX ====================
-  function initMatrixTiles(count) {
-    const grid = document.getElementById("tile-grid");
-    tileCache = {};
-    let html = "";
-    for (let i = 0; i < count; i++) {
-      html += `<div class="c-tile" id="tile-${i}" onclick="inspectTile(${i})" title="Slot #${i + 1}"></div>`;
-    }
-    grid.innerHTML = html;
-  }
-
-  function filterMatrixBrand(brand, btn) {
-    activeMatrixBrand = brand;
-    document.querySelectorAll("#matrix-brand-seg .seg-item").forEach(b => b.classList.remove("active"));
-    if (btn) btn.classList.add("active");
-    applyMatrixFilter();
-  }
-
-  function applyMatrixFilter() {
-    Object.entries(tileCache).forEach(([slot, ad]) => {
-      const el = document.getElementById(`tile-${slot}`);
-      if (!el) return;
-      let match = true;
-      if (activeMatrixBrand === "LEAKS_ONLY") match = ad.tile_state === "leak";
-      else if (activeMatrixBrand !== "ALL") match = ad.brand.toLowerCase() === activeMatrixBrand.toLowerCase();
-      el.classList.toggle("dimmed", !match);
-    });
-  }
-
-  function inspectTile(slotIdx) {
-    const ad = tileCache[slotIdx];
-    if (!ad) return;
-    openDrawer(
-      `${ad.brand} · ${ad.ad_id} (${ad.days_active}d)`,
-      ad.headline,
-      [
-        ["痛点簇", ad.pain_point],
-        ["目标孕产人群", ad.persona],
-        ["钩子与形式", `${ad.hook} · ${ad.format}`],
-        ["医保/信任杠杆", ad.insurance_lever],
-        ["落地页匹配", ad.message_match],
-        ["FDA 风险", ad.claim_risk],
-        ["常青权重", ad.signal_weight],
-        ["迎战产线", ad.counter_sku],
-        ["行动指令", ad.action],
-      ],
-      ad
-    );
-  }
-
-  function startCategoryStream(mode) {
-    if (activeEventSource) { activeEventSource.close(); activeEventSource = null; }
-    const pill = document.getElementById("stream-status-pill");
-    pill.textContent = mode === "whole_category" ? "正在扫描 12 个品牌…" : "正在扫描 5 个品牌…";
-    document.getElementById("live-tape").innerHTML = "";
-    document.getElementById("stream-prog").style.width = "0%";
-
-    const es = new EventSource(`/api/stream-category?mode=${encodeURIComponent(mode)}`);
-    activeEventSource = es;
-
-    es.onmessage = (ev) => {
-      const pkt = JSON.parse(ev.data);
-      if (pkt.type === "init") {
-        initMatrixTiles(pkt.total_ads);
-        for (let i = 0; i < Math.min(18, pkt.total_ads); i++) {
-          document.getElementById(`tile-${i}`)?.classList.add("scanning");
-        }
-        document.getElementById("s-ads").textContent = `0/${pkt.total_ads}`;
-      } else if (pkt.type === "ad_judged") {
-        tileCache[pkt.slot] = pkt.ad;
-        document.getElementById("stream-prog").style.width = `${Math.round((100 * pkt.completed) / pkt.total)}%`;
-        document.getElementById("s-ads").textContent = `${pkt.completed}/${pkt.total}`;
-        document.getElementById("s-judge").textContent = pkt.typed_judgements.toLocaleString();
-        document.getElementById("s-speed").textContent = `${pkt.judgements_per_sec}/s`;
-        document.getElementById("s-time").textContent = `${pkt.elapsed_sec}s`;
-        document.getElementById("s-cost").textContent = `$${pkt.cum_cost_usd.toFixed(4)}`;
-        document.getElementById("s-leaks").textContent = pkt.leak_count;
-
-        const tile = document.getElementById(`tile-${pkt.slot}`);
-        if (tile) {
-          tile.className = `c-tile ${pkt.ad.tile_state}`;
-          tile.title = `${pkt.ad.brand} (${pkt.ad.days_active}d) | ${pkt.ad.pain_point} | ${pkt.ad.message_match}`;
-          if (activeMatrixBrand !== "ALL") applyMatrixFilter();
-        }
-        const nextT = document.getElementById(`tile-${pkt.slot + 18}`);
-        if (nextT && nextT.className === "c-tile") nextT.classList.add("scanning");
-
-        document.getElementById("live-pain-bars").innerHTML = pkt.live_bars.pain_points.map(b => `
-          <div class="bar-row">
-            <div class="bar-head"><span>${escapeHtml(b.label)}</span><strong class="mono">${b.pct}%</strong></div>
-            <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, b.pct)}%"></div></div>
-          </div>
-        `).join("");
-
-        const tape = document.getElementById("live-tape");
-        const line = document.createElement("div");
-        line.className = `tape-line ${pkt.ad.tile_state}`;
-        line.textContent = `[${pkt.ad.brand} · ${pkt.ad.days_active}d] ${pkt.ad.pain_point} | ${pkt.ad.message_match} -> ${pkt.ad.counter_sku}`;
-        tape.prepend(line);
-        while (tape.children.length > 5) tape.removeChild(tape.lastChild);
-      } else if (pkt.type === "complete") {
-        pill.textContent = `扫描完成 · ${pkt.brands_count} 个品牌 · ${pkt.evergreen_count} 条常青赢家`;
-        es.close(); activeEventSource = null;
-      }
-    };
-    es.onerror = () => { es.close(); activeEventSource = null; };
-  }
-
+  // ==================== 03: BRAND FINGERPRINTS & CSV INTELLIGENCE ====================
   async function loadCategoryIntel() {
     await pickFingerprintBrand("Momcozy");
     document.getElementById("intel-ws-box").innerHTML = latestWhitespace.map(it => {
@@ -570,12 +492,6 @@
       `<option value="${s.sku_code}">${s.sku_code} ($${s.aov_usd} · 库存 ${s.inventory_rate_pct}% · TT毛利 ${s.tiktok_net_margin_pct}%)</option>`
     ).join("");
     sel.value = prev;
-
-    const evergreenLegend = document.getElementById("matrix-legend-copy");
-    if (evergreenLegend) {
-      const days = runtimeConfigData.params.evergreen_winner_min_days;
-      evergreenLegend.textContent = `● 蓝=首屏闭环  ● 琥珀=常青赢家(≥${days}d)  ● 红=断层/FDA红警  ● 青金石=并发扫描中`;
-    }
 
     renderPresetsDeck();
     renderConfigCards();
@@ -855,7 +771,6 @@
     const data = await readJsonOrToast(resp, "竞品 CSV 导入");
     if (!data) return;
     await refreshLeftBrain();
-    startCategoryStream("seed");
     showToast("竞品 CSV 拆解完成");
   }
 
@@ -992,7 +907,6 @@
   (async function boot() {
     const savedTheme = localStorage.getItem("ad_growth_theme") || "light";
     setTheme(savedTheme);
-    initMatrixTiles(144);
     await loadCurrentUser();
     await loadRuntimeConfig();
     await refreshLeftBrain();

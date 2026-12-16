@@ -1,35 +1,64 @@
-from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import StreamingResponse
+"""HTTP boundary for synthetic teardown; live collection remains in the v4 scanners."""
+from __future__ import annotations
+
 import json
-import asyncio
-from ad_growth.category_blitz import CategoryBlitzEngine
-from ad_growth.category_corpus import COMPETITOR_BRANDS, ZONE_LABELS, generate_mock_ad_data
+from typing import Any, AsyncGenerator
 
-router = APIRouter()
-engine = CategoryBlitzEngine()
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
+
+from ad_growth.category_blitz import BlitzRequest, CounterRequest, engine, generate_counter_play, stream_blitz
+from ad_growth.category_corpus import DATA_SOURCE_MODE, MOMCOZY_ANCHOR, competitor_brands
+from ad_growth.category_queries import LOCALES
+
+router = APIRouter(prefix="/api/v5/category-blitz")
 
 
-@router.get("/api/v5/category-blitz/stream")
-async def stream_category_blitz(
+def blitz_options(
+    mode: str = Query("turbo_corpus", max_length=32),
     brand_count: int = Query(32, ge=1, le=32),
     ads_per_brand: int = Query(20, ge=1, le=100),
-    market: str = Query("NA"),
-    zone: str = Query("all"),
-):
-    """Real-time SSE stream of ad blitz teardown with regional and war-zone filters."""
-    m = market.upper()
-    if m not in {"NA", "EU"}:
-        raise HTTPException(status_code=400, detail="market must be NA or EU")
-    if zone != "all" and zone not in ZONE_LABELS:
-        raise HTTPException(status_code=400, detail=f"zone must be all or one of {sorted(ZONE_LABELS)}")
-    selected = [b for b in COMPETITOR_BRANDS if zone == "all" or b["zone"] == zone][:brand_count]
+    max_ads: int = Query(640, ge=1, le=640),
+    zone: str = Query("all", max_length=32),
+    locale: str | None = Query(None, max_length=2),
+    market: str | None = Query(None, max_length=2),
+) -> BlitzRequest:
+    if mode != "turbo_corpus":
+        raise HTTPException(422, "unsupported mode; live_tri_key is not available in v5; use the existing v4 live scanners")
+    try:
+        return BlitzRequest(mode=mode, brand_count=brand_count, ads_per_brand=ads_per_brand,
+                            max_ads=max_ads, zone=zone, locale=locale, market=market)
+    except ValidationError as exc:
+        raise HTTPException(422, exc.errors(include_url=False, include_context=False, include_input=False)) from exc
 
-    async def event_generator():
-        ads: list[dict] = []
-        for brand in selected:
-            ads.extend(generate_mock_ad_data(brand["name"], ads_per_brand, market=m))
-        async for result in engine.classify_batch(ads, market=m):
-            yield f"data: {json.dumps(result, ensure_ascii=False)}\n\n"
-            await asyncio.sleep(0.01)
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+@router.get("/registry")
+async def registry() -> dict[str, Any]:
+    return {"brands": competitor_brands(), "momcozy_anchor": MOMCOZY_ANCHOR,
+            "data_source_mode": DATA_SOURCE_MODE, "supported_modes": ["turbo_corpus"], "locales": list(LOCALES)}
+
+
+@router.get("/stream")
+async def stream_category_blitz(options: BlitzRequest = Depends(blitz_options)) -> StreamingResponse:
+    async def events() -> AsyncGenerator[str, None]:
+        frames = stream_blitz(options)
+        try:
+            async for frame in frames:
+                yield f"data: {json.dumps(frame, ensure_ascii=False, allow_nan=False)}\n\n"
+        finally:
+            await frames.aclose()
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.get("/latest")
+async def latest(options: BlitzRequest = Depends(blitz_options)) -> dict[str, Any]:
+    result = engine.latest(options)
+    return {"result": result, "data_source_mode": DATA_SOURCE_MODE,
+            "cache_scope": "process/workspace/mode/locale/zone", "persistent": False}
+
+
+@router.post("/steal-counter")
+def steal_counter(options: CounterRequest) -> dict[str, Any]:
+    return generate_counter_play(options)

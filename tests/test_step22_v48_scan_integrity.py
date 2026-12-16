@@ -345,6 +345,8 @@ const fs = require("fs");
 const elements = {};
 function elem(id) {
   if (!elements[id]) elements[id] = {
+    children: [], append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; }, focus() {}, querySelectorAll() { return []; },
     innerHTML: "", textContent: "", style: {}, dataset: {}, value: "", files: [], checked: false,
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
   };
@@ -354,7 +356,9 @@ function assert(condition, message) { if (!condition) throw new Error(message); 
 const toasts = [];
 const clipboardWrites = [];
 Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText(text) { clipboardWrites.push(String(text)); return Promise.resolve(); } } }, configurable: true });
-globalThis.document = { getElementById: elem, querySelectorAll: () => [], documentElement: { setAttribute() {} } };
+let nodeIndex = 0;
+globalThis.document = { getElementById: elem, querySelectorAll: () => [], documentElement: { setAttribute() {} },
+  createElement: () => elem('node-' + (++nodeIndex)), addEventListener() {}, dispatchEvent() {}, activeElement: null };
 globalThis.window = { open() {}, scrollTo() {}, location: {} };
 globalThis.localStorage = { getItem() { return null; }, setItem() {} };
 globalThis.setTimeout = () => 0;
@@ -418,7 +422,7 @@ async function main() {
   renderCompetitorAff({ status: "OK", data_source_mode: "uploaded_csv", touchpoints: [{}], competitors: {}, signals: [], watchlist: [blockedRow], scan_errors: [], cost_receipt: {}, waterfall_trace: [] });
   openPoachPlanDrawer(0);
   assert(elements["drawer-copy-btn"].style.display === "none", "blocked poach drawer copy button is visible");
-  assert(!elements["drawer-body"].innerHTML.includes("bd_brief"), "blocked drawer exposes brief payload keys");
+  assert(!JSON.stringify(elements["drawer-body"]).includes("bd_brief"), "blocked drawer exposes brief payload keys");
   clipboardWrites.length = 0;
   copyDrawerRaw();
   assert(clipboardWrites.length === 0, "blocked drawer wrote to clipboard");

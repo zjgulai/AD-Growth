@@ -1,4 +1,4 @@
-"""Step 24 / v4.9.0-live-autopilot acceptance: 9-key vault, Exa/Monid/TikHub live triad, budget/cache, slots, 58 tools."""
+"""Step 24 / v5.0.0-category-blitz acceptance: 9-key vault, Exa/Monid/TikHub live triad, budget/cache, slots, 60 tools."""
 from __future__ import annotations
 
 import asyncio
@@ -286,8 +286,8 @@ def test_competitor_aff_scan_uses_parallel_live_sweep_and_reports_cost(store, mo
 
 def test_mcp_58_tools_annotations_async_handoff_and_zero_secret_leakage():
     manifest = build_public_manifest()
-    assert manifest["tool_count"] == 58 and len(TOOL_METADATA) == 58
-    assert len(mcp_server.mcp._tool_manager._tools) == 58
+    assert manifest["tool_count"] == 60 and len(TOOL_METADATA) == 60
+    assert len(mcp_server.mcp._tool_manager._tools) == 60
     for name, meta in TOOL_METADATA.items():
         ann = meta["annotations"]
         assert all(isinstance(ann[k], bool) for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"))

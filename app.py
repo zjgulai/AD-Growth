@@ -6,6 +6,8 @@ from fastapi import FastAPI, File, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from ad_growth import __version__
+from ad_growth.category_blitz_router import router as category_blitz_router
 from ad_growth.action_log import evaluate_pending_action_logs, export_action_logs_csv, record_ticket_execution
 from ad_growth.budget_constitution import parse_t6_pacing_csv
 from ad_growth.brand_aff_router import build_brand_aff_router
@@ -77,8 +79,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.9.0-live-autopilot: Tri-Key Live Autopilot, Brand Guard, Competitor Aff & EMG-MCP",
-    version="4.9.0-live-autopilot",
+    title="AD-Growth v5.0.0 Category Blitz",
+    version=__version__,
     lifespan=lifespan,
 )
 
@@ -89,8 +91,6 @@ app.include_router(build_data_hub_router(store))
 app.include_router(build_brand_aff_router(store))
 app.include_router(build_workspace_router(store))
 app.include_router(build_mcp_http_router(mcp_server_module.compose_local_mcp(store=store, classifier=classifier, enricher=enricher, notifier=notifier), store))
-from ad_growth.category_blitz_router import router as category_blitz_router
-...
 app.include_router(category_blitz_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
@@ -112,6 +112,7 @@ HEAVY_POST_PREFIXES = (
     "/api/run-entry-b",
     "/api/upload-",
     "/api/push-alert",
+    "/api/v5/category-blitz/steal-counter",
     "/api/v4/content/",
     "/api/v4/compliance/audit",
     "/api/v4/amazon-ppc/upload-csv", "/api/v4/amazon-ppc/reset",
@@ -178,7 +179,7 @@ install_workspace_slot_middleware(app)
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.9.0-live-autopilot", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": __version__, "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")

@@ -8,7 +8,9 @@ from typing import Any
 
 from ad_growth.runtime_config import runtime_config
 
-PROTOCOL_VERSION = "4.9.0-live-autopilot"
+from ad_growth import __version__
+
+PROTOCOL_VERSION = __version__
 SKILL_PATH = "/skills/momcozy-ad-growth/SKILL.md"
 
 BASE_MCP_TOOLS = [
@@ -55,7 +57,8 @@ V49_MCP_TOOLS = [
     "monid_live_brand_bidding_serp_sweep",
     "tikhub_harvest_youtube_and_creator_signals",
 ]
-ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS + V47_MCP_TOOLS + V48_MCP_TOOLS + V49_MCP_TOOLS
+V50_MCP_TOOLS = ["run_category_blitz_teardown", "generate_category_whitespace_counter_play"]
+ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS + V47_MCP_TOOLS + V48_MCP_TOOLS + V49_MCP_TOOLS + V50_MCP_TOOLS
 _SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY", "EXA_API_KEY", "APIFY_API_TOKEN", "FIRECRAWL_API_KEY", "DATAFORSEO_API_KEY", "LITESCRAPE_API_KEY", "MCP_ADMIN_TOKEN", "MCP_OPERATOR_TOKEN", "MCP_GUEST_TOKEN", "AD_GROWTH_MCP_TOKEN")
 
 
@@ -90,6 +93,11 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
     context = _runtime_context()
     registered_tools, registry_source = _registered_or_contract_tools()
     workflows = {
+        "category_blitz": {
+            "goal": "按钮触发的32竞品合成语料演练；不代表实时在投广告、LP实测或付费账单。",
+            "mcp_tools": V50_MCP_TOOLS,
+            "write_rule": "turbo_corpus仅示例且费用为0；live_tri_key明确不支持；反击草案需库存和合规初筛，发布人工终审。",
+        },
         "entry_c_live_radar": {
             "goal": "微成本实时竞品雷达：先全量轻量元数据，再只对常青赢家支付多模态与落地页深拆成本。",
             "api": {"scan": "POST /api/v4/radar/scan", "summary": "GET /api/v4/radar/summary"},
