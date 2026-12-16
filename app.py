@@ -15,6 +15,7 @@ from ad_growth.data_hub_router import build_data_hub_router
 from ad_growth.mcp_auth import authenticate_mcp_request, has_query_token, is_mcp_auth_path
 from ad_growth.mcp_http_router import build_mcp_http_router
 from ad_growth.v4_planning_router import build_v4_planning_router
+from ad_growth.workspace_router import build_workspace_router, install_workspace_slot_middleware
 from ad_growth.category_streamer import stream_category_steal_events
 from ad_growth.classifier import HighThroughputAdClassifier
 from ad_growth.config import settings
@@ -86,6 +87,7 @@ app.include_router(build_causal_router(store))
 app.include_router(build_live_radar_router(store))
 app.include_router(build_data_hub_router(store))
 app.include_router(build_brand_aff_router(store))
+app.include_router(build_workspace_router(store))
 app.include_router(build_mcp_http_router(mcp_server_module.compose_local_mcp(store=store, classifier=classifier, enricher=enricher, notifier=notifier), store))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
@@ -161,8 +163,11 @@ async def prod_security_middleware(request: Request, call_next):
 
     response = await call_next(request)
     if path.startswith("/static/") or path in {"/", "/login", "/tools"}:
-        response.headers["Cache-Control"] = "no-cache"
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return _with_security_headers(response)
+
+
+install_workspace_slot_middleware(app)
 
 
 # ==============================================================================

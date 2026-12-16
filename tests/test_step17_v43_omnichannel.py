@@ -254,9 +254,9 @@ def test_v43_preserves_5_step_nav_split_js_and_zero_gradient_contract():
     cmdk = (REPO_ROOT / "static" / "cmdk.js").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") == 9
-    assert 'src="/static/omnichannel.js"' in html
-    assert html.index('src="/static/omnichannel.js"') < html.index('src="/static/cmdk.js"')
+    assert html.count("<script") == 10
+    assert 'src="/static/omnichannel.js?v=4.8.1"' in html
+    assert html.index('src="/static/omnichannel.js?v=4.8.1"') < html.index('src="/static/cmdk.js?v=4.8.1"')
     assert 'id="sub-02-amazonppc"' in html
     assert 'id="sub-04-skuhealth"' in html and 'id="sub-04-creators"' in html
     assert "linear-gradient" not in css and "radial-gradient" not in css

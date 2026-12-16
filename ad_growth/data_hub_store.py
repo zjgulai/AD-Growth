@@ -12,6 +12,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+import duckdb
+
 from ad_growth.db_lock import DB_WRITE_LOCK
 
 POLICY_TABLE = "data_hub_policy"
@@ -28,12 +30,20 @@ def _now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
+def _hub_conn(store: Any) -> duckdb.DuckDBPyConnection:
+    # Policy/quota/cache ledgers are global across workspace slots; credentials and budget caps must not fork.
+    root_path = getattr(store, "root_db_path", None)
+    if root_path:
+        return duckdb.connect(str(root_path))
+    return store._conn()
+
+
 def _since_iso(hours: float) -> str:
     return (_now() - dt.timedelta(hours=hours)).isoformat()
 
 
 def ensure_data_hub_tables(store: Any) -> None:
-    with DB_WRITE_LOCK, store._conn() as con:
+    with DB_WRITE_LOCK, _hub_conn(store) as con:
         con.execute(
             f"""
             CREATE TABLE IF NOT EXISTS {POLICY_TABLE} (
@@ -55,7 +65,7 @@ def ensure_data_hub_tables(store: Any) -> None:
 
 def get_policy(store: Any) -> dict[str, Any]:
     ensure_data_hub_tables(store)
-    with store._conn() as con:
+    with _hub_conn(store) as con:
         row = con.execute(
             f"SELECT max_cost_zero_lock,per_run_cap_usd,daily_workspace_cap_usd,cache_ttl_days,updated_at FROM {POLICY_TABLE} WHERE policy_id=1"
         ).fetchone()
@@ -72,7 +82,7 @@ def update_policy(store: Any, patch: dict[str, Any]) -> dict[str, Any]:
     merged["cache_ttl_days"] = max(1, int(merged["cache_ttl_days"]))
     merged["max_cost_zero_lock"] = bool(merged["max_cost_zero_lock"])
     ensure_data_hub_tables(store)
-    with DB_WRITE_LOCK, store._conn() as con:
+    with DB_WRITE_LOCK, _hub_conn(store) as con:
         con.execute(
             f"INSERT OR REPLACE INTO {POLICY_TABLE} VALUES (1,?,?,?,?,?)",
             [merged["max_cost_zero_lock"], merged["per_run_cap_usd"], merged["daily_workspace_cap_usd"], merged["cache_ttl_days"], _now().isoformat()],
@@ -82,7 +92,7 @@ def update_policy(store: Any, patch: dict[str, Any]) -> dict[str, Any]:
 
 def save_ledger_entry(store: Any, entry: dict[str, Any]) -> None:
     ensure_data_hub_tables(store)
-    with DB_WRITE_LOCK, store._conn() as con:
+    with DB_WRITE_LOCK, _hub_conn(store) as con:
         con.execute(
             f"INSERT INTO {LEDGER_TABLE} VALUES (?,?,?,?,?,?,?,?,?,?)",
             [
@@ -99,7 +109,7 @@ def pool_usage(store: Any, pool_key: str) -> dict[str, int]:
     """Shared-pool counters (B1 semantics): rolling 1h + UTC-day for the pool, plus the sft_global 300/d pool."""
     ensure_data_hub_tables(store)
     statuses = ("COMPLETED",)
-    with store._conn() as con:
+    with _hub_conn(store) as con:
         hourly = con.execute(
             f"SELECT COUNT(*) FROM {LEDGER_TABLE} WHERE pool_key=? AND status IN ('COMPLETED') AND ts>=?",
             [pool_key, _since_iso(1)],
@@ -118,7 +128,7 @@ def pool_usage(store: Any, pool_key: str) -> dict[str, int]:
 
 def spend_today_usd(store: Any) -> float:
     ensure_data_hub_tables(store)
-    with store._conn() as con:
+    with _hub_conn(store) as con:
         val = con.execute(
             f"SELECT COALESCE(SUM(cost_usd),0) FROM {LEDGER_TABLE} WHERE ts>=? AND status='COMPLETED'", [_since_iso(24)]
         ).fetchone()[0]
@@ -127,7 +137,7 @@ def spend_today_usd(store: Any) -> float:
 
 def cost_summary(store: Any, hours: int = 24) -> dict[str, Any]:
     ensure_data_hub_tables(store)
-    with store._conn() as con:
+    with _hub_conn(store) as con:
         total = con.execute(f"SELECT COALESCE(SUM(cost_usd),0), COUNT(*) FROM {LEDGER_TABLE} WHERE ts>=?", [_since_iso(hours)]).fetchone()
         hits = con.execute(f"SELECT COUNT(*) FROM {LEDGER_TABLE} WHERE status='CACHE_HIT' AND ts>=?", [_since_iso(hours)]).fetchone()[0]
         recent = con.execute(
@@ -157,7 +167,7 @@ def cache_put(store: Any, cache_key: str, markdown_text: str, connector_id: str,
     path.write_text(payload, encoding="utf-8")
     now = _now()
     expires = now + dt.timedelta(days=max(1, int(ttl_days)))
-    with DB_WRITE_LOCK, store._conn() as con:
+    with DB_WRITE_LOCK, _hub_conn(store) as con:
         con.execute(
             f"INSERT OR REPLACE INTO {CACHE_TABLE} VALUES (?,?,?,?,?,?)",
             [digest, connector_id, now.isoformat(), expires.isoformat(), str(path), len(payload.encode("utf-8"))],
@@ -168,7 +178,7 @@ def cache_put(store: Any, cache_key: str, markdown_text: str, connector_id: str,
 def cache_get(store: Any, cache_key: str) -> dict[str, Any] | None:
     ensure_data_hub_tables(store)
     digest = hashlib.sha256((cache_key or "").encode("utf-8")).hexdigest()
-    with store._conn() as con:
+    with _hub_conn(store) as con:
         row = con.execute(f"SELECT connector_id,created_at,expires_at,md_path,byte_size FROM {CACHE_TABLE} WHERE cache_key=?", [digest]).fetchone()
     if not row:
         return None
@@ -186,7 +196,7 @@ def cache_get(store: Any, cache_key: str) -> dict[str, Any] | None:
 def purge_expired_raw_cache(store: Any, ttl_days: int = 7) -> int:
     ensure_data_hub_tables(store)
     cutoff = (_now() - dt.timedelta(days=max(1, int(ttl_days)))).isoformat()
-    with DB_WRITE_LOCK, store._conn() as con:
+    with DB_WRITE_LOCK, _hub_conn(store) as con:
         rows = con.execute(f"SELECT cache_key,md_path FROM {CACHE_TABLE} WHERE created_at<?", [cutoff]).fetchall()
         for _key, md_path in rows:
             try:

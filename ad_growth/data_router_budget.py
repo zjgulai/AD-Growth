@@ -33,7 +33,7 @@ def validated_execution_inputs(max_cost_usd: Any, planned_calls: Any) -> tuple[f
 
 
 def _workspace_key(store: Any) -> str:
-    return str(getattr(store, "db_path", "") or id(store))
+    return str(getattr(store, "root_db_path", None) or getattr(store, "db_path", "") or id(store))
 
 
 def reserve_paid_daily_budget(store: Any, amount_usd: float, daily_cap_usd: float) -> str | None:

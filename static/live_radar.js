@@ -74,7 +74,7 @@ function renderRadarWinnerLists() {
   const winners = latestEntryCRadar?.winners || [];
   const losers = latestEntryCRadar?.losers || [];
   document.getElementById("radar-winners-box").innerHTML = winners.length ? `<div class="radar-list">${winners.slice(0, 6).map(ad => `
-    <div class="radar-row"><div class="radar-row-title"><span>${escapeHtml(ad.brand)} · ${escapeHtml(ad.ad_id)}</span><span class="pill ok">${escapeHtml(ad.days_active)}d</span></div><div class="radar-row-copy">${escapeHtml(ad.headline)}<br>${escapeHtml(ad.classification_16d?.pain_point_cluster || ad.classification_16d?.pain_cluster || "unclassified")} · message match ${escapeHtml(ad.landing_page_audit?.message_match || "unknown")}</div></div>`).join("")}</div>` : radarEmpty("没有常青赢家进入 Stage 2。");
+    <div class="radar-row"><div class="radar-row-title"><span>${escapeHtml(ad.brand)} · ${escapeHtml(ad.ad_id)}</span><span class="pill ok">${escapeHtml(ad.days_active)}d</span></div><div class="radar-row-copy">${escapeHtml(ad.headline)}<br>${escapeHtml(ad.classification_16d?.pain_point_cluster || ad.classification_16d?.pain_cluster || "unclassified")} · 信息一致度 ${escapeHtml(humanizeCode(ad.landing_page_audit?.message_match || "UNKNOWN"))}</div></div>`).join("")}</div>` : radarEmpty("没有常青赢家进入 Stage 2。");
   document.getElementById("radar-losers-box").innerHTML = losers.length ? `<div class="radar-list">${losers.slice(0, 6).map(ad => `
     <div class="radar-row"><div class="radar-row-title"><span>${escapeHtml(ad.brand)} · ${escapeHtml(ad.ad_id)}</span><span class="pill warn">SKIPPED</span></div><div class="radar-row-copy">${escapeHtml(ad.headline)}<br>${escapeHtml(ad.reason)} · ${escapeHtml(ad.days_active)}d 即停，未烧多模态深拆算力</div></div>`).join("")}</div>` : radarEmpty("没有短命废片。");
 }
@@ -100,6 +100,7 @@ async function runEntryCScanUI() {
     renderRadarResult(result);
     showToast("Entry-C 两级漏斗扫描完成");
   } catch (err) {
+    if (err && err.name === "AbortError") { status.textContent = "已取消本次扫描"; status.className = "pill"; showToast("已取消 Entry-C 扫描"); return; }
     status.textContent = `ERROR · ${radarErrorMessage(err).slice(0, 72)}`;
     status.className = "pill err";
     showToast(`雷达扫描失败：${radarErrorMessage(err)}`);
@@ -140,7 +141,7 @@ function openRadarProductionPackDrawer() {
     ...(pack.cuts || []).map(cut => `### ${cut.cut_id} · ${cut.duration_sec}s\nHook: ${cut.hook_en}\nTimeline: ${JSON.stringify(cut.timeline || cut.beats || {}, null, 2)}\nCompliance: ${cut.compliance_audit?.verdict || cut.compliance_verdict?.verdict || cut.compliance?.verdict || "not blocked"}`),
   ].join("\n\n");
   openDrawer("一次布景 · 三时长六版位拍摄单", `${pack.sku_code} · ${pack.market} · 反商标贬损安全`, [
-    ["三切条合规", pack.all_cuts_compliance_not_blocked ? "均未触发 BLOCKED_VETO" : "需人工复核"],
+    ["三切条合规", pack.all_cuts_compliance_not_blocked ? "均未触发红线否决" : "需人工复核"],
     ["Hook 约束", "英文 ≤12 词 · 利益点 ≤2"],
     ["信任锚点", pack.trust_anchor?.anchor_type || pack.trust_anchor?.market_anchor || "NA/EU 分轨"],
   ], lines, true);
@@ -238,7 +239,7 @@ function openVocPackDrawer(idx) {
   openDrawer(`${pack.competitor} 差评 VoC 反击包`, `${pack.failure_cluster} · ${pack.selected_sku} · ${pack.market}`, [
     ["库存改派", pack.inventory_rerouted ? `${pack.primary_sku} → ${pack.selected_sku}` : "未触发"],
     ["测试槽位", pack.recommended_testing_slot?.slot_id || "T20"],
-    ["合规", pack.compliance?.all_cuts_not_blocked ? "未触发 BLOCKED_VETO" : "需要人工复核"],
+    ["合规", pack.compliance?.all_cuts_not_blocked ? "未触发红线否决" : "需要人工复核"],
   ], lines, true);
 }
 

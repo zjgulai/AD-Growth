@@ -44,6 +44,9 @@ def _now() -> str:
 
 
 def _db_path(store_or_db_path: Any) -> str:
+    root_path = getattr(store_or_db_path, "root_db_path", None)
+    if root_path:
+        return str(root_path)
     if hasattr(store_or_db_path, "db_path"):
         return str(store_or_db_path.db_path)
     if store_or_db_path:
@@ -52,6 +55,11 @@ def _db_path(store_or_db_path: Any) -> str:
 
 
 def _connect(store_or_db_path: Any) -> duckdb.DuckDBPyConnection:
+    root_path = getattr(store_or_db_path, "root_db_path", None)
+    if root_path:
+        path = Path(str(root_path))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return duckdb.connect(str(path))
     if hasattr(store_or_db_path, "_conn"):
         return store_or_db_path._conn()
     path = Path(_db_path(store_or_db_path))

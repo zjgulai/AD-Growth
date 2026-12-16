@@ -7,8 +7,8 @@ JS = (ROOT / "static" / "warroom.js").read_text(encoding="utf-8")
 
 
 def test_v38_gallery_ui_remains_split_and_under_file_budget():
-    assert '<link rel="stylesheet" href="/static/warroom.css"' in HTML
-    assert '<script src="/static/warroom.js"></script>' in HTML
+    assert '<link rel="stylesheet" href="/static/warroom.css?v=4.8.1"' in HTML
+    assert '<script src="/static/warroom.js?v=4.8.1"></script>' in HTML
     assert "<style>" not in HTML
     assert len(HTML.splitlines()) < 1000
     assert len(CSS.splitlines()) < 1000
