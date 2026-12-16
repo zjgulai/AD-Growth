@@ -1,10 +1,10 @@
-"""EMG-MCP v1.0 catalog: 55 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
+"""EMG-MCP v1.0 catalog: 58 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
 from __future__ import annotations
 
 import json
 from typing import Any
 
-PROTOCOL_VERSION = "4.8.1-craft"
+PROTOCOL_VERSION = "4.9.0-live-autopilot"
 MCP_SERVER_NAME = "Momcozy-AD-Growth"
 MCP_SERVER_VERSION = PROTOCOL_VERSION
 MCP_PROTOCOL_VERSION = "2025-03-26"
@@ -27,6 +27,9 @@ HEAVY_ASYNC_TOOLS = {
     "mine_competitor_negative_reviews_to_counter_pack",
     "scan_offsite_brand_bidding_violations",
     "analyze_competitor_affiliate_landscape",
+    "exa_discover_competitor_affiliates_and_gaps",
+    "monid_live_brand_bidding_serp_sweep",
+    "tikhub_harvest_youtube_and_creator_signals",
 }
 
 TOOLSETS: dict[str, dict[str, Any]] = {
@@ -75,6 +78,9 @@ TOOL_METADATA: dict[str, dict[str, Any]] = {
     "build_one_shoot_three_cuts_production_pack": _m("creative_compliance", "guest", "生成一拍三剪制作单", True, False, True, False),
     "analyze_amazon_search_terms_csv": _m("omnichannel", "operator", "分析 Amazon 搜索词报告", False, True, False, False),
     "analyze_competitor_affiliate_landscape": _m("omnichannel", "operator", "分析竞对联盟布局与异动", False, False, True, True),
+    "exa_discover_competitor_affiliates_and_gaps": _m("omnichannel", "operator", "Exa 语义搜索竞对联盟与外链缺口", False, False, True, True),
+    "monid_live_brand_bidding_serp_sweep": _m("causal_defense", "operator", "Monid 付费 SERP 品牌词竞价抓捕", False, False, True, True),
+    "tikhub_harvest_youtube_and_creator_signals": _m("omnichannel", "operator", "TikHub YouTube 简介与达人指标核验", True, False, True, True),
     "plan_momcozy_affiliate_poaching_counter_offer": _m("omnichannel", "guest", "规划联盟挖角安全反报价", True, False, True, False),
     "evaluate_creator_affiliate_detox_csv": _m("omnichannel", "operator", "评估达人 NetCVR 排毒", False, True, False, False),
     "generate_compliant_influencer_brief": _m("omnichannel", "guest", "生成合规达人 Brief", True, False, True, False),

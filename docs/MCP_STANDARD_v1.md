@@ -23,7 +23,7 @@ Product identity:
   "product_slug": "ad_growth",
   "display_name": "AD-Growth 双脑增长与数据枢纽",
   "server_name": "Momcozy-AD-Growth",
-  "version": "4.8.1-craft",
+  "version": "4.9.0-live-autopilot",
   "mcp_protocol_version": "2025-03-26"
 }
 ```
@@ -57,21 +57,21 @@ Implemented methods:
 
 Notifications without `id` return HTTP 202. `initialize` returns capabilities for tools, resources, and prompts and emits `Mcp-Session-Id`. `GET /mcp` returns an SSE keepalive stream when the client sends `Accept: text/event-stream`; ordinary GET requests return a compact discovery document. `DELETE /mcp` closes the logical session.
 
-Toolset selection can be supplied by `?toolsets=core,meta_ops` or `X-MCP-Toolsets: core,meta_ops`. When omitted, all 55 tools subject to role visibility are returned. When present, the response is the selected union plus the always-visible core tools.
+Toolset selection can be supplied by `?toolsets=core,meta_ops` or `X-MCP-Toolsets: core,meta_ops`. When omitted, all 58 tools subject to role visibility are returned. When present, the response is the selected union plus the always-visible core tools.
 
 ## 4. Tool count and toolsets
 
-The registry contains exactly 55 tools: the v4.7 51-tool catalog plus four Brand Guard / Competitor Aff intelligence tools.
+The registry contains exactly 58 tools: the v4.7 51-tool catalog plus four Brand Guard / Competitor Aff intelligence tools and three v4.9 live autopilot tools.
 
 | Toolset | Count | Purpose |
 |---|---:|---|
 | `core` | 10 | discovery, async jobs, runtime read models, L0 reconciliation status |
 | `meta_ops` | 10 | Meta operating loop |
 | `creative_compliance` | 9 | creative intelligence and compliance |
-| `omnichannel` | 7 | Amazon, creators, SKU health |
-| `causal_defense` | 6 | causal incrementality and executive snapshot |
+| `omnichannel` | 9 | Amazon, creators, SKU health, Exa/TikHub live autopilot |
+| `causal_defense` | 7 | causal incrementality, executive snapshot, Monid live SERP |
 | `data_hub_admin` | 13 | data router, radar, admin writes, AD-Agent bridge |
-| **Total** | **55** |  |
+| **Total** | **58** |  |
 
 Always-visible tools in explicit bundles:
 
@@ -99,7 +99,7 @@ v4.8 adds two dynamic rules. `uncloak_and_attribute_suspicious_ad_url` is guest-
 
 ## 6. MCP token vault
 
-Operational MCP tokens are independent from the eight external provider keys. They are stored in the dedicated DuckDB table `mcp_role_tokens` with the same `enc:v1:<nonce>:<ciphertext>:<hmac>` envelope as the provider credential vault. Runtime priority is `web_vault > env > empty`.
+Operational MCP tokens are independent from the nine external provider keys. They are stored in the dedicated DuckDB table `mcp_role_tokens` with the same `enc:v1:<nonce>:<ciphertext>:<hmac>` envelope as the provider credential vault. Runtime priority is `web_vault > env > empty`.
 
 `/api/v4/mcp-tokens` is admin-only. Admin may save or rotate role tokens and can see at most a masked preview. Operator and guest receive 403 and never receive plaintext or mask material.
 
@@ -220,7 +220,7 @@ A deployment is EMG-MCP v1.0 compliant only when all eight dimensions pass:
 |---|---|
 | 1. Identity and domain isolation | canonical URL, product slug, display name, and AD-Agent separation are consistent everywhere |
 | 2. Transport interoperability | remote HTTP, zero-DuckDB stdio proxy, and local offline stdio all complete `initialize` and `tools/list` |
-| 3. Catalog exactness | exactly 55 tools, six toolsets, complete input schemas, annotations, resources, and prompts |
+| 3. Catalog exactness | exactly 58 tools, six toolsets, complete input schemas, annotations, resources, and prompts |
 | 4. Least privilege | guest/operator/admin visibility and dynamic CSV mutation elevation match the RBAC matrix |
 | 5. Secret custody | encrypted token vault, query-token rejection, no plaintext or masked secret in any MCP surface |
 | 6. Async resilience | bounded sync handoff, owner-role isolation, cancellation, TTL, and four-job capacity all pass contract tests |

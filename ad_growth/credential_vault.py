@@ -28,9 +28,10 @@ def _spec(name: str, tier: str, priority: int, free_benefit: str, apply_url: str
 
 
 PROVIDER_KEY_SPECS: dict[str, dict[str, Any]] = {
-    "MONID_API_KEY": _spec("Monid.ai (Agent 工具聚合网关)", "Tier 0 必配免费层", 0, "注册送 $1 + Simple Free Tools 每日 200 次 $0 抓 YouTube 字幕/评论、Reddit、TikTok", "https://monid.ai", ("api.monid.ai", "mcp.monid.ai"), "https://api.monid.ai/v1/auth/whoami", "bearer"),
+    "MONID_API_KEY": _spec("Monid.ai (Agent 工具聚合网关)", "Tier 0 必配免费层", 0, "注册送 $1 + Simple Free Tools 每日 200 次 $0 抓 YouTube 字幕/评论、Reddit、TikTok", "https://monid.ai", ("api.monid.ai", "mcp.monid.ai"), "https://api.monid.ai/v1/runs?limit=1", "bearer"),
     "SCRAPECREATORS_API_KEY": _spec("ScrapeCreators (Meta/社媒广告库直连)", "Tier 1 按次主力", 1, "约 $0.00188/次，驱动 Entry-C Meta 两级漏斗；注册通常含测试 credits", "https://scrapecreators.com", ("api.scrapecreators.com",), "https://api.scrapecreators.com/v1/account/credit-balance", "x-api-key"),
-    "TIKHUB_API_KEY": _spec("TikHub (TikTok 广告/达人按量直连)", "Tier 1 按次主力", 2, "约 $0.0015/次，驱动 Entry-C TikTok 雷达与社媒备选路由", "https://tikhub.io", ("api.tikhub.io",), "https://api.tikhub.io/api/v1/tikhub/user/get_user_info", "bearer"),
+    "TIKHUB_API_KEY": _spec("TikHub (TikTok 广告/达人按量直连)", "Tier 1 按次主力", 2, "约 $0.0015/次，驱动 Entry-C TikTok 雷达、YouTube 简介扒链与达人公开指标核验", "https://tikhub.io", ("api.tikhub.io",), "https://api.tikhub.io/api/v1/tikhub/user/get_user_info", "bearer"),
+    "EXA_API_KEY": _spec("Exa.ai (语义搜索与外链雷达)", "Tier 2 按需选配", 8, "语义搜索与 highlights/外链抓取，按响应 costDollars 计费", "https://exa.ai", ("api.exa.ai", "mcp.exa.ai"), "https://api.exa.ai/search", "x-api-key"),
     "APIFY_API_TOKEN": _spec("Apify Actors (Entry-B 深度抓取)", "Tier 2 候选兜底", 3, "Entry-B 深度抓取兜底；按实际 Actor 用量计费", "https://console.apify.com", ("api.apify.com",), "https://api.apify.com/v2/users/me", "bearer"),
     "FIRECRAWL_API_KEY": _spec("Firecrawl (动态反爬落地页转 Markdown)", "Tier 2 按需选配", 4, "动态反爬落地页转 Markdown；按 credits 用量计费", "https://www.firecrawl.dev", ("api.firecrawl.dev",), "https://api.firecrawl.dev/v2/team/credit-usage", "bearer"),
     "DATAFORSEO_API_KEY": _spec("DataForSEO (Amazon 评论/SERP 按次接口)", "Tier 2 按需选配", 5, "Amazon 评论/SERP 按次接口；密钥格式必须为 login:password", "https://dataforseo.com", ("api.dataforseo.com",), "https://api.dataforseo.com/v3/appendix/user_data", "basic-colon"),
@@ -271,8 +272,9 @@ def _record_verification(store_or_db_path: Any, key_name: str, status: str, deta
         con.execute(f"INSERT INTO {TABLE_NAME} VALUES (?,?,?,?,?,?,?,?)", [key_name, old["secret_ciphertext"], old["masked_preview"], old["updated_at"], old["updated_by"], status, _now(), detail[:240]])
 
 
-async def verify_provider_key(store_or_db_path: Any, key_name: str, *, fetcher: FetchFn = safe_fetch_bytes) -> dict[str, Any]:
+async def verify_provider_key(store_or_db_path: Any, key_name: str, *, fetcher: FetchFn | None = None, allow_paid_probe: bool = False) -> dict[str, Any]:
     """Verify against the hard-pinned official read-only account endpoint; never raises for network failure."""
+    fetcher = fetcher or safe_fetch_bytes
     if key_name not in PROVIDER_KEY_SPECS:
         raise ValueError(f"unknown provider key: {key_name}")
     secret = resolve_secret(store_or_db_path, key_name)
@@ -283,6 +285,9 @@ async def verify_provider_key(store_or_db_path: Any, key_name: str, *, fetcher: 
         result = {"key_name": key_name, "status": format_error, "ok": False, "http_status": 0, "source": credential_source(store_or_db_path, key_name)}
         _record_verification(store_or_db_path, key_name, result["status"], "deterministic format check failed")
         return result
+    if key_name == "EXA_API_KEY":
+        from ad_growth.exa_verify import verify_exa_key
+        return await verify_exa_key(store_or_db_path, secret, fetcher=fetcher, allow_paid_probe=allow_paid_probe)
     try:
         url, headers = _verify_request(key_name, secret)
         body, _ = await fetcher(url, headers=headers, timeout_sec=6.0, max_bytes=256 * 1024, max_redirects=0)

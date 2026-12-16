@@ -17,25 +17,27 @@ from ad_growth import data_catalog as catalog
 from ad_growth import data_hub_store as hub
 from ad_growth.credential_vault import resolve_secret
 from ad_growth.live_radar import _REPLAY_ADS, _target_is_forbidden
-from ad_growth.data_router_budget import release_paid_daily_budget, reserve_paid_daily_budget, validated_execution_inputs
+from ad_growth.data_router_budget import paid_wallet_allowed, release_paid_daily_budget, reserve_paid_daily_budget, validated_execution_inputs
 from ad_growth.data_router_voc import _REPLAY_SOCIAL_VOC, ingest_free_youtube_reddit_to_voc_pack, normalize_social_voc_rows
 from ad_growth.provider_clients import (
     MonidRunError, fetch_dataforseo_amazon_reviews, fetch_dataforseo_serp, fetch_firecrawl_markdown,
     fetch_litescrape_google_paid_ads, fetch_litescrape_google_search, fetch_litescrape_shopify_products,
     monid_key_configured, monid_run_and_wait,
 )
+from ad_growth.workspace_slots import current_slot
+
+SCOPED_PAID_CONNECTORS = {"monid_paid_google_serp", "exa_semantic_search", "exa_contents_extract", "tikhub_youtube_desc_harvester"}
 
 SFT_POOL_HOURLY_CAP = 50
 SFT_POOL_DAILY_CAP = 200
 SFT_GLOBAL_DAILY_CAP = 300
-
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
 def discover_connectors(store: Any, scenario: str = "all", tier: str = "all") -> dict[str, Any]:
     """Stage-1 catalog listing. Always $0: pure metadata plus live quota/config state."""
-    connectors = catalog.list_connectors(scenario=scenario, tier=tier)
+    connectors = catalog.list_connectors(scenario=scenario, tier=tier, store=store)
     policy = hub.get_policy(store)
     usage = hub.pool_usage(store, "sft_social")
     return {
@@ -90,7 +92,7 @@ def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20
     else:
         verdict = "ALLOW_WITHIN_CAP"
     return {
-        "connector_id": connector_id, "connector": {**conn, "is_configured": catalog.connector_is_configured(conn), "config_source": catalog.connector_config_source(conn)},
+        "connector_id": connector_id, "connector": {**conn, "is_configured": catalog.connector_is_configured(conn, store), "config_source": catalog.connector_config_source(conn, store)},
         "planned_calls": planned_calls, "planned_calls_per_country": per_country_calls,
         "expected_results_per_call": expected_results_per_call,
         "eu_countries": countries, "eu_country_fanout_multiplier": fanout,
@@ -128,7 +130,7 @@ def _waterfall_candidates(scenario: str, explicit_connector_id: str = "") -> lis
     return sorted(conns, key=lambda c: (c["recommended_waterfall_rank"], c["base_cost_usd"] or c["per_result_cost_usd"] or 0.0))
 
 
-async def _execute_connector(conn: dict[str, Any], target_query: str, market: str, planned_calls: int, serp_result_type: str = "mixed") -> dict[str, Any]:
+async def _execute_connector(conn: dict[str, Any], target_query: str, market: str, planned_calls: int, serp_result_type: str = "mixed", store: Any = None) -> dict[str, Any]:
     """Dispatch to the hoisted/shared clients only. Returns {rows, markdown, calls, cost_usd}."""
     started = time.monotonic()
     direct: dict[str, Any] | None = None
@@ -143,6 +145,11 @@ async def _execute_connector(conn: dict[str, Any], target_query: str, market: st
         direct = await fetch_dataforseo_serp(target_query, market, serp_result_type=serp_result_type)
     elif conn["connector_id"] == "dataforseo_amazon":
         direct = await fetch_dataforseo_amazon_reviews(target_query, market)
+    elif conn["connector_id"] in SCOPED_PAID_CONNECTORS:
+        from ad_growth.live_autopilot_service import execute_extra_connector
+        extra = await execute_extra_connector(conn["connector_id"], target_query, market, serp_result_type=serp_result_type, store=store)
+        if extra is not None:
+            return {**extra, "latency_ms": int((time.monotonic() - started) * 1000)}
     if direct is not None:
         return {**direct, "latency_ms": int((time.monotonic() - started) * 1000)}
     if conn["access_path"] == "monid_gateway" and conn["monid_provider"] and monid_key_configured() and not (conn["connector_id"] == "litescrape_serp" and serp_result_type == "paid"):
@@ -189,14 +196,30 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
     policy = hub.get_policy(store)
     purged = hub.purge_expired_raw_cache(store, ttl_days=policy["cache_ttl_days"])
     base_cache_key = hub.cache_key_for(scenario, target_query, market)
-    cache_key = base_cache_key if serp_result_type == "mixed" else f"{base_cache_key}:{serp_result_type}"
+    slot = current_slot()
+    if connector_id and connector_id in SCOPED_PAID_CONNECTORS:
+        cache_key = hub.scoped_cache_key(scenario, target_query, market, slot=slot, connector_id=connector_id, params={"serp_result_type": serp_result_type})
+    else:
+        cache_key = base_cache_key if serp_result_type == "mixed" else f"{base_cache_key}:{serp_result_type}"
     caller_cap = 0.0 if policy["max_cost_zero_lock"] else requested_max_cost
     hard_zero = caller_cap <= 0.0
+    paid_allowed = paid_wallet_allowed(store)
 
+    if connector_id in SCOPED_PAID_CONNECTORS and (policy["max_cost_zero_lock"] or not paid_allowed):
+        return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_MAX_COST_ZERO_LOCK" if policy["max_cost_zero_lock"] else "BLOCKED_MONID_PAID_WALLET_DISABLED", "charged_data_api_cost_usd": 0.0, "blocker": "付费实时引擎被零锁或充值钱包开关拦截", "waterfall_trace": [], "generated_at": _now_iso()}
     cached = None if force_refresh else hub.cache_get(store, cache_key)
-    if cached and not cached["expired"] and cached["markdown"]:
-        hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": cached["connector_id"], "status": "CACHE_HIT", "billing_type": "CACHE", "cost_usd": 0.0, "pool_key": ""})
-        return {"run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market, "status": "COMPLETED", "cache_hit": True, "charged_data_api_cost_usd": 0.0, "provider_mode": "cache", "markdown": cached["markdown"], "rows_count": 0, "waterfall_trace": [{"step": 0, "event": "cache_hit", "cache_key": cached["cache_key"]}], "cost_receipt": {"data_api_cost_usd": 0.0, "cache_hit": True}, "generated_at": _now_iso()}
+    if cached and not cached["expired"] and (cached.get("markdown") or (cached.get("metadata") or {}).get("rows")):
+        raw_meta = cached.get("metadata")
+        meta = raw_meta if isinstance(raw_meta, dict) else {}
+        cached_rows = meta.get("rows") if isinstance(meta.get("rows"), list) else []
+        hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": str(cached.get("connector_id") or ""), "status": "CACHE_HIT", "billing_type": "CACHE", "cost_usd": 0.0, "pool_key": ""})
+        return {
+            "run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market, "status": "COMPLETED",
+            "cache_hit": True, "charged_data_api_cost_usd": 0.0, "provider_mode": str(meta.get("provider_mode") or "cache"),
+            "connector_used": str(cached.get("connector_id") or ""), "markdown": str(cached.get("markdown") or ""), "rows": cached_rows[:50], "rows_count": len(cached_rows),
+            "source_evidence": meta.get("source_evidence"), "waterfall_trace": [{"step": 0, "event": "cache_hit", "cache_key": str(cached.get("cache_key") or "")}],
+            "cost_receipt": {"data_api_cost_usd": 0.0, "calls": 0, "cache_hit": True}, "generated_at": _now_iso(),
+        }
 
     if connector_id:
         explicit = catalog.get_connector(connector_id)
@@ -213,7 +236,7 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
     for conn in candidates:
         step += 1
         est = catalog.estimate_data_api_cost(conn, planned_calls)
-        configured = catalog.connector_is_configured(conn)
+        configured = catalog.connector_is_configured(conn, store)
         reservation_token = ""
         if conn["tier"] == "free_zero":
             if conn["quota_pool_key"] and _pool_exhausted(store, conn):
@@ -224,6 +247,10 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
                 trace.append({"step": step, "connector_id": conn["connector_id"], "event": "key_missing_skip"})
                 continue
         else:
+            if conn["connector_id"] in SCOPED_PAID_CONNECTORS and policy["max_cost_zero_lock"]:
+                return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_MAX_COST_ZERO_LOCK", "charged_data_api_cost_usd": 0.0, "blocker": "maxCost=0 硬锁已开启;付费实时引擎被拦截", "waterfall_trace": trace, "generated_at": _now_iso()}
+            if conn["connector_id"] in SCOPED_PAID_CONNECTORS and not paid_allowed:
+                return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_MONID_PAID_WALLET_DISABLED", "charged_data_api_cost_usd": 0.0, "blocker": "充值余额付费池开关未开启;请在数据源策略中开启 allow_monid_paid_wallet 并关闭 maxCost 锁", "waterfall_trace": trace, "generated_at": _now_iso()}
             if hard_zero:
                 trace.append({"step": step, "connector_id": conn["connector_id"], "event": "max_cost_zero_skip_paid"})
                 continue
@@ -238,25 +265,20 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
             if reservation_token is None:
                 return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_BUDGET_CAP", "charged_data_api_cost_usd": 0.0, "blocker": "daily_workspace_cap_usd would be exceeded", "waterfall_trace": trace, "generated_at": _now_iso()}
         try:
-            outcome = await _execute_connector(conn, target_query, market, planned_calls, serp_result_type=serp_result_type)
-        except MonidRunError as exc:
+            try: outcome = await _execute_connector(conn, target_query, market, planned_calls, serp_result_type=serp_result_type, store=store)
+            except TypeError as type_exc:
+                if "store" not in str(type_exc): raise
+                outcome = await _execute_connector(conn, target_query, market, planned_calls, serp_result_type=serp_result_type)
+        except BaseException as exc:
             release_paid_daily_budget(reservation_token)
-            trace.append({"step": step, "connector_id": conn["connector_id"], "event": f"upstream_{exc.status.lower()}_zero_charge"})
+            cancelled = not isinstance(exc, Exception)
+            hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": conn["connector_id"], "status": "CANCELLED" if cancelled else "FAILED", "billing_type": conn["pricing_model"], "cost_usd": float(getattr(exc, "cost_usd", 0.0) or 0.0), "waterfall_step": step})
+            if isinstance(exc, MonidRunError): event = f"upstream_{exc.status.lower()}_zero_charge"
+            elif isinstance(exc, ValueError) and ("404" in str(exc) or "not configured" in str(exc) or "not executable" in str(exc)): event = f"skip_{type(exc).__name__}"
+            else: event = f"error_{type(exc).__name__}"
+            trace.append({"step": step, "connector_id": conn["connector_id"], "event": event})
+            if cancelled: raise
             continue
-        except ValueError as exc:
-            release_paid_daily_budget(reservation_token)
-            if "404" in str(exc) or "not configured" in str(exc) or "not executable" in str(exc):
-                trace.append({"step": step, "connector_id": conn["connector_id"], "event": f"skip_{type(exc).__name__}"})
-                continue
-            trace.append({"step": step, "connector_id": conn["connector_id"], "event": f"error_{type(exc).__name__}"})
-            continue
-        except Exception as exc:
-            release_paid_daily_budget(reservation_token)
-            trace.append({"step": step, "connector_id": conn["connector_id"], "event": f"error_{type(exc).__name__}"})
-            continue
-        except BaseException:
-            release_paid_daily_budget(reservation_token)
-            raise
         if outcome.get("no_data"):
             release_paid_daily_budget(reservation_token)
             return {"run_id": run_id, "scenario": scenario, "status": "NO_DATA_TARGET_UNAVAILABLE", "charged_data_api_cost_usd": 0.0, "waterfall_trace": trace, "note": "目标私有/删除/无字幕;按契约不触发瀑布降级", "generated_at": _now_iso()}
@@ -272,21 +294,14 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
         cost_receipt_valid = raw_cost not in (None, "") and not isinstance(raw_cost, bool) and math.isfinite(cost) and cost >= 0.0
 
         def valid_nonnegative_number(value: Any) -> bool:
-            if value in (None, ""):
-                return True
-            if isinstance(value, bool):
-                return False
-            try:
-                numeric = float(value)
-            except (TypeError, ValueError, OverflowError):
-                return False
-            return math.isfinite(numeric) and numeric >= 0.0
+            if value in (None, ""): return True
+            if isinstance(value, bool): return False
+            try: numeric = float(value); return math.isfinite(numeric) and numeric >= 0.0
+            except (TypeError, ValueError, OverflowError): return False
 
         def nonnegative_int(value: Any) -> int:
-            try:
-                return max(0, int(float(value or 0.0)))
-            except (TypeError, ValueError, OverflowError):
-                return 0
+            try: return max(0, int(float(value or 0.0)))
+            except (TypeError, ValueError, OverflowError): return 0
 
         latency_valid = valid_nonnegative_number(outcome.get("latency_ms"))
         calls_valid = valid_nonnegative_number(outcome.get("calls"))
@@ -335,7 +350,7 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
                 "cost_receipt": {"data_api_cost_usd": cost, "calls": upstream_calls, "billing_type": conn["pricing_model"], "cache_hit": False, "max_cost_violation": True},
                 "decision_support_only": True, "generated_at": _now_iso(),
             }
-        cache_meta = hub.cache_put(store, cache_key, outcome.get("markdown") or "", conn["connector_id"], ttl_days=policy["cache_ttl_days"])
+        cache_meta = hub.cache_put(store, cache_key, outcome.get("markdown") or "", conn["connector_id"], ttl_days=policy["cache_ttl_days"], metadata={"rows": rows[:50], "provider_mode": outcome.get("mode"), "source_evidence": {"connector_id": conn["connector_id"], "provider": conn.get("provider"), "query": target_query}})
         return {
             "run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market, "status": "COMPLETED",
             "cache_hit": False, "charged_data_api_cost_usd": cost, "provider_mode": outcome.get("mode"),

@@ -1,14 +1,16 @@
 """Shared scan/sample/scan-result assembly for Brand Guard and Competitor Aff surfaces."""
 from __future__ import annotations
 
-import csv, hashlib, json, math, re, urllib.parse
+import csv, hashlib, json, math, os, re, urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ad_growth import data_hub_store as hub
 from ad_growth.brand_aff_store import AFF_TABLE, BRAND_TABLE, load_snapshot, save_snapshot
 from ad_growth.brand_bidding_guard import MAX_CSV_ROWS, MOMCOZY_KEYWORD_TIERS, build_enforcement_document, evaluate_brand_ad, parse_brand_serp_csv, uncloak_redirect_chain
 from ad_growth.competitor_affiliate_intel import COMPETITORS, analyze_competitor_touchpoints, parse_competitor_aff_csv
+from ad_growth.config import settings
 from ad_growth.credential_vault import resolve_secret
 from ad_growth.data_router import execute_routed_collection
 
@@ -16,7 +18,7 @@ MAX_INLINE_CSV_BYTES = 10 * 1024 * 1024
 BRAND_REQUIRED_COLUMNS = {"keyword", "market", "position", "ad_url", "display_url", "title", "description"}
 AFF_REQUIRED_COLUMNS = {"competitor", "market", "publisher_name", "publisher_domain_or_channel", "outbound_aff_url"}
 BRAND_MARKETS = {"US", "CA", "GB", "DE", "FR"}
-PROVIDER_COSTS = {"litescrape": 0.00015, "dataforseo": 0.0024, "auto": 0.00015}
+PROVIDER_COSTS = {"litescrape": 0.00015, "dataforseo": 0.0024, "auto": 0.00015, "monid": 0.00015}
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 BRAND_SAMPLE_CSV = DATA_DIR / "sample_momcozy_brand_serp_ads.csv"
 AFF_SAMPLE_CSV = DATA_DIR / "sample_competitor_aff_footprints.csv"
@@ -141,22 +143,50 @@ def brand_guard_trigger_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-def _provider_key_available(provider: str) -> bool:
+def _provider_key_available(provider: str, store: Any = None) -> bool:
     if provider == "litescrape":
-        return bool(resolve_secret(None, "LITESCRAPE_API_KEY"))
+        return bool(resolve_secret(store, "LITESCRAPE_API_KEY"))
     if provider == "dataforseo":
-        return bool(resolve_secret(None, "DATAFORSEO_API_KEY"))
-    return bool(resolve_secret(None, "LITESCRAPE_API_KEY") or resolve_secret(None, "DATAFORSEO_API_KEY"))
+        return bool(resolve_secret(store, "DATAFORSEO_API_KEY"))
+    if provider == "monid":
+        return bool(resolve_secret(store, "MONID_API_KEY"))
+    return bool(resolve_secret(store, "LITESCRAPE_API_KEY") or resolve_secret(store, "DATAFORSEO_API_KEY"))
 
 
-def _select_paid_serp_provider(provider: str) -> str:
-    """Choose only providers whose clients normalize paid placement evidence; never fall through to generic organic SERP rows."""
+def _provider_available(provider: str, store: Any = None) -> bool:
+    try:
+        return _provider_key_available(provider, store)
+    except TypeError:
+        return _provider_key_available(provider)
+
+
+def _monid_paid_wallet_ready(store: Any) -> bool:
+    """v4.9: Monid 0-Markup paid SERP is only eligible when wallet policy and budget allow."""
+    try:
+        from ad_growth.data_router_budget import paid_wallet_allowed
+        return bool(resolve_secret(store, "MONID_API_KEY")) and paid_wallet_allowed(store)
+    except Exception:
+        return False
+
+
+def _monid_serp_configured() -> bool:
+    provider = os.getenv("MONID_SERP_PROVIDER", "").strip() or str(getattr(settings, "monid_serp_provider", "") or "").strip()
+    endpoint = os.getenv("MONID_SERP_ENDPOINT", "").strip() or str(getattr(settings, "monid_serp_endpoint", "") or "").strip()
+    return bool(provider and endpoint)
+
+
+def _select_paid_serp_provider(provider: str, store: Any = None, total_cap: float = 0.0) -> str:
+    """Prefer configured direct paid SERP keys, then budget-allowed Monid; never fall through to organic SERP rows."""
     if provider in {"litescrape", "dataforseo"}:
-        return provider if _provider_key_available(provider) else ""
-    if _provider_key_available("litescrape"):
+        return provider if _provider_available(provider, store) else ""
+    if provider == "monid":
+        return "monid" if store is not None and _monid_paid_wallet_ready(store) and total_cap > 0.0 and _monid_serp_configured() else ""
+    if _provider_available("litescrape", store):
         return "litescrape"
-    if _provider_key_available("dataforseo"):
+    if _provider_available("dataforseo", store):
         return "dataforseo"
+    if store is not None and _monid_paid_wallet_ready(store) and total_cap > 0.0 and _monid_serp_configured():
+        return "monid"
     return ""
 
 
@@ -165,8 +195,8 @@ async def scan_brand_guard(store: Any, *, market: str = "US", keywords: str = ""
     if market not in BRAND_MARKETS:
         raise ValueError("Brand Guard market must be exactly one of US, CA, GB, DE, FR")
     provider = (provider or "auto").lower()
-    if provider not in {"auto", "litescrape", "dataforseo", "replay"}:
-        raise ValueError("provider must be auto, litescrape, dataforseo or replay")
+    if provider not in {"auto", "litescrape", "dataforseo", "monid", "replay"}:
+        raise ValueError("provider must be auto, litescrape, dataforseo, monid or replay")
     coverage = empty_paid_coverage()
     scan_errors: list[dict[str, Any]] = []
     trace: list[dict[str, Any]] = []
@@ -183,13 +213,33 @@ async def scan_brand_guard(store: Any, *, market: str = "US", keywords: str = ""
         if len(terms) > 30:
             raise ValueError("Brand Guard keywords safety cap is 30 per scan")
         total_cap = _validated_max_cost(max_cost_usd)
-        selected_provider = _select_paid_serp_provider(provider)
-        if provider == "replay" or total_cap <= 0.0 or not selected_provider:
+        selected_provider = _select_paid_serp_provider(provider, store=store, total_cap=total_cap)
+        if provider == "monid" and not selected_provider:
+            policy = hub.get_policy(store) if store is not None else {}
+            if policy.get("max_cost_zero_lock"):
+                blocked_status, error_status, reason = "BLOCKED_MAX_COST_ZERO_LOCK", "PAID_SERP_SKIPPED_MAX_COST_ZERO", "maxCost=$0 硬锁已开启，Monid 付费 SERP 被拦截"
+            elif not policy.get("allow_monid_paid_wallet"):
+                blocked_status, error_status, reason = "BLOCKED_MONID_PAID_WALLET_DISABLED", "BLOCKED_MONID_PAID_WALLET_DISABLED", "Monid 充值钱包开关未开启；请在数据源策略中开启"
+            elif not _provider_available("monid", store):
+                blocked_status, error_status, reason = "FAILED", "LIVE_PROVIDER_UNAVAILABLE_NO_PAID_SERP_KEY", "MONID_API_KEY 未配置"
+            elif not _monid_serp_configured():
+                blocked_status, error_status, reason = "BLOCKED_MONID_SERP_UNCONFIGURED", "BLOCKED_MONID_SERP_UNCONFIGURED", "请设置 MONID_SERP_PROVIDER 与 MONID_SERP_ENDPOINT 并通过 /v1/inspect 核验"
+            else:
+                blocked_status, error_status, reason = "BLOCKED_MAX_COST_CAP", "PAID_SERP_SKIPPED_MAX_COST_ZERO", "max_cost_usd 必须大于 0 才能调用 Monid 付费 SERP"
+            scan_errors.append({"status": error_status, "blocker": reason})
+            result = _brand_result([], mode="blocked_before_provider_call", market=market, source_filename=source_filename, scan_errors=scan_errors, cost_receipt=cost_receipt, waterfall_trace=[], coverage=coverage)
+            result["status"] = blocked_status
+            result["provider_mode"] = "live_monid_paid_serp"
+        elif provider == "replay" or total_cap <= 0.0 or not selected_provider:
             if provider != "replay" and total_cap <= 0.0:
                 scan_errors.append({"status": "PAID_SERP_SKIPPED_MAX_COST_ZERO", "blocker": "maxCost=0 hard lock: paid SERP collection skipped; deterministic replay evidence only"})
             elif provider != "replay" and not selected_provider:
                 scan_errors.append({"status": "LIVE_PROVIDER_UNAVAILABLE_NO_PAID_SERP_KEY", "blocker": "requested paid SERP provider key is not configured; deterministic replay evidence only"})
             result = _brand_result(sample_brand_serp_rows(), mode="deterministic_replay", market=market, source_filename=source_filename, scan_errors=scan_errors, cost_receipt=cost_receipt, waterfall_trace=[], coverage=coverage)
+            if provider == "auto" and total_cap > 0.0 and _provider_available("monid", store) and _monid_paid_wallet_ready(store) and not _monid_serp_configured():
+                scan_errors[:] = [{"status": "BLOCKED_MONID_SERP_UNCONFIGURED", "blocker": "请设置 MONID_SERP_PROVIDER 与 MONID_SERP_ENDPOINT 并通过 /v1/inspect 核验"}]
+                result = _brand_result([], mode="blocked_before_provider_call", market=market, source_filename=source_filename, scan_errors=scan_errors, cost_receipt=cost_receipt, waterfall_trace=[], coverage=coverage)
+                result["status"] = "BLOCKED_MONID_SERP_UNCONFIGURED"
         else:
             estimated = round(len(terms) * PROVIDER_COSTS[selected_provider], 6)
             cost_receipt["estimated_cost_usd"] = estimated
@@ -201,13 +251,13 @@ async def scan_brand_guard(store: Any, *, market: str = "US", keywords: str = ""
                 cache_hit_seen = False
                 live_completed = False
                 successful_paid_responses = 0
-                connector = {"litescrape": "litescrape_serp", "dataforseo": "dataforseo_serp"}[selected_provider]
+                connector = {"litescrape": "litescrape_serp", "dataforseo": "dataforseo_serp", "monid": "monid_paid_google_serp"}[selected_provider]
                 for term in terms:
                     remaining_cap = round(max(0.0, total_cap - float(cost_receipt["actual_cost_usd"])), 6)
                     if remaining_cap <= 0.0:
                         scan_errors.append({"keyword": term, "status": "BLOCKED_MAX_COST_CAP", "blocker": "cumulative scan budget exhausted"})
                         break
-                    outcome = await execute_routed_collection(store, "serp_seo_geo", term, market, max_cost_usd=remaining_cap, connector_id=connector, force_refresh=True, serp_result_type="paid")
+                    outcome = await execute_routed_collection(store, "serp_seo_geo", term, market, max_cost_usd=remaining_cap, connector_id=connector, force_refresh=(selected_provider != "monid"), serp_result_type="paid")
                     cache_hit_seen = cache_hit_seen or bool(outcome.get("cache_hit"))
                     trace.extend(outcome.get("waterfall_trace") or [])
                     cost_receipt["actual_cost_usd"] = round(cost_receipt["actual_cost_usd"] + float(outcome.get("charged_data_api_cost_usd") or 0.0), 6)
@@ -250,8 +300,10 @@ async def scan_brand_guard(store: Any, *, market: str = "US", keywords: str = ""
                             scan_errors.append({"keyword": row.get("keyword", ""), "status": "UNCLOAK_RUNTIME_ERROR", "blocker": type(exc).__name__})
                 result = _brand_result(collected, mode="live_provider" if live_completed else "deterministic_replay", market=market, source_filename=source_filename, scan_errors=scan_errors, cost_receipt=cost_receipt, waterfall_trace=trace, coverage=coverage, has_successful_coverage=successful_paid_responses > 0)
                 result["cache_hit"] = cache_hit_seen
+                result["provider_mode"] = "live_monid_paid_serp" if selected_provider == "monid" else f"{selected_provider}_paid_direct"
+                result["source_evidence"] = {"provider": selected_provider, "connector": connector, "market": market}
     result["normalization_warnings"] = csv_warnings + processing_warnings
-    if persist and result["status"] not in {"BLOCKED_MAX_COST_CAP", "FAILED"}:
+    if persist and result["status"] != "FAILED" and not str(result["status"]).startswith("BLOCKED"):
         save_snapshot(store, BRAND_TABLE, result, source_filename)
     return result
 
@@ -345,14 +397,38 @@ async def scan_competitor_aff(store: Any, *, market: str = "NA", max_cost_usd: f
         result = analyze_competitor_touchpoints(rows, market=market, data_source_mode="uploaded_csv", source_filename=source_filename or "inline_mcp_payload.csv")
     else:
         total_cap = _validated_max_cost(max_cost_usd)
-        if total_cap <= 0.0 and not refresh:
+        has_live_keys = bool(resolve_secret(store, "EXA_API_KEY") or resolve_secret(store, "TIKHUB_API_KEY"))
+        live_sweep = None
+        if total_cap > 0.0 and has_live_keys and store is not None:
+            from ad_growth.live_autopilot_service import execute_competitor_aff_live_sweep
+            live_sweep = await execute_competitor_aff_live_sweep(store, list(COMPETITORS), market, max_cost_usd=total_cap)
+            cost_receipt["estimated_cost_usd"] = round(float(live_sweep.get("estimated_cost_usd") or cost_receipt["estimated_cost_usd"] or 0.0), 6)
+            cost_receipt["actual_cost_usd"] = round(float(live_sweep.get("cost_usd") or 0.0), 6)
+            cost_receipt["calls"] = int(live_sweep.get("calls") or 0)
+            trace.append({"step": 1, "event": "competitor_aff_live_sweep", "sources": live_sweep.get("sources_used") or [], "cache_hit": bool(live_sweep.get("cache_hit"))})
+            scan_errors.extend(live_sweep.get("errors") or [])
+            cache_hit_seen = bool(live_sweep.get("cache_hit"))
+        if live_sweep is not None and live_sweep.get("status") != "COMPLETED":
+            blocked = str(live_sweep.get("status") or "FAILED")
+            result = analyze_competitor_touchpoints([], market=market, data_source_mode="blocked_before_provider_call", source_filename=source_filename)
+            result["status"] = blocked
+            if blocked.startswith("BLOCKED_") and not scan_errors:
+                scan_errors.append({"status": blocked, "blocker": "实时双引擎被策略或预算闸门阻断，未调用 Provider"})
+        elif live_sweep is not None and live_sweep.get("touchpoints"):
+            result = analyze_competitor_touchpoints(live_sweep["touchpoints"], market=market, data_source_mode="live_provider", source_filename=source_filename)
+            result["provider_mode"] = "live_provider"
+            result["source_evidence"] = {"sources": live_sweep.get("sources_used") or [], "cache_hit": bool(live_sweep.get("cache_hit"))}
+            coverage_errors = [e for e in scan_errors if e.get("status") != "LIVE_PROVIDER_UNAVAILABLE_NO_PAID_SERP_KEY"]
+            if coverage_errors:
+                result["status"] = "PARTIAL_SUCCESS"
+        elif total_cap <= 0.0 and not refresh:
             result = analyze_competitor_touchpoints(sample_competitor_aff_rows(), market=market, data_source_mode="deterministic_replay", source_filename=source_filename)
         else:
             rows: list[dict[str, Any]] = []
             live_provider_seen = False
             queries = _competitor_queries()
             serp_requested = bool(include_serp and total_cap > 0.0)
-            selected_serp_provider = _select_paid_serp_provider("auto") if serp_requested else ""
+            selected_serp_provider = _select_paid_serp_provider("auto", store=store, total_cap=total_cap) if serp_requested else ""
             estimated = round(len(queries) * len(markets) * PROVIDER_COSTS[selected_serp_provider], 6) if serp_requested and selected_serp_provider else 0.0
             cost_receipt["estimated_cost_usd"] = estimated
             if include_serp and total_cap <= 0.0:
@@ -383,7 +459,7 @@ async def scan_competitor_aff(store: Any, *, market: str = "NA", max_cost_usd: f
                         for item in outcome.get("rows") or []:
                             rows.append(_social_item_to_touchpoint(comp, markets[0], item))
                 if serp_requested and selected_serp_provider:
-                    serp_connector = {"litescrape": "litescrape_serp", "dataforseo": "dataforseo_serp"}[selected_serp_provider]
+                    serp_connector = {"litescrape": "litescrape_serp", "dataforseo": "dataforseo_serp", "monid": "monid_paid_google_serp"}[selected_serp_provider]
                     for scan_market in markets:
                         for comp, query in queries:
                             remaining_cap = round(max(0.0, total_cap - float(cost_receipt["actual_cost_usd"])), 6)
@@ -422,6 +498,6 @@ async def scan_competitor_aff(store: Any, *, market: str = "NA", max_cost_usd: f
     result["waterfall_trace"] = trace
     result["cache_hit"] = cache_hit_seen
     result["refresh_requested"] = bool(refresh)
-    if persist and result.get("status") not in {"BLOCKED_MAX_COST_CAP", "FAILED"}:
+    if persist and result.get("status") != "FAILED" and not str(result.get("status") or "").startswith("BLOCKED"):
         save_snapshot(store, AFF_TABLE, result, source_filename)
     return result

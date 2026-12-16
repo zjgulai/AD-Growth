@@ -5,7 +5,7 @@ module: ad-growth
 topic: technical-specification
 status: stable
 created: 2026-12-11
-updated: 2026-12-15
+updated: 2026-12-16
 owner: self
 source: human+ai
 ---
@@ -108,6 +108,18 @@ The engine must not generate claims that a product cures, prevents, or treats ma
 4. **Async job handoff**: seven heavy tools use a 45-second bounded sync window. Timeout returns `ACCEPTED_ASYNC_RUNNING` with a job ID while the shielded job continues in a registry-owned background loop. Guests can long-poll through read-only `get_mcp_job_status`; operators can cancel jobs.
 5. **Zero-lock stdio proxy**: `mcp_server.py --remote` delegates to `ad_growth/mcp_proxy.py` before importing local DuckDB dependencies. The proxy forwards newline JSON-RPC to remote `/mcp` and keeps stdout protocol-clean.
 6. **Discovery and documentation**: `/api/v4/mcp-manifest` and `/.well-known/mcp.json` publish the same zero-secret manifest. `/tools` includes host config generation, online handshake validation, and admin-only encrypted MCP token rotation. The formal protocol lives in `docs/MCP_STANDARD_v1.md`.
+
+## v4.9 Live Autopilot extension (Exa / Monid / TikHub)
+
+1. **Credential vault**: `PROVIDER_KEY_SPECS` grows from 8 to exactly 9 keys by adding `EXA_API_KEY`, pinned to `api.exa.ai` and `mcp.exa.ai`. Secrets stay encrypted at rest as `enc:v1:`; admin listing shows only the last four characters while operator and guest receive no masked preview. Exa verification defaults to local format validation (`FORMAT_VALID_UNVERIFIED`, zero HTTP, zero cost). An explicit paid probe requires `max_cost_zero_lock=false`, `allow_monid_paid_wallet=true`, and available daily budget, posts a single `lite` query to the pinned `https://api.exa.ai/search` endpoint, and writes a cost ledger entry.
+2. **Policy and budget**: `data_hub_policy` adds boolean `allow_monid_paid_wallet` (default `false`) with an idempotent alter-table migration for existing DuckDB files. `max_cost_zero_lock` takes absolute precedence. Disabled wallet paths return `BLOCKED_MONID_PAID_WALLET_DISABLED`; enabled paths respect per-run and daily workspace caps. Paid reservations reject non-positive estimates; ledger entries for successful, failed, cancelled, and timed-out paid calls with positive cost remain counted in `spend_today_usd`.
+3. **Exa contract**: `exa_client.py` calls only `POST https://api.exa.ai/search` and `POST https://api.exa.ai/contents` with `x-api-key`, timeouts, `follow_redirects=False`, and response size limits. `auto` mode sends `contents.highlights=true` and `contents.extras.links=25`; `lite` sends highlights only. Results normalize title, URL, author, date, highlights, and outbound links; `costDollars.total` is preferred for cost receipting as an estimate.
+4. **Monid contract**: `monid_client.py` implements `/v1/inspect`, `/v1/run`, polling `/v1/runs/{runId}`, and `/v1/runs?limit=1`. Success requires lifecycle `COMPLETED`, a 2xx `providerResponse.httpStatus` when present, and non-empty `output`. Non-2xx upstream responses, non-completed runs, or empty output charge `$0.00`, skip caching, and raise a readable `UpstreamProviderError`. Cost uses `cost.value` or `billing.actualCost` scaled from micro-dollars.
+5. **TikHub contract**: `tikhub_client.py` uses `/api/v1/youtube/web/search_video` and `/api/v1/youtube/web_v2/get_video_info_v2` to extract description URLs and `CODE/PROMO/OFF` promo codes into existing affiliate fingerprints. TikTok creator checks use public profile/post endpoints to compute median plays and engagement rate on recent samples; they never claim completion rate or definitive authenticity.
+6. **Live orchestration and cache**: new paid connectors live outside `free_zero` and never bypass paid gates with a zero estimate. Scoped cache keys include scenario, query, market, active workspace slot, connector/provider, and request parameters; cache entries persist rows plus provider/source metadata. Cache hits return stored rows and source evidence at `$0.00` without HTTP. Business snapshots follow the active workspace slot while credentials, policy, and quota ledger remain on the root database.
+7. **Brand Guard and Competitor Aff**: Brand Guard auto selection tries configured direct paid SERP keys first, then Monid paid wallet when enabled and budgeted, then labeled replay/uploaded CSV. Monid SERP items are normalized to paid rows and reuse the same P0 enforcement rules. Competitor Aff runs Exa and TikHub sweeps in parallel within budget and feeds normalized touchpoints into existing channel classification, strategic signals, and margin-safe poaching; top-level `data_source_mode` remains `live_provider` with per-row `provider_mode` labels.
+8. **MCP contract**: the catalog grows from 55 to exactly 58 tools through `exa_discover_competitor_affiliates_and_gaps` (`omnichannel`, operator), `monid_live_brand_bidding_serp_sweep` (`causal_defense`, operator), and `tikhub_harvest_youtube_and_creator_signals` (`omnichannel`, operator read-only). All three carry four boolean `ToolAnnotations`, belong to `HEAVY_ASYNC_TOOLS`, and emit zero secret material.
+9. **Frontend**: existing panels gain engine readiness indicators, the Monid paid-wallet toggle, cancellable staged progress, and dollar cost receipts. No primary or secondary navigation is added; new mode/status enums are mapped in `ui_craft.js`; static assets use `?v=4.9.0`.
 
 ## v4.8 Brand Guard and Competitor Aff intelligence extension
 

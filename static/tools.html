@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>数据工具库 · Momcozy AD-Growth Data & MCP Registry</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/warroom.css?v=4.8.1" />
+  <link rel="stylesheet" href="/static/warroom.css?v=4.9.0" />
 <style>
   html, body { margin: 0; padding: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
   .tools-topbar { position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
@@ -79,6 +79,15 @@
   </section>
 
 
+  <section class="tile-card" id="tools-vault-card">
+    <div class="tile-hd">
+      <div><span class="tile-hd-title">九键供应商密钥保险箱</span><span class="pill ok" id="tools-vault-count" style="margin-left:8px;">0/9 已就绪</span></div>
+      <span class="tile-hd-mono">WRITE-ONLY · ZERO-ECHO · EXA / MONID / TIKHUB</span>
+    </div>
+    <div class="empty-note">web_vault &gt; env；Admin 仅见末 4 位掩码，Operator/Guest 零掩码；Exa 默认仅本地格式校验（0 HTTP/0 费用）。</div>
+    <div id="tools-vault-grid" class="vault-grid"><div class="empty-note">正在读取供应商就绪状态…</div></div>
+  </section>
+
   <section class="tile-card" id="mcp-hub-card">
     <div class="tile-hd">
       <span class="tile-hd-title">EMG-MCP v1.0 多宿主接入与岗位分包生成器</span>
@@ -89,7 +98,7 @@
       <div class="mcp-field"><label>岗位预设</label><select id="mcp-preset" onchange="setMcpHubField('preset',this.value)"></select></div>
       <div class="mcp-field"><label>传输方式</label><select id="mcp-transport" onchange="setMcpHubField('transport',this.value)"></select></div>
     </div>
-    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 55 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
+    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 58 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
     <div class="empty-note" id="mcp-domain-note" style="margin-bottom:10px;"></div>
     <div class="mcp-config-box" id="mcp-config-output">加载配置模板中…</div>
     <div class="vault-actions" style="margin-top:10px;">
@@ -160,7 +169,7 @@
   </div>
 </div>
 
-<script src="/static/tools.js?v=4.8.1"></script>
-<script src="/static/mcp_hub.js?v=4.8.1"></script>
+<script src="/static/tools.js?v=4.9.0"></script>
+<script src="/static/mcp_hub.js?v=4.9.0"></script>
 </body>
 </html>

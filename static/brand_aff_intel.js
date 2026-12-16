@@ -2,7 +2,6 @@
 function baHuman(v) { return typeof humanizeCode === "function" ? humanizeCode(v) : String(v || "").replace(/[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+/g, "业务状态"); }
 let latestBrandIncidents = [];
 let latestCompetitorAffSnapshot = null;
-
 function baSourceLabel(mode, filename) {
   if (mode === "uploaded_csv") return `实测上传 · ${filename || "CSV"}`;
   if (mode === "live_provider") return "Live Provider 外采";
@@ -28,7 +27,8 @@ function baScanStatusHtml(result) {
   const meta = baScanMeta(status);
   const errors = (result.scan_errors || []).slice(0, 3).map(e => `${e.status || "ERROR"}${e.blocker ? `: ${e.blocker}` : ""}`).join("；");
   const suffix = baIsNonEvidenceStatus(status) ? " · 当前响应已按非证据处理" : "";
-  return `<div class="decision-card ${meta.cls}" data-scan-status="${escapeHtml(status)}" style="margin-bottom:14px;"><div class="decision-tag">扫描 ${escapeHtml(baHuman(status))}</div><div class="decision-body">${escapeHtml(meta.text + suffix)}<br/><span class="mono">scan_errors=${escapeHtml((result.scan_errors || []).length)}${errors ? " · " + escapeHtml(errors) : ""}</span></div></div>`;
+  const cr = result.cost_receipt || {};
+  return `<div class="decision-card ${meta.cls}" data-scan-status="${escapeHtml(status)}" style="margin-bottom:14px;"><div class="decision-tag">扫描 ${escapeHtml(baHuman(status))}</div><div class="decision-body">${escapeHtml(meta.text + suffix)}<br/><span class="mono">scan_errors=${escapeHtml((result.scan_errors || []).length)}${errors ? " · " + escapeHtml(errors) : ""} · 预估 $${Number(cr.estimated_cost_usd || 0).toFixed(4)} / 实付 $${Number(cr.actual_cost_usd || 0).toFixed(4)}</span></div></div>`;
 }
 function baScanCompletionToast(label, result) {
   showToast(`${label}${baScanMeta(result?.status).toast}`);
@@ -46,7 +46,6 @@ async function baFetchJson(url, options, label) {
   const resp = await fetch(url, options || {});
   return await readJsonOrToast(resp, label);
 }
-
 const BRAND_GUARD_PANEL_HTML = `
       <div class="tile-card omni-panel brand-aff-panel">
         <div class="tile-hd">
@@ -57,13 +56,14 @@ const BRAND_GUARD_PANEL_HTML = `
           <select id="bg-market" title="市场" aria-label="Brand Guard 市场"><option>US</option><option>CA</option><option>GB</option><option>DE</option><option>FR</option></select>
           <input type="text" id="bg-keywords" aria-label="Brand Guard 关键词" placeholder="关键词，空=保护词矩阵" style="min-width:210px;" />
           <input type="number" id="bg-maxcost" aria-label="Brand Guard 单次成本上限美元" value="0" min="0" step="0.01" title="maxCost USD" style="width:105px;" />
-          <select id="bg-provider" title="provider" aria-label="Brand Guard SERP provider"><option value="auto">auto</option><option value="litescrape">litescrape</option><option value="dataforseo">dataforseo</option><option value="replay">replay</option></select>
+          <select id="bg-provider" title="provider" aria-label="Brand Guard SERP provider"><option value="auto">auto</option><option value="litescrape">litescrape</option><option value="dataforseo">dataforseo</option><option value="monid">monid</option><option value="replay">replay</option></select>
           <button class="btn-pill outline-blue sm" onclick="scanBrandGuardUI()">扫描付费 SERP</button>
           <input type="file" id="bg-file" accept=".csv" aria-label="选择 Brand Guard SERP CSV" />
           <button class="btn-pill outline-blue sm" onclick="uploadBrandGuardCsv()">上传 SERP CSV</button>
           <a class="btn-pill outline-blue sm" href="/api/v4/brand-guard/sample-csv">下载样本</a>
           <button class="btn-pill outline-blue sm" onclick="resetBrandGuard()">恢复样本</button>
         </div>
+        <div class="pill-row" id="brandguard-engine-lights" style="margin-bottom:10px;"></div>
         <div class="grid-4 omni-metric-grid" id="brandguard-kpis"></div>
         <div id="brandguard-coverage-box"></div>
         <div class="tile-card" style="margin-bottom:16px;">
@@ -93,6 +93,7 @@ const COMPETITOR_AFF_PANEL_HTML = `
           <a class="btn-pill outline-blue sm" href="/api/v4/competitor-aff/sample-csv">下载样本</a>
           <button class="btn-pill outline-blue sm" onclick="resetCompetitorAff()">恢复样本</button>
         </div>
+        <div class="pill-row" id="compaff-engine-lights" style="margin-bottom:10px;"></div>
         <div id="compaff-status-box"></div>
         <div id="compaff-signal-strip" style="margin-bottom:14px;"></div>
         <div class="grid-3 omni-metric-grid" id="compaff-cards"></div>
@@ -107,7 +108,14 @@ function renderBrandAffPanelShells() {
   if (ca && !ca.dataset.rendered) { ca.innerHTML = COMPETITOR_AFF_PANEL_HTML; ca.dataset.rendered = "true"; }
 }
 renderBrandAffPanelShells();
-
+async function refreshBaEngineLights() {
+  const mounts = ["brandguard-engine-lights", "compaff-engine-lights"].map(id => document.getElementById(id)).filter(Boolean); if (!mounts.length) return;
+  try {
+    const cred = await fetch("/api/v4/credentials").then(r => r.ok ? r.json() : null), rows = cred?.credentials || [], ready = k => rows.some(r => r.key_name === k && r.is_configured);
+    const lamp = (ok, label) => `<span class="pill ${ok ? "ok" : ""}">${escapeHtml(label)} ${ok ? "已就绪" : "未配置"}</span>`;
+    mounts.forEach(m => { m.innerHTML = [lamp(ready("MONID_API_KEY"), "Monid SERP"), lamp(ready("EXA_API_KEY"), "Exa 语义外链"), lamp(ready("TIKHUB_API_KEY"), "TikHub YouTube")].join(" "); });
+  } catch (err) { mounts.forEach(m => { m.innerHTML = `<span class="pill">引擎状态待刷新</span>`; }); }
+}
 function renderBrandGuard(result) {
   if (!result) return;
   const nonEvidence = baIsNonEvidenceStatus(result.status);
@@ -138,10 +146,10 @@ function renderBrandGuard(result) {
     </tr>`;
   }).join("") || `<tr><td colspan="6">${nonEvidence ? "扫描未成功；响应中的样本/空结果已按非证据隐藏。" : "暂无品牌词违规证据。上传 SERP CSV 或执行付费 SERP 扫描。"}</td></tr>`;
 }
-
 async function refreshBrandGuard() {
   const box = document.getElementById("brandguard-tbody");
   if (!box) return;
+  refreshBaEngineLights();
   try { renderBrandGuard(await baFetchJson("/api/v4/brand-guard/summary", null, "读取品牌词违规抓捕")); }
   catch (err) { box.innerHTML = `<tr><td colspan="6">无法加载 Brand Guard：${escapeHtml(err.message || err)}</td></tr>`; }
 }
@@ -173,7 +181,6 @@ async function resetBrandGuard() {
   const result = await baFetchJson("/api/v4/brand-guard/reset", { method: "POST" }, "清除 Brand Guard 快照");
   if (result) { await refreshBrandGuard(); showToast("已恢复 Brand Guard 样本"); }
 }
-
 function hopChainMarkdown(row) {
   const hops = row.uncloak_result?.hops || [];
   if (!hops.length) return "未执行联网多跳解包；当前证据来自静态嵌套链接剥离与广告目标 URL。";
@@ -214,7 +221,6 @@ async function runBrandGuardUncloak() {
     <div class="decision-body">最终域名 <strong>${escapeHtml(result.final_domain || "")}</strong> · hops ${escapeHtml(result.hop_count || 0)} · network_used=${escapeHtml(result.network_used)} · evidence=${escapeHtml(result.final_url_basis || "static_innermost_unverified")}<br/><span class="mono">${escapeHtml(result.final_url || "")}</span></div>
   </div>`;
 }
-
 function openCompAffSignalDrawer(idx) {
   const sig = (latestCompetitorAffSnapshot?.signals || [])[idx];
   if (!sig) return;
@@ -230,13 +236,11 @@ function openCompAffSignalDrawer(idx) {
     ["触发阈值", threshold], ["证据对象", JSON.stringify(sig.evidence || {})], ["处理动作", "优先进入 Poaching Watchlist；不得把本信号当作 Momcozy 商标执法证据"],
   ], raw, true);
 }
-
 function baPoachStrategyCell(row) {
   const plan = row.poach_plan || {};
   if (plan.status === "BLOCKED_COMPLIANCE_VETO" || plan.compliance_gate?.verdict === "BLOCKED_VETO") return `<span class="pill err">BLOCKED_COMPLIANCE_VETO</span>`;
   return `<span class="pill ${row.strategy === "POACH_FEASIBLE_OUTBID" ? "ok" : "warn"}">${escapeHtml(baHuman(row.strategy || ""))}</span>`;
 }
-
 function renderCompetitorAff(result) {
   if (!result) return;
   const nonEvidence = baIsNonEvidenceStatus(result.status);
@@ -276,10 +280,10 @@ function renderCompetitorAff(result) {
       <td><button class="btn-pill outline-blue sm" onclick="openPoachPlanDrawer(${idx})">挖角方案</button></td>
     </tr>`).join("") || `<tr><td colspan="9">${nonEvidence ? "扫描未成功；响应中的样本/空结果已按非证据隐藏。" : "暂无高价值挖角靶点。上传触点 CSV 或执行竞对 Aff 扫描。"}</td></tr>`;
 }
-
 async function refreshCompetitorAff() {
   const box = document.getElementById("compaff-tbody");
   if (!box) return;
+  refreshBaEngineLights();
   try { renderCompetitorAff(await baFetchJson("/api/v4/competitor-aff/summary", null, "读取竞对 Aff 布局")); }
   catch (err) { box.innerHTML = `<tr><td colspan="9">无法加载竞对 Aff：${escapeHtml(err.message || err)}</td></tr>`; }
 }
@@ -305,7 +309,6 @@ async function resetCompetitorAff() {
   const result = await baFetchJson("/api/v4/competitor-aff/reset", { method: "POST" }, "清除竞对 Aff 快照");
   if (result) { await refreshCompetitorAff(); showToast("已恢复竞对 Aff 样本"); }
 }
-
 function openPoachPlanDrawer(idx) {
   const row = (latestCompetitorAffSnapshot?.watchlist || [])[idx];
   const plan = row?.poach_plan;
@@ -327,7 +330,6 @@ function openPoachPlanDrawer(idx) {
   ].join("\n");
   openDrawer(`${row.competitor} Aff 挖角方案`, `${target} · ${row.channel_type}`, [["迎战 SKU", plan.selected_sku || ""], ["最高安全佣金", `${finance.max_safe_commission_pct || 0}%`], ["策略", plan.strategy || ""], ["库存改派", inventory.inventory_rerouted ? `${plan.primary_sku} → ${plan.selected_sku}` : "未触发"]], raw, true);
 }
-
 function applyBrandAffGuestGuards() {
   if (currentUserRole !== "guest") return;
   ["brandguard-write-controls", "brandguard-uncloak-controls", "compaff-write-controls"].forEach(id => {
@@ -335,4 +337,4 @@ function applyBrandAffGuestGuards() {
     if (el) el.style.display = "none";
   });
 }
-setTimeout(applyBrandAffGuestGuards, 780);
+setTimeout(() => { applyBrandAffGuestGuards(); refreshBaEngineLights(); }, 780);

@@ -49,6 +49,7 @@ CONNECTORS: list[dict[str, Any]] = [
     _c("foreplay", "Foreplay 素材沉淀库", "foreplay", "competitor_ads", "subscription", "MONTHLY_SUB", monthly=49.0, rank=99, tip="仅当需要团队素材库协作时订阅"),
     _c("apify_entry_b", "Apify Entry-B Actors", "apify", "competitor_ads", "subscription", "MONTHLY_SUB", monthly=19.0, rank=3, env="APIFY_API_TOKEN", access="direct_key", tip="现有 Entry-B 兜底通道"),
     # ---- social_video_voc ----
+    _c("tikhub_youtube_desc_harvester", "TikHub YouTube 简介与外链扒取", "tikhub", "social_video_voc", "micro_cent", "PER_CALL", base=0.0075, rank=99, env="TIKHUB_API_KEY", access="direct_key", tip="YouTube 横评简介折扣码与外链提取", snippet="curl -H 'Authorization: Bearer $TIKHUB_API_KEY' 'https://api.tikhub.io/api/v1/youtube/web/search_video?search_query=momcozy'", p50=2000),
     _c("monid_sft_youtube", "Monid SFT YouTube (字幕/搜索/评论)", "sft", "social_video_voc", "free_zero", "FREE_QUOTA", qh=50, qd=200, pool="sft_social", rank=1, env="MONID_API_KEY", tip="$0.00;六平台共享池 50/h+200/d,全 SFT 300/d;p50≈8s 需异步", snippet="monid run -p sft -e /free/youtube/transcript -i '{\"video\":\"https://youtu.be/xxx\"}'", monid_provider="sft", monid_endpoint="/free/youtube/transcript", p50=8000),
     _c("monid_sft_reddit", "Monid SFT Reddit (搜索/评论树)", "sft", "social_video_voc", "free_zero", "FREE_QUOTA", qh=50, qd=200, pool="sft_social", rank=1, env="MONID_API_KEY", tip="$0.00;与 YouTube 同一共享池,勿并行刷", snippet="monid run -p sft -e /free/reddit/search -i '{\"query\":\"wearable pump leak\"}'", monid_provider="sft", monid_endpoint="/free/reddit/search", p50=6000),
     _c("monid_sft_x_linkedin", "Monid SFT X/LinkedIn (帖子/职位)", "sft", "social_video_voc", "free_zero", "FREE_QUOTA", qh=50, qd=200, pool="sft_social", rank=99, env="MONID_API_KEY", tip="同共享池;社媒池紧张时禁用"),
@@ -59,6 +60,7 @@ CONNECTORS: list[dict[str, Any]] = [
     _c("local_yt_dlp", "本地 yt-dlp / RSS 自建", "local", "social_video_voc", "free_zero", "FREE_QUOTA", rank=3, env="", access="direct_key", tip="云服务器 IP 易被 YT 封禁,需代理;离线兜底"),
     _c("modash", "Modash 达人背调", "modash", "social_video_voc", "subscription", "MONTHLY_SUB", monthly=199.0, rank=99, tip="仅达人粉丝真伪深查时订阅"),
     # ---- landing_page_markdown ----
+    _c("exa_contents_extract", "Exa.ai 落地页智能提取", "exa", "landing_page_markdown", "micro_cent", "PER_CALL", base=0.001, rank=99, env="EXA_API_KEY", access="direct_key", tip="反爬落地页首屏文本补齐;按页提取计费", snippet="curl -X POST -H 'x-api-key: $EXA_API_KEY' 'https://api.exa.ai/contents' -d '{\"urls\":[\"https://momcozy.com\"]}'", p50=1500),
     _c("adg_safe_static_probe", "AD-Growth Safe Static Probe (内置)", "ad_growth", "landing_page_markdown", "free_zero", "FREE_QUOTA", rank=1, env="", access="direct_key", tip="静态 Shopify 页 $0 直抓,safe_fetch_bytes 防 SSRF"),
     _c("mrscraper_markdown", "MrScraper Page-to-Markdown", "mrscraper", "landing_page_markdown", "micro_cent", "PER_CALL", base=0.001, rank=2, env="MONID_API_KEY", tip="实测最廉反爬 Markdown;纯净 markdown 喂宿主 LLM 即可", monid_provider="mrscraper", monid_endpoint="/scrape/markdown"),
     _c("firecrawl_scrape", "Firecrawl Pay-Per-Call", "firecrawl", "landing_page_markdown", "micro_cent", "TIERED", base=0.001, rank=2, env="MONID_API_KEY", alt_env="FIRECRAWL_API_KEY", tip="阶梯计价入门档 $0.001;经 Monid 免月租", monid_provider="firecrawl", monid_endpoint="/scrape"),
@@ -75,6 +77,8 @@ CONNECTORS: list[dict[str, Any]] = [
     _c("keepa", "Keepa API 历史曲线", "keepa", "ecommerce_reviews_bsr", "subscription", "MONTHLY_SUB", monthly=22.0, rank=3, tip="多年价格/BSR 曲线不可替代,按需订阅"),
     _c("everyinfra_tiktok_shop", "EveryInfra TikTok Shop 商品", "everyinfra", "ecommerce_reviews_bsr", "micro_cent", "PER_RESULT", per_result=0.000806, rank=2, env="MONID_API_KEY", tip="母婴 TikTok Shop 主战场货盘情报", monid_provider="everyinfra", monid_endpoint="/tiktok/shop_products"),
     # ---- serp_seo_geo ----
+    _c("exa_semantic_search", "Exa.ai 语义与外链检索", "exa", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.007, rank=99, env="EXA_API_KEY", access="direct_key", tip="近 90 天欧美母婴导购文与外链雷达", snippet="curl -X POST -H 'x-api-key: $EXA_API_KEY' 'https://api.exa.ai/search' -d '{\"query\":\"wearable pump review\",\"type\":\"auto\"}'", p50=1200),
+    _c("monid_paid_google_serp", "Monid 0-Markup Google Paid SERP", "monid", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.00015, rank=99, env="MONID_API_KEY", tip="0-Markup Google Paid 广告位检索", snippet="monid run -p litescrape -e /google/serp -i '{\"query\":\"momcozy\",\"search_type\":\"paid\"}'", monid_provider="litescrape", monid_endpoint="/google/serp", p50=2500),
     _c("litescrape_serp", "Litescrape Google SERP", "litescrape", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.00015, rank=1, env="MONID_API_KEY", alt_env="LITESCRAPE_API_KEY", tip="$1 跑 6666 次;全系 flat 价", monid_provider="litescrape", monid_endpoint="/google/serp"),
     _c("litescrape_shopify", "Litescrape Shopify Products", "litescrape", "serp_seo_geo", "micro_cent", "PER_CALL", base=0.00015, rank=1, env="MONID_API_KEY", alt_env="LITESCRAPE_API_KEY", tip="独立站竞品货盘分页抓取,跨境高相关", monid_provider="litescrape", monid_endpoint="/shopify/products"),
     _c("crawl4ai_serp", "Crawl4AI Web SERP", "crawl4ai", "serp_seo_geo", "micro_cent", "PER_UNIT", base=0.00043, rank=2, env="MONID_API_KEY", monid_provider="crawl4ai", monid_endpoint="/web/serp"),
@@ -93,16 +97,16 @@ CONNECTORS: list[dict[str, Any]] = [
 ]
 
 
-def list_connectors(scenario: str = "all", tier: str = "all") -> list[dict[str, Any]]:
+def list_connectors(scenario: str = "all", tier: str = "all", store: Any = None) -> list[dict[str, Any]]:
     out = []
-    sources = credential_sources_map(None)
+    sources = credential_sources_map(store)
     for conn in CONNECTORS:
         if scenario not in ("", "all") and conn["scenario"] != scenario:
             continue
         if tier not in ("", "all") and conn["tier"] != tier:
             continue
         row = dict(conn)
-        row["is_configured"] = connector_is_configured(conn)
+        row["is_configured"] = connector_is_configured(conn, store)
         row["config_source"] = _connector_config_source(conn, sources)
         row["scenario_label"] = SCENARIO_CATEGORIES.get(conn["scenario"], conn["scenario"])
         out.append(row)
@@ -120,14 +124,14 @@ def _connector_config_source(conn: dict[str, Any], sources: dict[str, str] | Non
     return "web_vault" if "web_vault" in states else ("env" if "env" in states else "unconfigured")
 
 
-def connector_config_source(conn: dict[str, Any]) -> str:
-    return _connector_config_source(conn)
+def connector_config_source(conn: dict[str, Any], store: Any = None) -> str:
+    return _connector_config_source(conn, credential_sources_map(store) if store is not None else None)
 
 
-def connector_is_configured(conn: dict[str, Any]) -> bool:
+def connector_is_configured(conn: dict[str, Any], store: Any = None) -> bool:
     if conn["provider"] in {"ad_growth", "local", "amazon", "meta", "shopify", "google"} and not conn["env_key_name"]:
         return True
-    return bool(any(resolve_secret(None, key) for key in (conn.get("alt_env_key_name"), conn.get("env_key_name")) if key))
+    return bool(any(resolve_secret(store, key) for key in (conn.get("alt_env_key_name"), conn.get("env_key_name")) if key))
 
 
 def get_connector(connector_id: str) -> dict[str, Any] | None:

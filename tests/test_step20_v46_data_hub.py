@@ -121,7 +121,7 @@ def test_verify_provider_key_pins_official_domain_and_rejects_unknown_keys(store
         return b"{}", "application/json"
     result = asyncio.run(vault.verify_provider_key(store, "MONID_API_KEY", fetcher=fake_fetch))
     assert result["status"] == "VERIFIED_OK"
-    assert (captured["url"], captured["timeout"], captured["max_redirects"]) == ("https://api.monid.ai/v1/auth/whoami", 6.0, 0)
+    assert (captured["url"], captured["timeout"], captured["max_redirects"]) == ("https://api.monid.ai/v1/runs?limit=1", 6.0, 0)
     assert captured["headers"]["Authorization"] == f"Bearer {secret}"
     assert secret not in json.dumps(result)
     with pytest.raises(ValueError, match="unknown provider key"):
@@ -275,12 +275,12 @@ def test_mcp_48_tools_registered_and_zero_secret_leakage_in_mcp_and_skill_md(tmp
     secret = "<test-only-monid-noleak-QZ7X>"
     vault.save_provider_credential(st, "MONID_API_KEY", secret, updated_by="pytest")
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == 55
+    assert len(tools) == 58
     for name in ["list_provider_credentials_readiness", "discover_and_inspect_data_connectors", "execute_budget_guarded_data_collection", "ingest_free_youtube_reddit_voc_to_counter_pack", "calculate_data_stack_unit_economics"]:
         assert callable(getattr(mcp_server, name))
     readiness_text = mcp_server.list_provider_credentials_readiness()
     readiness = json.loads(readiness_text)
-    assert readiness["total_count"] == 8
+    assert readiness["total_count"] == 9
     row = next(r for r in readiness["credentials"] if r["key_name"] == "MONID_API_KEY")
     assert row["is_configured"] is True
     assert row["source"] == "web_vault"
@@ -288,7 +288,7 @@ def test_mcp_48_tools_registered_and_zero_secret_leakage_in_mcp_and_skill_md(tmp
     assert secret not in readiness_text
     assert "QZ7X" not in readiness_text
     skill_md = render_skill_md(st)
-    assert "mcp_tools_count: 55" in skill_md
+    assert "mcp_tools_count: 58" in skill_md
     assert secret not in skill_md
     assert "QZ7X" not in skill_md
     assert "Data Hub" in skill_md or "data_hub" in skill_md

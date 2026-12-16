@@ -1,8 +1,16 @@
-# AD-Growth v4.8.1-craft
+# AD-Growth v4.9.0-live-autopilot
 
 > Momcozy dual-brain growth and data-routing OS. Benchmark matrix: Momcozy vs Eufy, Elvie, Medela, and Spectra.
 
-AD-Growth combines maternal ad intelligence, budget governance, causal evidence, compliance review, and cost-controlled data acquisition in one FastAPI/DuckDB application. v4.8 adds Momcozy Brand Guard and competitor affiliate intelligence on top of the v4.7 secure remote MCP service for Sage, LobsterAI, Cursor, and Claude Code.
+AD-Growth combines maternal ad intelligence, budget governance, causal evidence, compliance review, and cost-controlled data acquisition in one FastAPI/DuckDB application. v4.9 wires the paid Exa, Monid, and TikHub live engines into the existing Data Hub, Brand Guard, and Competitor Aff panels on top of the v4.8.1-craft foundation.
+
+## v4.9 Live Autopilot (Exa + Monid + TikHub)
+
+1. **Nine-key encrypted vault**: `PROVIDER_KEY_SPECS` adds `EXA_API_KEY` (pinned to `api.exa.ai` / `mcp.exa.ai`) to the eight existing provider keys. Secrets remain `enc:v1:` at rest, admin sees only the last four characters, operator/guest see zero masking. Exa verification defaults to local format validation with zero external HTTP; an explicit admin paid probe runs only when the zero-lock is off, the paid-wallet toggle is on, and daily budget allows, then records the actual cost.
+2. **Monid paid-wallet gate**: `data_hub_policy.allow_monid_paid_wallet` defaults to `false` and migrates onto existing DuckDB files. `max_cost_zero_lock=true` always wins. A disabled wallet returns `BLOCKED_MONID_PAID_WALLET_DISABLED`; enabling it permits Monid 0-Markup SERP and Exa/TikHub balance spend inside `per_run_cap_usd` and `daily_workspace_cap_usd`. Monid paid SERP requires explicit `MONID_SERP_PROVIDER`/`MONID_SERP_ENDPOINT` settings verified through `POST /v1/inspect`; the client accepts only `status == "COMPLETED"` with a 2xx `providerResponse.httpStatus` and non-empty `output`; non-2xx, non-completed, or null output charges `$0.00`, writes no cache, and returns a readable remediation message.
+3. **Three live adapters**: `exa_client.py` calls `POST https://api.exa.ai/search` (auto sends `highlights` + `extras.links`, lite sends only highlights) and `/contents`, preferring the response `costDollars.total`. `monid_client.py` covers `/v1/inspect`, `/v1/run`, `/v1/runs/{runId}`, and `/v1/runs?limit=1`. `tikhub_client.py` uses `/api/v1/youtube/web/search_video` and `/api/v1/youtube/web_v2/get_video_info_v2` to extract description links and promo codes, plus public TikTok creator play/engagement samples (no unverified completion-rate claims).
+4. **Brand Guard and Competitor Aff**: Brand Guard waterfall is configured direct paid SERP key, then Monid paid wallet when allowed, then labeled replay/uploaded CSV. Competitor Aff runs Exa semantic search and TikHub YouTube description harvesting in parallel when keys and budget allow, feeding the existing affiliate fingerprint and margin-safe poaching engines. All new sources use slot/provider/parameter-scoped SHA-256 cache keys, persist rows and source evidence, and charge `$0` on cache hits. Business snapshots follow the active workspace slot; vault, policy, and quota ledger stay on the global root DB.
+5. **58 EMG-MCP tools**: `exa_discover_competitor_affiliates_and_gaps`, `monid_live_brand_bidding_serp_sweep`, and `tikhub_harvest_youtube_and_creator_signals` are registered with complete annotations, operator role, and async handoff, bringing the catalog to exactly 58 tools. Toolset counts: `core` 10, `meta_ops` 10, `creative_compliance` 9, `omnichannel` 9, `causal_defense` 7, `data_hub_admin` 13.
 
 ## v4.8 Brand Guard + Competitor Aff intelligence
 
@@ -10,36 +18,36 @@ AD-Growth combines maternal ad intelligence, budget governance, causal evidence,
 2. **Competitor Aff intelligence**: classifies editorial authority, niche creator, paid-search comparison arbitrage, and deal/coupon velocity touchpoints; detects Amazon A10/Levanta blitz, high-commission lock-in, editorial authority gaps, and deal-site inventory dumps.
 3. **Margin-safe poaching**: EU plans strip 19% VAT before refund deduction, enforce the 20% net contribution floor, reroute S12_PRO to M5 when inventory is below 90%, and refuse commission escalation when raw capacity is below the 5% floor.
 4. **Cost and source discipline**: `max_cost_usd=0.0` remains safe by default; live SERP requires explicit positive budget; CSV, deterministic replay, and built-in sample modes are explicitly labeled rather than disguised as live evidence.
-5. **MCP delta**: the v4.7 51-tool catalog grows to exactly 55 tools. The two scan tools use async handoff, network uncloak dynamically escalates to operator, and margin-safe poaching brief generation remains guest-readable because it is pure decision support.
+5. **MCP delta (v4.8 baseline)**: the v4.7 51-tool catalog grew to 55 tools; v4.9 carries 58. The two scan tools use async handoff, network uncloak dynamically escalates to operator, and margin-safe poaching brief generation remains guest-readable because it is pure decision support.
 
 ## v4.7 EMG-MCP standard
 
 1. **Canonical production URL**: `https://aigc.sagegogo.com/mcp` (`product_slug: ad_growth`, display name `AD-Growth 双脑增长与数据枢纽`).
 2. **Hard domain separation**: `aigc.sagegogo.com/mcp` is the 投放诊断/雷达/合规/数据路由引擎; `https://ad.sagegogo.com/mcp/` is the separate AD-Agent advertising knowledge-base retrieval service. Do not mix or overwrite either endpoint.
-3. **51-tool baseline catalog**: v4.7 exposed exactly 51 annotated tools. v4.8 adds the four Brand Guard / Competitor Aff tools listed above, bringing the current catalog to 55. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
+3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools, bringing the current catalog to 58. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
 4. **Six job toolsets**: clients can reduce context exposure with `?toolsets=` or `X-MCP-Toolsets`; the three core meta/job tools remain visible in every explicit bundle.
 5. **Three-role RBAC**: `guest`, `operator`, and `admin` tokens are independent operational credentials. They are never mixed into the eight external provider keys in the Web Credential Vault.
 6. **Dual transport**: production uses in-process Streamable HTTP `/mcp`; workstations can use a zero-local-DuckDB stdio thin proxy or the local offline stdio server.
 7. **Async heavy-job handoff**: v4.7 used bounded synchronous execution for seven heavy tools; v4.8 adds the two intelligence scans for a current total of nine. The default wait budget is 45 seconds; timeout returns `ACCEPTED_ASYNC_RUNNING` plus a `job_id` while the shielded task continues in the background.
 8. **Resources and prompts**: six zero-secret `adgrowth://` resources and four SOP prompts are exposed through both HTTP MCP and the local FastMCP composition root.
 
-## Current v4.8 toolsets
+## Current v4.9 toolsets
 
 | Toolset | Count | Primary user | Scope |
 |---|---:|---|---|
 | `core` | 10 | every host | toolset discovery, async jobs, runtime read models, L0 reconciliation status |
 | `meta_ops` | 10 | Meta buyer | Meta CSV import, G0-G8, TCPL, budget constitution, action ledger |
 | `creative_compliance` | 9 | creative/compliance | competitor creative analysis, multimodal enrichment, LP mismatch, content packs |
-| `omnichannel` | 7 | Amazon/creator operator | Amazon PPC, creator detox, SKU health, profit/inventory gates |
-| `causal_defense` | 6 | growth director | geo-DiD, Hill marginal ROAS, T4/fraud defense, executive snapshot |
+| `omnichannel` | 9 | Amazon/creator operator | Amazon PPC, creator detox, SKU health, profit/inventory gates |
+| `causal_defense` | 7 | growth director | geo-DiD, Hill marginal ROAS, T4/fraud defense, executive snapshot |
 | `data_hub_admin` | 13 | data/admin | Entry-C radar, data router, VoC ingest, runtime mutation, notification, AD-Agent bridge |
-| **Total** | **55** |  |  |
+| **Total** | **58** |  |  |
 
 Use `list_available_mcp_toolsets` for the machine-readable exact mapping. Explicit bundles always keep `list_available_mcp_toolsets`, `get_mcp_job_status`, and `cancel_mcp_job` visible.
 
 ## Async job contract
 
-Heavy tools: `run_entry_c_micro_cent_radar`, `execute_budget_guarded_data_collection`, `ingest_free_youtube_reddit_voc_to_counter_pack`, `ingest_and_analyze_ads`, `enrich_video_or_image_ad`, `export_weekly_executive_snapshot`, `mine_competitor_negative_reviews_to_counter_pack`, `scan_offsite_brand_bidding_violations`, and `analyze_competitor_affiliate_landscape`.
+Heavy tools (12): `run_entry_c_micro_cent_radar`, `execute_budget_guarded_data_collection`, `ingest_free_youtube_reddit_voc_to_counter_pack`, `ingest_and_analyze_ads`, `enrich_video_or_image_ad`, `export_weekly_executive_snapshot`, `mine_competitor_negative_reviews_to_counter_pack`, `scan_offsite_brand_bidding_violations`, `analyze_competitor_affiliate_landscape`, `exa_discover_competitor_affiliates_and_gaps`, `monid_live_brand_bidding_serp_sweep`, and `tikhub_harvest_youtube_and_creator_signals`.
 
 1. Default wait budget: `45.0` seconds.
 2. `X-MCP-Prefer-Async: true` forces immediate async acceptance.
@@ -112,9 +120,9 @@ The `/tools` page includes the EMG-MCP host/config generator, live handshake sel
 5. Tools, resources, prompts, manifests, logs, and errors must not contain plaintext or masked provider/MCP secrets.
 6. MCP access is decision support only. It does not authorize autonomous ad-account writes or publishing.
 
-## v4.6 data-hub foundation retained in v4.8
+## v4.6 data-hub foundation retained in v4.9
 
-1. The encrypted Web Credential Vault encrypts eight external provider keys at rest and resolves runtime priority `web_vault > env > empty`.
+1. The encrypted Web Credential Vault encrypts nine external provider keys at rest and resolves runtime priority `web_vault > env > empty`.
 2. The executable data router performs `$0` discover/inspect before any paid run, enforces max-cost, shared-pool, per-run, and daily circuit breakers, and uses cache-first zero-cost replay.
 3. `/tools` remains the standalone connector navigator with cost comparison, EU fanout estimation, Inspect drawer, credential controls, and the new MCP configurator.
 4. Entry-C radar scans cheap metadata first and deep-dives only evergreen winners. YouTube/Reddit VoC ingestion can use the Monid SFT zero-cost shared pool when configured.
@@ -153,7 +161,12 @@ Open <http://127.0.0.1:8000>. The project works without an LLM key through deter
 ## Repository map
 
 ```text
-ad_growth/mcp_catalog_meta.py       55-tool metadata, toolsets, resources, prompts, host templates
+ad_growth/mcp_catalog_meta.py       58-tool metadata, toolsets, resources, prompts, host templates
+ad_growth/exa_client.py             Exa search/contents client with costDollars receipting
+ad_growth/monid_client.py           Monid inspect/run/poll client with dual-status zero-charge guard
+ad_growth/tikhub_client.py          TikHub YouTube description and creator metrics client
+ad_growth/live_autopilot_service.py live budgeted orchestration for Brand Guard and Competitor Aff
+ad_growth/autopilot_mcp_tools.py    three v4.9 live autopilot MCP registrations
 ad_growth/mcp_http_router.py        in-process Streamable HTTP JSON-RPC/SSE gateway
 ad_growth/mcp_auth.py               three-role encrypted MCP token vault and request authentication
 ad_growth/mcp_jobs.py               bounded async handoff registry with role isolation
@@ -186,4 +199,4 @@ curl -s http://127.0.0.1:8100/healthz
 
 The default production topology is host-nginx mode: Docker publishes `127.0.0.1:8100` only, and host nginx terminates TLS for `aigc.sagegogo.com`. `/mcp` must disable proxy buffering and use a long read timeout. The app always runs one Uvicorn worker because embedded DuckDB is single-writer.
 
-Production acceptance checklist: `/healthz` reports `4.8.1-craft`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 55 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.
+Production acceptance checklist: `/healthz` reports `4.9.0-live-autopilot`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 58 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.

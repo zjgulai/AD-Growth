@@ -1,2 +1,2 @@
-"""AD-Growth v4.8.1-craft: Brand Guard, competitor affiliate intelligence, and EMG-MCP dual transport."""
-__version__ = "4.8.1-craft"
+"""AD-Growth v4.9.0-live-autopilot: Tri-key Exa/Monid/TikHub live data router, Brand Guard & Competitor Aff."""
+__version__ = "4.9.0-live-autopilot"

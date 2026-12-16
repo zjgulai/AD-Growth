@@ -39,8 +39,9 @@ async function refreshToolsData() {
     ]);
     toolsCatalog = catalog;
     toolsCredentials = Object.fromEntries((credentials.credentials || []).map(row => [row.key_name, row]));
+    renderToolsVault(credentials);
     const badge = document.getElementById("tools-role-badge");
-    if (badge && badge.style.display !== "none") badge.textContent = `${toolsUserRole} · Keys ${credentials.configured_count || 0}/${credentials.total_count || 8}`;
+    if (badge && badge.style.display !== "none") badge.textContent = `${toolsUserRole} · Keys ${credentials.configured_count || 0}/${credentials.total_count || 9}`;
     renderScenarioFilter();
     renderToolsGallery();
     await recalcCostComparison();
@@ -158,16 +159,25 @@ function vaultStatus(row) {
   return { text: "未配置", pill: "", dot: "" };
 }
 
-function renderCredentialCard(key) {
+function renderToolsVault(credentials) {
+  const grid = document.getElementById("tools-vault-grid");
+  if (!grid) return;
+  const count = document.getElementById("tools-vault-count");
+  if (count) count.textContent = `${credentials.configured_count || 0}/${credentials.total_count || 9} 已就绪`;
+  grid.innerHTML = (credentials.credentials || []).map(row => renderCredentialCard(row.key_name, "tools-vault-key-")).join("");
+}
+
+function renderCredentialCard(key, inputPrefix = "tools-key-") {
   const row = toolsCredentials[key];
-  if (!row) return `<div class="vault-note" style="margin-top:14px;">${escapeHtml(key)} 不属于 8 个 Web 保险箱供应商。</div>`;
+  if (!row) return `<div class="vault-note" style="margin-top:14px;">${escapeHtml(key)} 不属于 9 个 Web 保险箱供应商。</div>`;
   const st = vaultStatus(row);
-  const verify = row.last_verify_status ? `<span class="pill ${row.last_verify_status === "VERIFIED_OK" ? "ok" : "warn"}">${escapeHtml(row.last_verify_status)}</span>` : "";
+  const verify = row.last_verify_status ? `<span class="pill ${row.last_verify_status === "VERIFIED_OK" ? "ok" : "warn"}">${escapeHtml(typeof humanizeCode === "function" ? humanizeCode(row.last_verify_status) : row.last_verify_status)}</span>` : "";
+  const verifyHint = key === "EXA_API_KEY" ? `<div class="vault-note">Exa 验活默认仅本地格式校验（0 HTTP/0 费用）；付费探针需管理员开启充值钱包后显式触发。</div>` : "";
   const masked = row.masked_preview ? `<span class="mono">${escapeHtml(row.masked_preview)}</span>` : "";
   const editor = toolsUserRole === "admin" ? `
-    <input class="vault-input" id="tools-key-${key}" type="password" autocomplete="new-password" placeholder="粘贴 ${escapeHtml(key)}，保存后不回显" />
+    <input class="vault-input" id="${inputPrefix}${key}" type="password" autocomplete="new-password" placeholder="粘贴 ${escapeHtml(key)}，保存后不回显" />
     <div class="vault-actions">
-      <button class="btn-pill primary sm" onclick="saveToolsCredential('${key}')">加密保存</button>
+      <button class="btn-pill primary sm" onclick="saveToolsCredential('${key}','${inputPrefix}')">加密保存</button>
       <button class="btn-pill outline-blue sm" onclick="verifyToolsCredential('${key}')">一键验活</button>
       <button class="btn-pill sm" onclick="clearToolsCredential('${key}')">清除回退</button>
     </div>` : `<div class="vault-note">当前角色只读；无任何掩码密钥下发。</div>`;
@@ -178,6 +188,7 @@ function renderCredentialCard(key) {
     </div>
     <div class="vault-meta"><span class="pill blue">${escapeHtml(row.tier)}</span><span class="pill ${st.pill}">${st.text}</span>${masked}${verify}</div>
     <div class="vault-benefit">${escapeHtml(row.free_benefit || "")}</div>
+    ${verifyHint}
     ${row.apply_url ? `<a class="vault-link" href="${escapeHtml(row.apply_url)}" target="_blank" rel="noopener noreferrer">去官网申请/领免费 Key ↗</a>` : ""}
     ${editor}
   </div>`;
@@ -245,8 +256,8 @@ async function openInspectDrawer(connectorId) {
     <div class="drawer-footnote">Inspect 全程 $0;真实执行受 maxCost 硬锁与单/日熔断保护,4xx/5xx 或空结果零扣费。</div>`;
 }
 
-async function saveToolsCredential(key) {
-  const input = document.getElementById(`tools-key-${key}`);
+async function saveToolsCredential(key, inputPrefix = "tools-key-") {
+  const input = document.getElementById(`${inputPrefix}${key}`);
   const secret = (input?.value || "").trim();
   if (!secret) { alert("请先粘贴 API Key"); return; }
   const resp = await fetch("/api/v4/credentials", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key_name: key, secret }) });
@@ -259,7 +270,7 @@ async function verifyToolsCredential(key) {
   const resp = await fetch(`/api/v4/credentials/${key}/verify`, { method: "POST" });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) { alert(resp.status === 403 ? "仅 admin 可验活密钥" : (data.detail || "验活失败")); return; }
-  alert(`${key}: ${data.status || "UNKNOWN"}`);
+  alert(`${key}: ${typeof humanizeCode === "function" ? humanizeCode(data.status || "UNKNOWN") : (data.status || "UNKNOWN")}`);
   await refreshToolsData();
   if (toolsOpenConnectorId) await openInspectDrawer(toolsOpenConnectorId);
 }

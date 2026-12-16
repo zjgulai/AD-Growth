@@ -36,11 +36,11 @@ def _workspace_key(store: Any) -> str:
     return str(getattr(store, "root_db_path", None) or getattr(store, "db_path", "") or id(store))
 
 
-def reserve_paid_daily_budget(store: Any, amount_usd: float, daily_cap_usd: float) -> str | None:
+def reserve_paid_daily_budget(store: Any, amount_usd: float, daily_cap_usd: float, *, enforce_positive: bool = False) -> str | None:
     """Atomically reserve estimated spend inside this single-writer process; empty token means no reservation needed."""
     amount = round(float(amount_usd or 0.0), 6)
     if amount <= 0.0:
-        return ""
+        return None if enforce_positive else ""
     workspace = _workspace_key(store)
     with _RESERVATION_LOCK:
         in_flight = sum(cost for key, cost in _PAID_RESERVATIONS.values() if key == workspace)
@@ -56,3 +56,8 @@ def release_paid_daily_budget(token: str | None) -> None:
     if token:
         with _RESERVATION_LOCK:
             _PAID_RESERVATIONS.pop(token, None)
+
+
+def paid_wallet_allowed(store: Any) -> bool:
+    policy = hub.get_policy(store)
+    return (not bool(policy.get("max_cost_zero_lock"))) and bool(policy.get("allow_monid_paid_wallet"))

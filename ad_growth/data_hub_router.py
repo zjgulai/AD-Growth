@@ -32,6 +32,7 @@ class InspectRequest(BaseModel):
 
 class PolicyPatchRequest(BaseModel):
     max_cost_zero_lock: bool | None = None
+    allow_monid_paid_wallet: bool | None = None
     per_run_cap_usd: StrictFloat | None = Field(default=None, ge=0.0, le=1000.0)
     daily_workspace_cap_usd: StrictFloat | None = Field(default=None, ge=0.0, le=10000.0)
     cache_ttl_days: StrictInt | None = Field(default=None, ge=1, le=90)
@@ -93,9 +94,9 @@ def build_data_hub_router(store: Any) -> APIRouter:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @router.post("/api/v4/credentials/{key_name}/verify")
-    async def api_credentials_verify(key_name: str) -> dict[str, Any]:
+    async def api_credentials_verify(key_name: str, allow_paid_probe: bool = False) -> dict[str, Any]:
         try:
-            return await vault.verify_provider_key(active_store(), key_name)
+            return await vault.verify_provider_key(active_store(), key_name, allow_paid_probe=allow_paid_probe)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

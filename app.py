@@ -77,8 +77,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.8.1-craft: Brand Guard, Competitor Aff Intelligence, EMG-MCP & Data Router OS",
-    version="4.8.1-craft",
+    title="AD-Growth v4.9.0-live-autopilot: Tri-Key Live Autopilot, Brand Guard, Competitor Aff & EMG-MCP",
+    version="4.9.0-live-autopilot",
     lifespan=lifespan,
 )
 
@@ -175,7 +175,7 @@ install_workspace_slot_middleware(app)
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.8.1-craft", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.9.0-live-autopilot", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")

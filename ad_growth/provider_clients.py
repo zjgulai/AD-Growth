@@ -203,13 +203,25 @@ async def monid_run_and_wait(
     run_id = str(run.get("runId") or run.get("run_id") or "")
     status = str(run.get("status") or "RUNNING")
     deadline = time.monotonic() + timeout_sec
-    while status == "RUNNING" and run_id and time.monotonic() < deadline:
+    while status in {"RUNNING", "READY"} and run_id and time.monotonic() < deadline:
         raw, _ = await fetcher(f"{base}/v1/runs/{urllib.parse.quote(run_id, safe='')}", headers=headers, max_bytes=5 * 1024 * 1024, timeout_sec=min(10.0, timeout_sec))
         run = json.loads(raw.decode("utf-8"))
         status = str(run.get("status") or "FAILED")
     cost = float((run.get("cost") or {}).get("value") or 0.0)
+    provider_resp = run.get("providerResponse") if isinstance(run.get("providerResponse"), dict) else {}
+    http_status = provider_resp.get("httpStatus")
     if status == "COMPLETED":
-        return {"status": "COMPLETED", "output": run.get("output") or run.get("result") or {}, "cost_usd": cost, "run_id": run_id, "no_data": False}
+        if http_status is not None:
+            try:
+                hs = int(http_status)
+            except (TypeError, ValueError):
+                hs = 500
+            if not (200 <= hs < 300):
+                raise MonidRunError("UPSTREAM_PROVIDER_HTTP_ERROR", f"monid upstream provider returned HTTP {hs}; zero charge enforced", http_status=hs)
+        output = run.get("output") or run.get("result")
+        if output is None:
+            raise MonidRunError("UPSTREAM_PROVIDER_EMPTY_OUTPUT", "monid returned COMPLETED with null output; zero charge enforced")
+        return {"status": "COMPLETED", "output": output, "cost_usd": cost, "run_id": run_id, "no_data": False}
     if status in {"FAILED", "BLOCKED", "STOPPED", "TIME_OUT"}:
         raise MonidRunError(status, f"monid run {status}: {run.get('error') or run_id}", controls=list(run.get("controls") or []))
     raise MonidRunError("TIME_OUT", f"monid run did not finish within {timeout_sec}s", controls=[])

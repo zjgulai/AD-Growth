@@ -1,4 +1,4 @@
-"""Dynamic SKILL.md / Agent collaboration protocol for the v4.8 Brand Guard / Competitor Aff EMG-MCP OS."""
+"""Dynamic SKILL.md / Agent collaboration protocol for the v4.9 Live Autopilot EMG-MCP OS."""
 from __future__ import annotations
 
 import os
@@ -8,7 +8,7 @@ from typing import Any
 
 from ad_growth.runtime_config import runtime_config
 
-PROTOCOL_VERSION = "4.8.1-craft"
+PROTOCOL_VERSION = "4.9.0-live-autopilot"
 SKILL_PATH = "/skills/momcozy-ad-growth/SKILL.md"
 
 BASE_MCP_TOOLS = [
@@ -50,8 +50,13 @@ V48_MCP_TOOLS = [
     "analyze_competitor_affiliate_landscape",
     "plan_momcozy_affiliate_poaching_counter_offer",
 ]
-ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS + V47_MCP_TOOLS + V48_MCP_TOOLS
-_SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY", "APIFY_API_TOKEN", "FIRECRAWL_API_KEY", "DATAFORSEO_API_KEY", "LITESCRAPE_API_KEY", "MCP_ADMIN_TOKEN", "MCP_OPERATOR_TOKEN", "MCP_GUEST_TOKEN", "AD_GROWTH_MCP_TOKEN")
+V49_MCP_TOOLS = [
+    "exa_discover_competitor_affiliates_and_gaps",
+    "monid_live_brand_bidding_serp_sweep",
+    "tikhub_harvest_youtube_and_creator_signals",
+]
+ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS + V47_MCP_TOOLS + V48_MCP_TOOLS + V49_MCP_TOOLS
+_SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY", "EXA_API_KEY", "APIFY_API_TOKEN", "FIRECRAWL_API_KEY", "DATAFORSEO_API_KEY", "LITESCRAPE_API_KEY", "MCP_ADMIN_TOKEN", "MCP_OPERATOR_TOKEN", "MCP_GUEST_TOKEN", "AD_GROWTH_MCP_TOKEN")
 
 
 def _registered_or_contract_tools() -> tuple[list[str], str]:
@@ -122,6 +127,13 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             "cost_contract": ["max_cost_usd", "cost_receipt", "waterfall_trace", "cache_hit", "paid_coverage"],
             "ssrf_rule": "静态剥离默认不联网；allow_network=true 时最多 8 跳，每跳做 trailing-dot 规范化、validate_public_http_url、公网 DNS 校验、已校验 IP 固定连接和压缩响应拒绝。",
         },
+        "tri_key_live_autopilot": {
+            "goal": "v4.9 三键实时自动驾驶：Exa 语义外链、Monid 0-Markup 付费 SERP、TikHub YouTube 简介扒链，全部受付费钱包与预算闸门保护。",
+            "api": {"brand_guard": "POST /api/v4/brand-guard/scan", "competitor_aff": "POST /api/v4/competitor-aff/scan", "policy": "PUT /api/v4/data-hub/policy"},
+            "mcp_tools": V49_MCP_TOOLS,
+            "cost_contract": ["allow_monid_paid_wallet", "max_cost_zero_lock", "cost_receipt", "BLOCKED_MONID_PAID_WALLET_DISABLED", "FORMAT_VALID_UNVERIFIED"],
+            "ssrf_rule": "三键请求只准发往钉死官方域名（api.exa.ai / api.monid.ai / api.tikhub.io），follow_redirects=False，输出零密钥。",
+        },
         "competitor_aff_poaching": {
             "goal": "识别竞对站外联盟布局、A10/高佣/权威榜单/Deal 清库异动，并在毛利与库存硬闸内生成挖角反报价。",
             "api": {"scan": "POST /api/v4/competitor-aff/scan", "summary": "GET /api/v4/competitor-aff/summary", "brief": "POST /api/v4/competitor-aff/poach-brief"},
@@ -146,6 +158,7 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             "v46_data_hub": V46_MCP_TOOLS,
             "v47_mcp_standard_core": V47_MCP_TOOLS,
             "v48_brand_aff_intel": V48_MCP_TOOLS,
+            "v49_live_autopilot": V49_MCP_TOOLS,
         },
         "workflows": workflows,
         "runtime_context": context,

@@ -1,4 +1,4 @@
-"""Momcozy AD-Growth v4.8 Brand Guard / Competitor Aff EMG-MCP composition root (stdio/local or remote proxy)."""
+"""Momcozy AD-Growth v4.9 Live Autopilot EMG-MCP composition root (stdio/local or remote proxy)."""
 from __future__ import annotations
 
 import os
@@ -28,6 +28,7 @@ def compose_local_mcp(store: Any = None, classifier: Any = None, enricher: Any =
 
     from mcp.server.fastmcp import FastMCP
 
+    from ad_growth.autopilot_mcp_tools import register_autopilot_mcp_tools
     from ad_growth.brand_aff_mcp_tools import register_brand_aff_mcp_tools
     from ad_growth.causal_mcp_tools import register_causal_mcp_tools
     from ad_growth.classifier import HighThroughputAdClassifier
@@ -60,6 +61,7 @@ def compose_local_mcp(store: Any = None, classifier: Any = None, enricher: Any =
         register_live_radar_mcp_tools(local_mcp, local_store),
         register_data_hub_mcp_tools(local_mcp, local_store),
         register_brand_aff_mcp_tools(local_mcp, local_store),
+        register_autopilot_mcp_tools(local_mcp, local_store),
     ):
         globals().update(registrar)
     register_catalog_capabilities(local_mcp, local_store)

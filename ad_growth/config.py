@@ -15,6 +15,12 @@ class Settings:
     max_concurrency: int = int(os.getenv("MAX_CONCURRENCY", "50"))
     monid_api_key: str = os.getenv("MONID_API_KEY", "").strip()
     monid_api_base: str = os.getenv("MONID_API_BASE", "https://api.monid.ai").rstrip("/")
+    monid_serp_provider: str = os.getenv("MONID_SERP_PROVIDER", "").strip()
+    monid_serp_endpoint: str = os.getenv("MONID_SERP_ENDPOINT", "").strip()
+    monid_serp_input_json: str = os.getenv("MONID_SERP_INPUT_JSON", "").strip()
+    allow_monid_paid_wallet: bool = os.getenv("ALLOW_MONID_PAID_WALLET", "false").lower() == "true"
+    exa_api_key: str = os.getenv("EXA_API_KEY", "").strip()
+    exa_api_base: str = os.getenv("EXA_API_BASE", "https://api.exa.ai").rstrip("/")
     data_hub_per_run_cap_usd: float = float(os.getenv("DATA_HUB_PER_RUN_CAP_USD", "0.50"))
     data_hub_daily_cap_usd: float = float(os.getenv("DATA_HUB_DAILY_CAP_USD", "5.00"))
     input_cost_per_1m: float = float(os.getenv("INPUT_COST_PER_1M", "0.075"))

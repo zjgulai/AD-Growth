@@ -11,7 +11,7 @@ function renderDataHubSkeleton() {
       <div class="tile-hd">
         <div>
           <span class="tile-hd-title">第三方供应商 API Key 加密保险箱</span>
-          <span class="pill ok" id="dh-vault-count" style="margin-left:8px;">0/8 已就绪</span>
+          <span class="pill ok" id="dh-vault-count" style="margin-left:8px;">0/9 已就绪</span>
         </div>
         <span class="tile-hd-mono">WRITE-ONLY · ZERO-ECHO · HOT RELOAD</span>
       </div>
@@ -30,6 +30,9 @@ function renderDataHubSkeleton() {
       <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;">
         <label style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer;">
           <input type="checkbox" id="dh-maxcost-zero-lock" /> 🔒 纯白嫖锁 (maxCost = $0.00)
+        </label>
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer;">
+          <input type="checkbox" id="dh-allow-monid-wallet" /> 允许调用 Monid 充值余额 (0-Markup 付费池)
         </label>
         <label style="font-size:12.5px;color:var(--ink-secondary);">单次上限 ($)<br /><input type="number" id="dh-per-run-cap" step="0.01" min="0" style="width:110px;margin-top:4px;" /></label>
         <label style="font-size:12.5px;color:var(--ink-secondary);">单日上限 ($)<br /><input type="number" id="dh-daily-cap" step="0.1" min="0" style="width:110px;margin-top:4px;" /></label>
@@ -125,12 +128,13 @@ function renderCredentialVault(payload, role) {
   if (!grid) return;
   const rows = payload.credentials || [];
   const count = document.getElementById("dh-vault-count");
-  if (count) { count.textContent = `${payload.configured_count || 0}/${payload.total_count || rows.length || 8} 已就绪`; count.className = payload.configured_count ? "pill ok" : "pill blue"; }
+  if (count) { count.textContent = `${payload.configured_count || 0}/${payload.total_count || rows.length || 9} 已就绪`; count.className = payload.configured_count ? "pill ok" : "pill blue"; }
   const isAdmin = role === "admin";
   grid.innerHTML = rows.map(row => {
     const st = credentialStatus(row);
     const masked = row.masked_preview ? ` <span class="mono">${escapeHtml(row.masked_preview)}</span>` : "";
     const verify = row.last_verify_status ? `<span class="pill ${row.last_verify_status === "VERIFIED_OK" ? "ok" : "warn"}">${escapeHtml(humanizeCode(row.last_verify_status))}</span>` : "";
+    const verifyHint = row.key_name === "EXA_API_KEY" ? `<div class="vault-note">Exa 验活默认仅本地格式校验（0 HTTP/0 费用）；付费探针需开启充值钱包后由 admin 二次确认。</div>` : "";
     const adminEditor = isAdmin ? `
       <input class="vault-input" id="dh-key-${row.key_name}" type="password" autocomplete="new-password" placeholder="粘贴 ${escapeHtml(row.key_name)}，保存后不回显" />
       <div class="vault-actions">
@@ -145,6 +149,7 @@ function renderCredentialVault(payload, role) {
       </div>
       <div class="vault-meta"><span class="pill blue">${escapeHtml(row.tier)}</span><span class="pill ${st.pill}">${st.text}</span>${masked}${verify}</div>
       <div class="vault-benefit">${escapeHtml(row.free_benefit || "")}</div>
+      ${verifyHint}
       ${row.apply_url ? `<a class="vault-link" href="${escapeHtml(row.apply_url)}" target="_blank" rel="noopener noreferrer">去官网申请/领免费 Key ↗</a>` : `<div class="vault-note">使用现有 LLM 中转站配置</div>`}
       ${adminEditor}
     </div>`;
@@ -182,15 +187,17 @@ async function clearProviderCredential(keyName) {
 function renderDataHubPolicy(policy, role) {
   const isAdmin = role === "admin";
   const lock = document.getElementById("dh-maxcost-zero-lock");
+  const wallet = document.getElementById("dh-allow-monid-wallet");
   const perRun = document.getElementById("dh-per-run-cap");
   const daily = document.getElementById("dh-daily-cap");
   const ttl = document.getElementById("dh-cache-ttl");
   if (!lock) return;
   lock.checked = !!policy.max_cost_zero_lock;
+  if (wallet) wallet.checked = !!policy.allow_monid_paid_wallet;
   perRun.value = policy.per_run_cap_usd;
   daily.value = policy.daily_workspace_cap_usd;
   ttl.value = policy.cache_ttl_days;
-  [lock, perRun, daily, ttl].forEach(el => { el.disabled = !isAdmin; });
+  [lock, wallet, perRun, daily, ttl].forEach(el => { if (el) el.disabled = !isAdmin; });
   const saveBtn = document.getElementById("dh-policy-save");
   if (saveBtn) saveBtn.style.display = isAdmin ? "" : "none";
   const purgeBtn = document.getElementById("dh-purge-btn");
@@ -253,6 +260,7 @@ function renderDataHubScenarios(catalog) {
 async function saveDataHubPolicy() {
   const payload = {
     max_cost_zero_lock: document.getElementById("dh-maxcost-zero-lock").checked,
+    allow_monid_paid_wallet: !!document.getElementById("dh-allow-monid-wallet")?.checked,
     per_run_cap_usd: parseFloat(document.getElementById("dh-per-run-cap").value || "0.5"),
     daily_workspace_cap_usd: parseFloat(document.getElementById("dh-daily-cap").value || "5"),
     cache_ttl_days: parseInt(document.getElementById("dh-cache-ttl").value || "7", 10),

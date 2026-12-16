@@ -1,4 +1,4 @@
-"""Step 23 / v4.8.1-craft acceptance: workspace slots, sandbox boundary, zero-enum UI and visual debt."""
+"""Step 23 / v4.9.0-live-autopilot acceptance: workspace slots, sandbox boundary, zero-enum UI and visual debt."""
 from __future__ import annotations
 
 import json
@@ -167,7 +167,7 @@ def test_index_and_tools_html_enforce_cache_busting_and_no_cache_headers():
         refs = re.findall(r'(?:href|src)="(/static/[^"]+\.(?:css|js))(?:\?[^"]*)?"', html)
         assert refs, name
         for ref in refs:
-            assert f'{ref}?v=4.8.1' in html, f"{name} missing cache busting for {ref}"
+            assert f'{ref}?v=4.9.0' in html, f"{name} missing cache busting for {ref}"
         assert "ui_craft.js" in html if name == "index.html" else "tools.js" in html
     script = (REPO_ROOT / "scripts" / "measure_craft_baseline.py").read_text(encoding="utf-8")
     assert len(script.splitlines()) <= 180 and "/api/v4/workspace-status" in script

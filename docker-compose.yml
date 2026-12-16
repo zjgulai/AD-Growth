@@ -1,4 +1,4 @@
-# AD-Growth v4.8.1-craft — Tencent Cloud Docker delivery.
+# AD-Growth v4.9.0-live-autopilot — Tencent Cloud Docker delivery.
 #
 # Two deployment modes:
 #   1. Host-nginx mode (default, used on the production server):
@@ -20,7 +20,7 @@ services:
       args:
         APT_MIRROR: ${APT_MIRROR:-mirrors.ustc.edu.cn}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.cloud.tencent.com/pypi/simple}
-    image: momcozy-ad-growth:4.8.1-craft
+    image: momcozy-ad-growth:4.9.0-live-autopilot
     container_name: momcozy-ad-growth
     restart: unless-stopped
     env_file:
