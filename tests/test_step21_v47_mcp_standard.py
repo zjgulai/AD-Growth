@@ -58,9 +58,9 @@ def tool_text(response):
     return response.json()["result"]["content"][0]["text"]
 
 
-def test_mcp_catalog_covers_all_51_tools_with_100pct_annotations_and_6_toolsets():
+def test_mcp_catalog_covers_all_55_tools_with_100pct_annotations_and_6_toolsets():
     registered = set(mcp_server.mcp._tool_manager._tools)
-    assert len(TOOL_METADATA) == 51
+    assert len(TOOL_METADATA) == 55
     assert set(TOOL_METADATA) == registered
     assert len(TOOLSET_ORDER) == 6
     assert len(RESOURCE_DEFINITIONS) == 6
@@ -73,10 +73,10 @@ def test_mcp_catalog_covers_all_51_tools_with_100pct_annotations_and_6_toolsets(
         assert all(isinstance(getattr(ann, key), bool) for key in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"))
         assert tool.meta["toolset"] == meta["toolset"]
         assert tool.meta["requiredRole"] == meta["required_role"]
-    assert sum(1 for meta in TOOL_METADATA.values() if meta.get("supports_async_handoff")) == 7
+    assert sum(1 for meta in TOOL_METADATA.values() if meta.get("supports_async_handoff")) == 9
     assert set(HEAVY_ASYNC_TOOLS) == {name for name, meta in TOOL_METADATA.items() if meta.get("supports_async_handoff")}
     manifest = build_public_manifest()
-    assert manifest["tool_count"] == 51 and manifest["resource_count"] == 6 and manifest["prompt_count"] == 4
+    assert manifest["tool_count"] == 55 and manifest["resource_count"] == 6 and manifest["prompt_count"] == 4
     assert manifest["canonical_mcp_url"] == "https://aigc.sagegogo.com/mcp"
     assert "ad.sagegogo.com/mcp/" in manifest["domain_separation"]
 
@@ -86,14 +86,14 @@ def test_streamable_http_mcp_initialize_ping_and_progressive_toolset_filtering()
         init = client.post("/mcp", json=rpc("initialize", {"protocolVersion": "2025-03-26"}))
         assert init.status_code == 200
         assert init.headers.get("mcp-session-id")
-        assert init.json()["result"]["serverInfo"]["version"] == "4.7.0-mcp-standard"
+        assert init.json()["result"]["serverInfo"]["version"] == "4.8.0-brand-aff-intel"
         assert client.post("/mcp", json=rpc("ping")).json()["result"] == {}
         batch = client.post("/mcp", json=[rpc("ping", req_id=20), rpc("ping", req_id=21)])
         assert batch.status_code == 200 and len(batch.json()) == 2
         notification = client.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}})
         assert notification.status_code == 202
         full = client.post("/mcp", json=rpc("tools/list", req_id=2)).json()["result"]["tools"]
-        assert len(full) == 51
+        assert len(full) == 55
         assert all("annotations" in item for item in full)
         filtered_resp = client.post("/mcp?toolsets=meta_ops", json=rpc("tools/list", req_id=4))
         filtered = filtered_resp.json()["result"]["tools"]
@@ -143,7 +143,7 @@ def test_mcp_three_role_bearer_rbac_and_query_token_rejection(mcp_auth_env):
         operator = {"Authorization": "Bearer " + TOKENS["operator"]}
         admin = {"Authorization": "Bearer " + TOKENS["admin"]}
         guest_tools = client.post("/mcp", json=rpc("tools/list"), headers=guest).json()["result"]["tools"]
-        assert 0 < len(guest_tools) < 51
+        assert 0 < len(guest_tools) < 55
         readonly = client.post("/mcp", json=call_tool("run_cross_domain_trigger_hub"), headers=guest)
         assert readonly.status_code == 200 and readonly.json()["result"]["isError"] is False
         forbidden = client.post("/mcp", json=call_tool("record_executed_ticket_action", {"ad_id": "A", "sku_code": "M5", "channel": "tiktok_shop", "priority": "P1", "action_detail": "x", "baseline_cpa_usd": 1, "baseline_roas": 1}), headers=guest)
@@ -229,7 +229,7 @@ def test_daily_patrol_supports_entry_c_radar_and_purges_expired_md_cache(tmp_pat
 
 def test_tools_page_mcp_configurator_manifest_and_host_snippets():
     manifest = build_public_manifest()
-    assert manifest["tool_count"] == 51
+    assert manifest["tool_count"] == 55
     assert set(manifest["hosts"]) == {"sage", "lobsterai", "cursor", "claude_code"}
     assert manifest["hosts"]["cursor"]["mcp_json"]["mcpServers"]["ad-growth"]["url"] == "https://aigc.sagegogo.com/mcp"
     html = (REPO_ROOT / "static" / "tools.html").read_text(encoding="utf-8")
@@ -249,7 +249,7 @@ def test_env_examples_and_readme_consistency():
         return {line.split("=", 1)[0].strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#") and "=" in line}
     assert env_keys(dev) == env_keys(prod)
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "51 tools" in readme and "https://aigc.sagegogo.com/mcp" in readme
+    assert "55 tools" in readme and "https://aigc.sagegogo.com/mcp" in readme
     assert "exactly 43 MCP tools" not in readme and "exactly 48" not in readme
     assert "ad.sagegogo.com/mcp/" in readme
 

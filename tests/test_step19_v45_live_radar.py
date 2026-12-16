@@ -147,8 +147,8 @@ def test_skill_md_protocol_auth_header_and_zero_secret_leakage(prod_env):
         assert bearer_resp.status_code == 200
         manifest_resp = client.get("/api/v4/skill-manifest", headers={"X-Skill-Token": "v45-skill-token-secret-991"})
         assert manifest_resp.status_code == 200
-        assert manifest_resp.json()["protocol_version"] == "4.7.0-mcp-standard"
-        assert manifest_resp.json()["mcp_tool_count"] == 51
+        assert manifest_resp.json()["protocol_version"] == "4.8.0-brand-aff-intel"
+        assert manifest_resp.json()["mcp_tool_count"] == 55
         for workflow in ["morning-patrol", "competitor-raid", "voc-counter", "causal-arbitration"]:
             resp = client.get(f"/skills/momcozy-ad-growth/workflows/{workflow}.md", headers={"X-Skill-Token": "v45-skill-token-secret-991"})
             assert resp.status_code == 200
@@ -156,7 +156,7 @@ def test_skill_md_protocol_auth_header_and_zero_secret_leakage(prod_env):
         assert client.get("/skills/momcozy-ad-growth/workflows/unknown.md", headers={"X-Skill-Token": "v45-skill-token-secret-991"}).status_code == 404
         body = header_resp.text + bearer_resp.text + manifest_resp.text
         assert "name: momcozy-ad-growth" in header_resp.text
-        assert "mcp_tools_count: 51" in header_resp.text
+        assert "mcp_tools_count: 55" in header_resp.text
         for secret in secrets:
             assert secret not in body
 
@@ -199,7 +199,7 @@ def test_rbac_guest_readonly_vs_operator_on_v45_endpoints_and_10mb_csv_cap(prod_
 def test_mcp_43_tools_registered_and_v45_tools_functional(tmp_path, monkeypatch):
     st = AdGrowthStore(str(tmp_path / "mcp-v45.duckdb"))
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 51
+    assert len(mcp_server.mcp._tool_manager._tools) == 55
     for name in ["run_entry_c_micro_cent_radar", "build_one_shoot_three_cuts_production_pack", "mine_competitor_negative_reviews_to_counter_pack", "export_agent_skill_md_bundle"]:
         assert callable(getattr(mcp_server, name))
 
@@ -216,7 +216,7 @@ def test_mcp_43_tools_registered_and_v45_tools_functional(tmp_path, monkeypatch)
     assert voc["counter_packs"]
     assert all(row["market"] == "NA" for row in voc["counter_packs"])
     bundle = json.loads(mcp_server.export_agent_skill_md_bundle())
-    assert bundle["skill_manifest"]["mcp_tool_count"] == 51
+    assert bundle["skill_manifest"]["mcp_tool_count"] == 55
     assert "name: momcozy-ad-growth" in bundle["skill_markdown"]
 
 

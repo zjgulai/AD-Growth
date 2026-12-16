@@ -5,7 +5,7 @@ module: ad-growth
 topic: mcp-standard
 status: stable
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-15
 owner: self
 source: human+ai
 ---
@@ -23,7 +23,7 @@ Product identity:
   "product_slug": "ad_growth",
   "display_name": "AD-Growth 双脑增长与数据枢纽",
   "server_name": "Momcozy-AD-Growth",
-  "version": "4.7.0-mcp-standard",
+  "version": "4.8.0-brand-aff-intel",
   "mcp_protocol_version": "2025-03-26"
 }
 ```
@@ -57,21 +57,21 @@ Implemented methods:
 
 Notifications without `id` return HTTP 202. `initialize` returns capabilities for tools, resources, and prompts and emits `Mcp-Session-Id`. `GET /mcp` returns an SSE keepalive stream when the client sends `Accept: text/event-stream`; ordinary GET requests return a compact discovery document. `DELETE /mcp` closes the logical session.
 
-Toolset selection can be supplied by `?toolsets=core,meta_ops` or `X-MCP-Toolsets: core,meta_ops`. When omitted, all 51 tools subject to role visibility are returned. When present, the response is the selected union plus the always-visible core tools.
+Toolset selection can be supplied by `?toolsets=core,meta_ops` or `X-MCP-Toolsets: core,meta_ops`. When omitted, all 55 tools subject to role visibility are returned. When present, the response is the selected union plus the always-visible core tools.
 
 ## 4. Tool count and toolsets
 
-The registry contains exactly 51 tools: the existing 48 plus `list_available_mcp_toolsets`, `get_mcp_job_status`, and `cancel_mcp_job`.
+The registry contains exactly 55 tools: the v4.7 51-tool catalog plus four Brand Guard / Competitor Aff intelligence tools.
 
 | Toolset | Count | Purpose |
 |---|---:|---|
 | `core` | 10 | discovery, async jobs, runtime read models, L0 reconciliation status |
 | `meta_ops` | 10 | Meta operating loop |
 | `creative_compliance` | 9 | creative intelligence and compliance |
-| `omnichannel` | 5 | Amazon, creators, SKU health |
-| `causal_defense` | 4 | causal incrementality and executive snapshot |
+| `omnichannel` | 7 | Amazon, creators, SKU health |
+| `causal_defense` | 6 | causal incrementality and executive snapshot |
 | `data_hub_admin` | 13 | data router, radar, admin writes, AD-Agent bridge |
-| **Total** | **51** |  |
+| **Total** | **55** |  |
 
 Always-visible tools in explicit bundles:
 
@@ -94,6 +94,8 @@ When `AUTH_ENABLED=true`, `/mcp`, `/api/v4/mcp-manifest`, `/api/v4/mcp-tokens`, 
 Roles are ordered `guest < operator < admin`. A role may call tools requiring its own role or a lower role. Forbidden calls return an MCP tool result with `isError=true` and a JSON payload containing `status=ERR_MCP_FORBIDDEN_ROLE`; they do not become HTTP 500 responses.
 
 `reconcile_third_party_orders_csv` is dynamically elevated from guest-readable status queries to operator when `csv_path`, `csv_text`, or `reset=true` is supplied.
+
+v4.8 adds two dynamic rules. `uncloak_and_attribute_suspicious_ad_url` is guest-only in static zero-network mode and becomes operator when `allow_network=true`. `analyze_competitor_affiliate_landscape` is guest only for a pure stored-summary call with empty `csv_text`, `refresh=false`, and a finite numeric `max_cost_usd` exactly equal to `0.0`; positive or negative cost, malformed/non-finite cost, CSV input, or refresh all fail closed to operator.
 
 ## 6. MCP token vault
 
@@ -127,7 +129,7 @@ Prompt responses use standard MCP `messages` with user-role text content.
 
 ## 9. Bounded sync-to-async heavy-job handoff
 
-Seven heavy tools support async handoff:
+Nine heavy tools support async handoff:
 
 - `run_entry_c_micro_cent_radar`
 - `execute_budget_guarded_data_collection`
@@ -136,6 +138,8 @@ Seven heavy tools support async handoff:
 - `enrich_video_or_image_ad`
 - `export_weekly_executive_snapshot`
 - `mine_competitor_negative_reviews_to_counter_pack`
+- `scan_offsite_brand_bidding_violations`
+- `analyze_competitor_affiliate_landscape`
 
 Wait budget resolution:
 
@@ -216,7 +220,7 @@ A deployment is EMG-MCP v1.0 compliant only when all eight dimensions pass:
 |---|---|
 | 1. Identity and domain isolation | canonical URL, product slug, display name, and AD-Agent separation are consistent everywhere |
 | 2. Transport interoperability | remote HTTP, zero-DuckDB stdio proxy, and local offline stdio all complete `initialize` and `tools/list` |
-| 3. Catalog exactness | exactly 51 tools, six toolsets, complete input schemas, annotations, resources, and prompts |
+| 3. Catalog exactness | exactly 55 tools, six toolsets, complete input schemas, annotations, resources, and prompts |
 | 4. Least privilege | guest/operator/admin visibility and dynamic CSV mutation elevation match the RBAC matrix |
 | 5. Secret custody | encrypted token vault, query-token rejection, no plaintext or masked secret in any MCP surface |
 | 6. Async resilience | bounded sync handoff, owner-role isolation, cancellation, TTL, and four-job capacity all pass contract tests |

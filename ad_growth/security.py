@@ -7,6 +7,7 @@ Production Security Layer for AD-Growth v4.1-workbench (Tencent Cloud Docker Rea
 - Zero-Trust SSRF Guard blocking private IPs, redirects & Tencent Cloud metadata (169.254.0.23).
 """
 from collections import deque
+import asyncio
 import base64
 import datetime as dt
 import hashlib
@@ -19,8 +20,10 @@ import threading
 import time
 import urllib.parse
 from typing import Any
+import httpcore
 import httpx
 from fastapi import Request, Response
+from httpcore import SOCKET_OPTION, AnyIOBackend, AsyncNetworkStream
 
 SESSION_COOKIE_NAME = "ad_growth_session"
 VALID_ROLES = {"admin", "operator", "guest"}
@@ -216,6 +219,13 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("POST", "/api/v4/radar/scan"),
     ("POST", "/api/v4/voc/upload-csv"),
     ("POST", "/api/v4/voc/reset"),
+    ("POST", "/api/v4/brand-guard/scan"),
+    ("POST", "/api/v4/brand-guard/uncloak"),
+    ("POST", "/api/v4/brand-guard/upload-csv"),
+    ("POST", "/api/v4/brand-guard/reset"),
+    ("POST", "/api/v4/competitor-aff/scan"),
+    ("POST", "/api/v4/competitor-aff/upload-csv"),
+    ("POST", "/api/v4/competitor-aff/reset"),
 )
 
 
@@ -290,34 +300,86 @@ def _is_disallowed_ip(ip_str: str) -> bool:
     )
 
 
-def validate_public_http_url(url: str) -> str:
+def is_disallowed_ip(ip_str: str) -> bool:
+    return _is_disallowed_ip(ip_str)
+
+
+def _public_http_url_parts(url: str) -> tuple[Any, str, int]:
     parsed = urllib.parse.urlparse((url or "").strip())
     if parsed.scheme not in ("http", "https"):
         raise ValueError(f"仅允许 http/https 公网地址，拒绝协议: {parsed.scheme or 'empty'}")
-    host = (parsed.hostname or "").strip().lower()
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("安全门禁拦截：URL 不得携带 userinfo 凭证")
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
     if not host or host in BLOCKED_HOSTS or host.endswith(".internal") or host.endswith(".local"):
         raise ValueError(f"安全门禁拦截受限主机: {host}")
-
-    # Direct IP literal check
     try:
         if _is_disallowed_ip(host):
             raise ValueError(f"安全门禁拦截内网/保留 IP: {host}")
     except ValueError as exc:
         if "安全门禁" in str(exc):
             raise
+    return parsed, host, parsed.port or (443 if parsed.scheme == "https" else 80)
 
-    # DNS resolution check (all A & AAAA records must be public)
+
+def _resolve_public_ip_pins(host: str, port: int) -> list[str]:
     try:
-        addr_infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+        addr_infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror as exc:
         raise ValueError(f"域名解析失败: {host}") from exc
-
-    for _, _, _, _, sockaddr in addr_infos:
-        resolved_ip = sockaddr[0]
+    if not addr_infos:
+        raise ValueError(f"域名解析失败: {host}")
+    ips: list[str] = []
+    for *_unused, sockaddr in addr_infos:
+        resolved_ip = str(sockaddr[0])
         if _is_disallowed_ip(resolved_ip):
             raise ValueError(f"SSRF 防护拦截：域名 {host} 解析到受限内网 IP ({resolved_ip})")
+        if resolved_ip not in ips:
+            ips.append(resolved_ip)
+    return ips
 
+
+def validate_public_http_url(url: str) -> str:
+    _parsed, host, port = _public_http_url_parts(url)
+    _resolve_public_ip_pins(host, port)
     return url
+
+
+def validated_public_ip_pins(url: str) -> tuple[str, list[str]]:
+    """Validate a URL and atomically return the public IP pins for the actual TCP connect."""
+    _parsed, host, port = _public_http_url_parts(url)
+    return host, _resolve_public_ip_pins(host, port)
+
+
+class _PinnedAnyIOBackend(AnyIOBackend):
+    """AnyIO backend that connects only to IP addresses already accepted by the SSRF guard."""
+
+    def __init__(self) -> None:
+        self._pins: dict[str, str] = {}
+
+    def pin(self, host: str, ips: list[str]) -> None:
+        if ips:
+            self._pins[host.lower().rstrip(".").strip("[]")] = ips[0]
+
+    async def connect_tcp(self, host: str, port: int, timeout: float | None = None, local_address: str | None = None, socket_options: list[SOCKET_OPTION] | None = None) -> AsyncNetworkStream:
+        pinned_ip = self._pins.get(host.lower().rstrip(".").strip("[]"))
+        if not pinned_ip:
+            raise ValueError(f"SSRF 防护拦截：缺少已验证 IP pin: {host}")
+        return await super().connect_tcp(pinned_ip, port, timeout=timeout, local_address=local_address, socket_options=socket_options)
+
+
+class _PinnedHTTPTransport(httpx.AsyncBaseTransport):
+    """Small httpx transport backed by one short-lived httpcore pool with validated DNS pins."""
+
+    def __init__(self) -> None:
+        self.backend = _PinnedAnyIOBackend()
+        self.pool = httpcore.AsyncConnectionPool(network_backend=self.backend, max_connections=8, max_keepalive_connections=0)
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        return await self.pool.handle_async_request(request)
+
+    async def aclose(self) -> None:
+        await self.pool.aclose()
 
 
 def enforce_media_input_policy(media_url: str) -> None:
@@ -368,7 +430,9 @@ async def safe_fetch_bytes(
     json_payload: dict[str, Any] | None = None,
 ) -> tuple[bytes, str]:
     """Downloads remote content safely with per-hop SSRF validation and strict byte cap."""
-    current_url = validate_public_http_url(url)
+    current_url = str(url or "")
+    if len(current_url.encode("utf-8")) > 16 * 1024:
+        raise ValueError("initial url exceeds the 16KB zero-trust input cap")
     req_headers = headers or {"User-Agent": "Momcozy-ADGrowth-Bot/4.0"}
     sensitive_header_names = {"authorization", "proxy-authorization", "x-api-key", "cookie"}
     original_host = (urllib.parse.urlparse(current_url).hostname or "").lower()
@@ -378,23 +442,31 @@ async def safe_fetch_bytes(
     if method not in {"GET", "POST"}:
         raise ValueError(f"safe_fetch_bytes 仅允许 GET/POST，拒绝方法: {method}")
 
-    async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False) as client:
+    transport = _PinnedHTTPTransport()
+    async with httpx.AsyncClient(timeout=timeout_sec, follow_redirects=False, transport=transport, trust_env=False) as client:
         current_method = method
         current_payload = json_payload if method == "POST" else None
         hop_headers = dict(req_headers)
         for _ in range(max_redirects + 1):
+            host, ips = await asyncio.to_thread(validated_public_ip_pins, current_url)
+            transport.backend.pin(host, ips)
             async with client.stream(current_method, current_url, headers=hop_headers, json=current_payload) as resp:
+                cookies = getattr(client, "cookies", None)
+                if cookies is not None:
+                    cookies.clear()
                 if resp.status_code in (301, 302, 303, 307, 308):
                     loc = resp.headers.get("location", "").strip()
                     if not loc:
                         raise ValueError("重定向缺少 Location 头")
                     next_url = urllib.parse.urljoin(current_url, loc)
-                    current_url = validate_public_http_url(next_url)
-                    next_host = (urllib.parse.urlparse(current_url).hostname or "").lower()
+                    if len(next_url.encode("utf-8")) > 16 * 1024:
+                        raise ValueError("redirect location exceeds the 16KB zero-trust input cap")
+                    next_host = (urllib.parse.urlparse(next_url).hostname or "").lower()
                     if next_host != original_host:
                         hop_headers = {k: v for k, v in req_headers.items() if k.lower() not in sensitive_header_names}
-                    if urllib.parse.urlparse(current_url).scheme == "http" and any(k.lower() in sensitive_header_names for k in hop_headers):
+                    if urllib.parse.urlparse(next_url).scheme == "http" and any(k.lower() in sensitive_header_names for k in hop_headers):
                         raise ValueError("安全门禁拦截：不得通过明文 HTTP 转发凭证请求头")
+                    current_url = next_url
                     if resp.status_code in (301, 302, 303):
                         current_method = "GET"
                         current_payload = None

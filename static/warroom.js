@@ -938,7 +938,10 @@
       }
       const logoutBtn = document.getElementById("nav-logout-btn");
       if (logoutBtn) logoutBtn.style.display = "";
-      if (user.role === "guest") applyGuestWriteGuards();
+      if (user.role === "guest") {
+        applyGuestWriteGuards();
+        if (typeof applyBrandAffGuestGuards === "function") applyBrandAffGuestGuards();
+      }
       renderTicketsCards();
       return user;
     } catch (_) {

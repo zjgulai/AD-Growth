@@ -15,13 +15,16 @@ import urllib.parse
 from typing import Any, Awaitable, Callable
 
 from ad_growth.credential_vault import pinned_https_base_url, resolve_secret
+from ad_growth.paid_serp_normalize import (
+    normalize_paid_serp_item as _normalize_paid_serp_item,
+    paid_rows_markdown as _paid_rows_markdown,
+)
 from ad_growth.security import safe_fetch_bytes
 
 FetchFn = Callable[..., Awaitable[tuple[bytes, str]]]
 
 
-def _as_dict(value: Any) -> dict[str, Any]:
-    return value if isinstance(value, dict) else {}
+def _as_dict(value: Any) -> dict[str, Any]: return value if isinstance(value, dict) else {}
 
 
 def _days_since(start_ts: Any, end_ts: Any = None) -> int:
@@ -216,8 +219,7 @@ def _payload(raw: bytes) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def _dict_list(value: Any) -> list[dict[str, Any]]:
-    return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
+def _dict_list(value: Any) -> list[dict[str, Any]]: return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
 
 
 def _nested_dict_list(payload: dict[str, Any], *keys: str) -> list[dict[str, Any]]:
@@ -231,6 +233,13 @@ def _nested_dict_list(payload: dict[str, Any], *keys: str) -> list[dict[str, Any
         if rows:
             return rows
     return []
+
+
+def _has_nested_list_key(payload: dict[str, Any], key: str) -> bool: return isinstance(payload.get(key), list) or isinstance(_as_dict(payload.get("data")).get(key), list)
+
+
+def _serp_market_params(market: str) -> tuple[str, str]:
+    return {"US": ("us", "en"), "NA": ("us", "en"), "CA": ("ca", "en"), "GB": ("uk", "en"), "UK": ("uk", "en"), "DE": ("de", "de"), "EU": ("de", "de"), "FR": ("fr", "fr")}.get((market or "NA").upper(), ("us", "en"))
 
 
 async def fetch_firecrawl_markdown(target_query: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
@@ -258,13 +267,26 @@ async def fetch_litescrape_google_search(target_query: str, market: str, *, fetc
     key = resolve_secret(None, "LITESCRAPE_API_KEY")
     if not key:
         raise ValueError("LITESCRAPE_API_KEY is not configured")
-    country = "us" if market == "NA" else "de"
-    query = urllib.parse.urlencode({"q": target_query, "gl": country, "hl": "en", "fast": "true"})
+    gl, hl = _serp_market_params(market)
+    query = urllib.parse.urlencode({"q": target_query, "gl": gl, "hl": hl, "fast_mode": "true"})
     body, _ = await (fetcher or safe_fetch_bytes)(f"https://api.litescrape.com/api/google/search?{query}", headers={"Authorization": f"Bearer {key}"}, max_bytes=5 * 1024 * 1024, timeout_sec=20.0)
     payload = _payload(body)
     rows = _nested_dict_list(payload, "organic_results", "results", "items")
     markdown = "\n\n".join(f"## {r.get('title','result')}\n{r.get('link') or r.get('url','')}\n{r.get('snippet') or r.get('description','')}" for r in rows)
     return {"rows": rows, "markdown": markdown, "calls": 1, "cost_usd": 0.00015, "mode": "litescrape_direct", "no_data": False}
+
+
+async def fetch_litescrape_google_paid_ads(target_query: str, market: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
+    """Direct Litescrape paid Google ads extraction using the search endpoint's non-fast ads group."""
+    key = resolve_secret(None, "LITESCRAPE_API_KEY")
+    if not key: raise ValueError("LITESCRAPE_API_KEY is not configured")
+    gl, hl = _serp_market_params(market)
+    query = urllib.parse.urlencode({"q": target_query, "gl": gl, "hl": hl, "fast_mode": "false"})
+    body, _ = await (fetcher or safe_fetch_bytes)(f"https://api.litescrape.com/api/google/search?{query}", headers={"Authorization": f"Bearer {key}"}, max_bytes=5 * 1024 * 1024, timeout_sec=20.0)
+    payload = _payload(body)
+    rows = [_normalize_paid_serp_item(item) for item in _nested_dict_list(payload, "ads")]
+    rows = [row for row in rows if row["ad_url"] or row["display_url"]]
+    return {"rows": rows, "markdown": _paid_rows_markdown(rows), "calls": 1, "cost_usd": 0.00015, "mode": "litescrape_paid_direct", "no_data": False, "paid_coverage": _has_nested_list_key(payload, "ads"), "empty_success": _has_nested_list_key(payload, "ads")}
 
 
 async def fetch_litescrape_shopify_products(target_query: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
@@ -302,14 +324,27 @@ def _dataforseo_rows(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], flo
     return rows, cost
 
 
-async def fetch_dataforseo_serp(target_query: str, market: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:
-    """Direct DataForSEO live Google organic SERP using the login:password Basic credential."""
+async def fetch_dataforseo_serp(target_query: str, market: str, *, fetcher: FetchFn | None = None, serp_result_type: str = "mixed") -> dict[str, Any]:
+    """Direct DataForSEO live Google SERP using the login:password Basic credential."""
+    if serp_result_type not in {"mixed", "organic", "paid"}:
+        raise ValueError("serp_result_type must be mixed, organic or paid")
     headers = _dataforseo_auth()
-    payload_in = [{"language_code": "en", "location_code": 2840 if market == "NA" else 2276, "keyword": target_query}]
+    location_map = {"US": (2840, "en"), "NA": (2840, "en"), "CA": (2124, "en"), "GB": (2826, "en"), "UK": (2826, "en"), "DE": (2276, "de"), "EU": (2276, "de"), "FR": (2250, "fr")}
+    location_code, language_code = location_map.get((market or "NA").upper(), (2840, "en"))
+    payload_in = [{"language_code": language_code, "location_code": location_code, "keyword": target_query}]
     body, _ = await (fetcher or safe_fetch_bytes)("https://api.dataforseo.com/v3/serp/google/organic/live/advanced", headers=headers, method="POST", json_payload=payload_in, max_bytes=5 * 1024 * 1024, timeout_sec=25.0)
-    rows, cost = _dataforseo_rows(_payload(body))
-    markdown = "\n\n".join(f"## {r.get('title','result')}\n{r.get('url','')}\n{r.get('description','')}" for r in rows)
-    return {"rows": rows, "markdown": markdown, "calls": 1, "cost_usd": cost or 0.0024, "mode": "dataforseo_direct", "no_data": False}
+    payload = _payload(body)
+    items_returned = any(isinstance(result.get("items"), list) for task in _dict_list(payload.get("tasks")) for result in _dict_list(task.get("result")))
+    rows, cost = _dataforseo_rows(payload)
+    if serp_result_type != "mixed":
+        rows = [row for row in rows if str(row.get("type") or "organic") == serp_result_type]
+    if serp_result_type == "paid":
+        rows = [_normalize_paid_serp_item(row) for row in rows]
+        rows = [row for row in rows if row["ad_url"] or row["display_url"]]
+        markdown = _paid_rows_markdown(rows)
+    else:
+        markdown = "\n\n".join(f"## {r.get('title','result')}\n{r.get('url','')}\n{r.get('description','')}" for r in rows)
+    return {"rows": rows, "markdown": markdown, "calls": 1, "cost_usd": cost or 0.0024, "mode": "dataforseo_paid_direct" if serp_result_type == "paid" else "dataforseo_direct", "no_data": False, "paid_coverage": items_returned if serp_result_type == "paid" else None, "empty_success": items_returned if serp_result_type == "paid" else False}
 
 
 async def fetch_dataforseo_amazon_reviews(target_query: str, market: str, *, fetcher: FetchFn | None = None) -> dict[str, Any]:

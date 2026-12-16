@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sys
 import uuid
 from typing import Any
@@ -64,6 +65,22 @@ def _dynamic_required_role(tool_name: str, arguments: dict[str, Any]) -> str:
         str(arguments.get("csv_path") or "").strip() or str(arguments.get("csv_text") or "").strip() or bool(arguments.get("reset"))
     ):
         return "operator"
+    if tool_name == "uncloak_and_attribute_suspicious_ad_url" and bool(arguments.get("allow_network")):
+        return "operator"
+    if tool_name == "analyze_competitor_affiliate_landscape":
+        missing = object()
+        raw_cost = arguments.get("max_cost_usd", missing)
+        try:
+            requested_cost = 0.0 if raw_cost is missing else math.nan if raw_cost is None or (isinstance(raw_cost, str) and not raw_cost.strip()) else float(raw_cost)
+        except (TypeError, ValueError):
+            requested_cost = math.nan
+        pure_summary = (
+            not str(arguments.get("csv_text") or "").strip()
+            and not bool(arguments.get("refresh"))
+            and math.isfinite(requested_cost)
+            and requested_cost == 0.0
+        )
+        return "guest" if pure_summary else "operator"
     return base
 
 
