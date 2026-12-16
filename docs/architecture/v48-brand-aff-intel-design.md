@@ -653,7 +653,7 @@ momcozy_present, momcozy_rank, monthly_traffic_or_views
 
 网络错误：
 
-- 单跳 DNS/SSRF 非法：停止该链并记录 `blocked_reason`。
+- 单跳 DNS/SSRF 非法：停止该链并记录 `blocked_reason`；受限目标包括私网、metadata、CGNAT/shared address space 与 IPv4-mapped 形式的受限 IPv4 地址。
 - 单跳超时/5xx/非 HTML：终止该链，保留已取证 hops，不伪造 final URL。
 - 最多 8 跳；超过后标记 `MAX_HOPS_EXCEEDED`。
 - 不做指数重试。

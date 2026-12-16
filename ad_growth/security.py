@@ -286,12 +286,19 @@ def extract_client_ip(request: Request) -> str:
 # ==============================================================================
 # Zero-Trust SSRF Guard (Blocks Private IPs, Metadata & Unsafe Redirects)
 # ==============================================================================
+CGNAT_SHARED_ADDRESS_SPACE = ipaddress.ip_network("100.64.0.0/10")
+EXPLICITLY_BLOCKED_IPS = {"169.254.0.23", "169.254.169.254", "100.100.100.200"}
+
+
 def _is_disallowed_ip(ip_str: str) -> bool:
     ip = ipaddress.ip_address(ip_str)
-    if ip_str in ("169.254.0.23", "169.254.169.254", "100.100.100.200"):
+    if isinstance(ip, ipaddress.IPv6Address):
+        ip = ip.ipv4_mapped or ip
+    if str(ip) in EXPLICITLY_BLOCKED_IPS:
         return True
     return (
-        ip.is_private
+        ip in CGNAT_SHARED_ADDRESS_SPACE
+        or ip.is_private
         or ip.is_loopback
         or ip.is_link_local
         or ip.is_multicast

@@ -324,3 +324,22 @@ def test_uncloak_max_hops_rejects_bool_non_integer_and_nan_cleanly():
     for bad in (True, False, 1.5, math.nan, "4", None):
         with pytest.raises(ValueError, match="max_hops"):
             asyncio.run(guard.uncloak_redirect_chain("https://example.com/x", max_hops=bad, allow_network=False))
+
+
+def test_ssrf_guard_blocks_cgnat_and_ipv4_mapped_metadata_literals():
+    from ad_growth.security import is_disallowed_ip, validate_public_http_url
+
+    blocked_hosts = [
+        "100.64.0.1",
+        "100.100.100.200",
+        "100.127.255.254",
+        "::ffff:100.64.0.1",
+        "::ffff:100.100.100.200",
+    ]
+    for host in blocked_hosts:
+        assert is_disallowed_ip(host), host
+        bracketed = f"[{host}]" if ":" in host else host
+        with pytest.raises(ValueError):
+            validate_public_http_url(f"http://{bracketed}/metadata")
+
+    assert not is_disallowed_ip("100.128.0.1")

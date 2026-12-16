@@ -49,7 +49,7 @@ def test_entry_c_two_stage_funnel_separates_api_cost_from_llm_cost_and_filters_e
 
 
 def test_entry_c_enforces_ssrf_guard_on_private_and_tencent_metadata_targets():
-    forbidden = ["http://169.254.0.23", "127.0.0.1", "http://192.168.1.10/admin"]
+    forbidden = ["http://169.254.0.23", "127.0.0.1", "http://192.168.1.10/admin", "http://100.64.0.1", "http://[::ffff:100.100.100.200]"]
     for target in forbidden:
         with pytest.raises(ValueError, match="内网|本机|metadata"):
             asyncio.run(run_entry_c_two_stage_radar(None, competitor_domain_or_brand=target, provider="replay", max_ads=4))
