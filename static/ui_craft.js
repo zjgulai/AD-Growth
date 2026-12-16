@@ -229,35 +229,8 @@ function closeSegMenus() {
   activeSegMenu = null;
 }
 function enhanceSegment(seg) {
-  if (!seg || seg.dataset.craftSeg === "1") return;
-  const buttons = [...seg.querySelectorAll(":scope > button.seg-item")];
-  if (buttons.length <= 4) return;
-  seg.dataset.craftSeg = "1";
-  const extra = buttons.slice(4);
-  extra.forEach(b => { b.classList.add("seg-overflow-item"); b.style.display = "none"; });
-  const trigger = craftEl("button", "seg-item seg-more-trigger", `更多工具 (${extra.length}) ▾`);
-  trigger.type = "button"; trigger.setAttribute("aria-haspopup", "menu"); trigger.setAttribute("aria-expanded", "false");
-  const menu = craftEl("div", "seg-more-menu"); menu.setAttribute("role", "menu"); menu.hidden = true;
-  extra.forEach(b => {
-    const item = craftEl("button", "seg-more-item", b.textContent.trim()); item.type = "button"; item.setAttribute("role", "menuitem");
-    item.addEventListener("click", () => { closeSegMenus(); b.click(); sync(); }); menu.append(item);
-  });
-  document.body.appendChild(menu);
-  const sync = () => {
-    const active = buttons.find(b => b.classList.contains("active")), idx = active ? buttons.indexOf(active) : -1;
-    const label = idx >= 4 ? `${active.textContent.trim()} ▾` : `更多工具 (${extra.length}) ▾`;
-    if (trigger.textContent !== label) trigger.textContent = label;
-    trigger.classList.toggle("active", idx >= 4);
-  };
-  trigger.addEventListener("click", ev => {
-    ev.stopPropagation(); const wasOpen = activeSegMenu === menu && !menu.hidden; closeSegMenus(); if (wasOpen) return;
-    const r = trigger.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 232))}px`; menu.style.top = `${r.bottom + 6}px`;
-    menu.hidden = false; activeSegMenu = menu; trigger.setAttribute("aria-expanded", "true");
-  });
-  seg.appendChild(trigger);
-  new MutationObserver(sync).observe(seg, { subtree: true, attributes: true, attributeFilter: ["class"] });
-  sync();
+  // Navigation folding disabled for full visibility
+  return;
 }
 function toggleAccountMenu(ev) { if (ev) ev.stopPropagation(); const menu = document.getElementById("account-menu"), btn = document.getElementById("account-menu-btn"); if (!menu) return; const open = menu.hidden; if (open && btn) { const br = btn.getBoundingClientRect(), hb = document.querySelector(".top-nav")?.getBoundingClientRect() || br, width = Math.min(216, window.innerWidth - 24); menu.style.top = `${Math.round(Math.max(br.bottom, hb.bottom) + 8)}px`; menu.style.left = `${Math.round(Math.min(window.innerWidth - width - 12, Math.max(12, br.right - width)))}px`; menu.style.right = "auto"; } menu.hidden = !open; btn?.setAttribute("aria-expanded", String(open)); }
 function closeAccountMenu() { const menu = document.getElementById("account-menu"); if (menu && !menu.hidden) { menu.hidden = true; document.getElementById("account-menu-btn")?.setAttribute("aria-expanded", "false"); } }

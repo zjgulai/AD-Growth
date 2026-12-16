@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momcozy AD-Growth v4.9.0 · Live Autopilot 增长工作台</title>
+  <title>Momcozy AD-Growth v5.0.0 · Live Autopilot 增长工作台</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/warroom.css?v=4.9.0" />
+  <link rel="stylesheet" href="/static/warroom.css?v=5.0.0" />
 </head>
 <body>
 <header class="top-nav">
@@ -14,7 +14,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v4.9.0 Autopilot</div>
+        <div class="brand-ver">v5.0.0 Autopilot</div>
       </div>
     </div>
     <div class="segmented slot-switch" id="workspace-slot-seg" aria-label="工作区槽位" title="三槽物理隔离：NA 北美 / EU 欧洲 / 沙盒演练">
@@ -342,11 +342,11 @@
       <div>
         <div class="field-eyebrow"><span>WHOLE-CATEGORY INTELLIGENCE</span><span>03 / 05</span></div>
         <h1 class="field-title">Steal the Whole Category.</h1>
-        <p class="field-sub">12 大母婴品牌实时并发拆解、16 维强类型判定、常青赢家加权指纹与落地页首屏断层红榜。</p>
+        <p class="field-sub">32 大母婴品牌 × 640 条在投广告实时闪电拆解、六维交叉切片、32×5 认知漏斗热力盘与落地页断层红绿对账。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn-pill primary" onclick="startCategoryStream('whole_category')">启动 144 Ads 全品类流</button>
-        <button class="btn-pill outline-blue" onclick="startCategoryStream('seed')">流式重跑 5 品牌核心集</button>
+        <button class="btn-pill primary" onclick="startCategoryBlitz()">⚡ 启动全品类闪电拆解</button>
+        <button class="btn-pill outline-blue" onclick="resetCategoryBlitz()">重置沙盘</button>
         <label class="file-pill">
           导入竞品 CSV
           <input type="file" accept=".csv" style="display:none" onchange="uploadCompetitorCSV(event)" />
@@ -364,49 +364,7 @@
       <span class="tile-hd-mono">TRUSTBRIEF FACTS · INDEPENDENT VETO · HUMAN FINAL REVIEW</span>
     </div>
     <div id="sub-03-matrix">
-    <div class="tile-card">
-      <div class="tile-hd">
-        <div>
-          <span class="tile-hd-title">全品类实时并发矩阵</span>
-          <span class="pill blue" id="stream-status-pill" style="margin-left:8px;">READY · 12 BRANDS</span>
-        </div>
-        <div class="segmented" id="matrix-brand-seg">
-          <button class="seg-item active" onclick="filterMatrixBrand('ALL', this)">全部</button>
-          <button class="seg-item" onclick="filterMatrixBrand('Momcozy', this)">Momcozy</button>
-          <button class="seg-item" onclick="filterMatrixBrand('Eufy', this)">Eufy</button>
-          <button class="seg-item" onclick="filterMatrixBrand('Elvie', this)">Elvie</button>
-          <button class="seg-item" onclick="filterMatrixBrand('Medela', this)">Medela</button>
-          <button class="seg-item" onclick="filterMatrixBrand('Spectra', this)">Spectra</button>
-          <button class="seg-item" onclick="filterMatrixBrand('LEAKS_ONLY', this)">仅看断层</button>
-        </div>
-      </div>
-      <div class="telem-grid">
-        <div><div class="kpi-label">Ads Scanned</div><div class="mono" style="font-size:24px;font-weight:700;" id="s-ads">0/144</div></div>
-        <div><div class="kpi-label">Typed Judgements</div><div class="mono" style="font-size:24px;font-weight:700;color:var(--action);" id="s-judge">0</div></div>
-        <div><div class="kpi-label">Throughput</div><div class="mono" style="font-size:24px;font-weight:700;" id="s-speed">0/s</div></div>
-        <div><div class="kpi-label">Elapsed</div><div class="mono" style="font-size:24px;font-weight:700;" id="s-time">0.0s</div></div>
-        <div><div class="kpi-label">Token Cost</div><div class="mono" style="font-size:24px;font-weight:700;" id="s-cost">$0.0000</div></div>
-        <div><div class="kpi-label">LP / FDA Leaks</div><div class="mono" style="font-size:24px;font-weight:700;color:var(--err-ink);" id="s-leaks">0</div></div>
-      </div>
-      <div class="progress-hairline"><div class="progress-fill" id="stream-prog"></div></div>
-      <div class="matrix-tray">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-family:var(--font-mono);font-size:12px;color:var(--ink-muted);">
-          <span>点击任意瓷块在右侧抽屉查看 16 维母婴拆解与反制产线</span>
-          <span id="matrix-legend-copy">● 蓝=首屏闭环 &nbsp; ● 琥珀=常青赢家 &nbsp; ● 红=断层/FDA红警 &nbsp; ● 青金石=并发扫描中</span>
-        </div>
-        <div class="ceramic-grid" id="tile-grid"></div>
-      </div>
-      <div class="grid-2" style="margin-bottom:0;margin-top:16px;">
-        <div>
-          <div class="tile-hd-mono" style="margin-bottom:10px;">实时痛点权重分布 (LONGEVITY WEIGHTED)</div>
-          <div id="live-pain-bars"></div>
-        </div>
-        <div>
-          <div class="tile-hd-mono" style="margin-bottom:10px;">毫秒级强类型判定记录 (LIVE TAPE)</div>
-          <div class="tape-list" id="live-tape"></div>
-        </div>
-      </div>
-    </div>
+    <div id="category-blitz-mount"></div>
     <div class="grid-2">
       <div class="tile-card" style="margin-bottom:0;">
         <div class="tile-hd">
@@ -888,15 +846,16 @@
 </div>
 <div class="cmdk-overlay" id="cmdk-overlay" onclick="closeCmdK()"><div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="全局命令面板" onclick="event.stopPropagation()"><input id="cmdk-input" class="cmdk-input" aria-label="搜索命令" placeholder="搜索工作区、SKU、参数或动作…"/><div id="cmdk-results"></div></div></div>
 <div class="toast" id="toast">已保存</div>
-<script src="/static/ui_craft.js?v=4.9.0"></script>
-<script src="/static/warroom.js?v=4.9.0"></script>
-<script src="/static/v4.js?v=4.9.0"></script>
-<script src="/static/content_compliance.js?v=4.9.0"></script>
-<script src="/static/omnichannel.js?v=4.9.0"></script>
-<script src="/static/causal_os.js?v=4.9.0"></script>
-<script src="/static/live_radar.js?v=4.9.0"></script>
-<script src="/static/data_hub.js?v=4.9.0"></script>
-<script src="/static/brand_aff_intel.js?v=4.9.0"></script>
-<script src="/static/cmdk.js?v=4.9.0"></script>
+<script src="/static/ui_craft.js?v=5.0.0"></script>
+<script src="/static/warroom.js?v=5.0.0"></script>
+<script src="/static/v4.js?v=5.0.0"></script>
+<script src="/static/content_compliance.js?v=5.0.0"></script>
+<script src="/static/omnichannel.js?v=5.0.0"></script>
+<script src="/static/causal_os.js?v=5.0.0"></script>
+<script src="/static/live_radar.js?v=5.0.0"></script>
+<script src="/static/data_hub.js?v=5.0.0"></script>
+<script src="/static/brand_aff_intel.js?v=5.0.0"></script>
+<script src="/static/cmdk.js?v=5.0.0"></script>
+<script src="/static/category_blitz.js?v=5.0.0"></script>
 </body>
 </html>
