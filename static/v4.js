@@ -38,9 +38,11 @@ function switchSub02(tab, btn) {
   document.getElementById("sub-02-actionlog").style.display = tab === "actionlog" ? "block" : "none";
   document.getElementById("sub-02-amazonppc").style.display = tab === "amazonppc" ? "block" : "none";
   document.getElementById("sub-02-defense").style.display = tab === "defense" ? "block" : "none";
+  document.getElementById("sub-02-brandguard").style.display = tab === "brandguard" ? "block" : "none";
   if (tab === "actionlog") refreshActionLogs();
   if (tab === "amazonppc" && typeof refreshAmazonPpc === "function") refreshAmazonPpc();
   if (tab === "defense" && typeof refreshDefenseSummary === "function") refreshDefenseSummary();
+  if (tab === "brandguard" && typeof refreshBrandGuard === "function") refreshBrandGuard();
   if (tab === "t6") refreshT6Monitor();
   if (tab === "preflight") { refreshPreflight(); refreshMetaRules(); }
 }
@@ -53,10 +55,12 @@ function switchSub04(tab, btn) {
   document.getElementById("sub-04-tcpl").style.display = tab === "tcpl" ? "block" : "none";
   document.getElementById("sub-04-skuhealth").style.display = tab === "skuhealth" ? "block" : "none";
   document.getElementById("sub-04-creators").style.display = tab === "creators" ? "block" : "none";
+  document.getElementById("sub-04-competitor-aff").style.display = tab === "competitorAff" ? "block" : "none";
   if (tab === "budget") refreshBudgetConstitution();
   if (tab === "tcpl") refreshTCPLCalibrator();
   if (tab === "skuhealth" && typeof refreshSkuHealth === "function") refreshSkuHealth();
   if (tab === "creators" && typeof refreshCreators === "function") refreshCreators();
+  if (tab === "competitorAff" && typeof refreshCompetitorAff === "function") refreshCompetitorAff();
 }
 
 async function refreshT6Monitor() {

@@ -7,6 +7,7 @@ no fetch logic is reimplemented here, and no voc_miner clustering/SKU/compliance
 """
 from __future__ import annotations
 
+import math
 import time
 import uuid
 from datetime import datetime, timezone
@@ -16,24 +17,17 @@ from ad_growth import data_catalog as catalog
 from ad_growth import data_hub_store as hub
 from ad_growth.credential_vault import resolve_secret
 from ad_growth.live_radar import _REPLAY_ADS, _target_is_forbidden
+from ad_growth.data_router_budget import release_paid_daily_budget, reserve_paid_daily_budget, validated_execution_inputs
+from ad_growth.data_router_voc import _REPLAY_SOCIAL_VOC, ingest_free_youtube_reddit_to_voc_pack, normalize_social_voc_rows
 from ad_growth.provider_clients import (
     MonidRunError, fetch_dataforseo_amazon_reviews, fetch_dataforseo_serp, fetch_firecrawl_markdown,
-    fetch_litescrape_google_search, fetch_litescrape_shopify_products, monid_key_configured, monid_run_and_wait,
+    fetch_litescrape_google_paid_ads, fetch_litescrape_google_search, fetch_litescrape_shopify_products,
+    monid_key_configured, monid_run_and_wait,
 )
 
 SFT_POOL_HOURLY_CAP = 50
 SFT_POOL_DAILY_CAP = 200
 SFT_GLOBAL_DAILY_CAP = 300
-
-_REPLAY_SOCIAL_VOC: list[dict[str, Any]] = [
-    {"source": "youtube", "title": "Eufy S1 Pro honest review - the leaking is real", "body": "every time i bend over to pick up the diaper bag it leaks, ruined two work blouses already. dm me @pumpingmomma if you found a fix", "competitor": "Eufy", "product_name": "S1 Pro", "market": "NA"},
-    {"source": "youtube", "title": "Noise test during zoom calls", "body": "the motor whine is super awkward on zoom calls, my coworkers definitely heard it. i hate pumping at the office now, awful experience", "competitor": "Eufy", "product_name": "S1 Pro", "market": "NA"},
-    {"source": "reddit", "title": "S1 Pro parts washing nightmare", "body": "the worst part: seven tiny parts to wash at 3am, the flange seams trap milk residue. terrible design. emailed me at tiredmomma2026@gmail.com if you want my cleaning spreadsheet", "competitor": "Eufy", "product_name": "S1 Pro", "market": "NA"},
-    {"source": "reddit", "title": "Heating issue after 20 minutes", "body": "the shield gets uncomfortably warm after 15-20 min sessions, skin redness twice this week. so disappointed, seriously regret buying", "competitor": "Eufy", "product_name": "S1 Pro", "market": "NA"},
-    {"source": "reddit", "title": "Suction drops mid-session", "body": "suction randomly drops halfway and i have to reseat everything, motor seems weaker after 2 months. worst purchase this year, call me 415-555-0132 for details", "competitor": "Eufy", "product_name": "S1 Pro", "market": "NA"},
-    {"source": "youtube", "title": "Honestly love mine", "body": "works great for me, no complaints at all after three months", "competitor": "Eufy", "product_name": "S1 Pro", "market": "NA"},
-]
-
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -114,26 +108,6 @@ def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20
     }
 
 
-def normalize_social_voc_rows(items: list[dict[str, Any]], source: str) -> list[dict[str, Any]]:
-    """Map social content (YT transcript segments/comments, Reddit posts) into voc canonical rows."""
-    rows = []
-    for idx, item in enumerate(items, start=1):
-        body = str(item.get("body") or item.get("text") or item.get("content") or "").strip()
-        title = str(item.get("title") or "").strip()
-        if not body and not title:
-            continue
-        rows.append({
-            "review_id": str(item.get("review_id") or f"{source}-{idx}"),
-            "competitor": str(item.get("competitor") or "unknown"),
-            "product_name": str(item.get("product_name") or "unknown"),
-            "source": source, "rating": str(item.get("rating") or ""),
-            "review_date": str(item.get("review_date") or ""),
-            "title": title, "body": body or title,
-            "verified_purchase": "", "market": str(item.get("market") or "NA"),
-        })
-    return rows
-
-
 def _pool_exhausted(store: Any, conn: dict[str, Any]) -> bool:
     if not conn["quota_pool_key"]:
         return False
@@ -149,27 +123,29 @@ def _waterfall_candidates(scenario: str, explicit_connector_id: str = "") -> lis
     conns = [dict(c) for c in catalog.CONNECTORS if c["scenario"] == scenario and not c["price_trap_warning"]]
     if explicit_connector_id:
         conns = [c for c in conns if c["connector_id"] == explicit_connector_id]
-    conns = [c for c in conns if c["recommended_waterfall_rank"] in (1, 2, 3)]
+    else:
+        conns = [c for c in conns if c["recommended_waterfall_rank"] in (1, 2, 3)]
     return sorted(conns, key=lambda c: (c["recommended_waterfall_rank"], c["base_cost_usd"] or c["per_result_cost_usd"] or 0.0))
 
 
-async def _execute_connector(conn: dict[str, Any], target_query: str, market: str, planned_calls: int) -> dict[str, Any]:
+async def _execute_connector(conn: dict[str, Any], target_query: str, market: str, planned_calls: int, serp_result_type: str = "mixed") -> dict[str, Any]:
     """Dispatch to the hoisted/shared clients only. Returns {rows, markdown, calls, cost_usd}."""
     started = time.monotonic()
     direct: dict[str, Any] | None = None
     if conn["connector_id"] == "firecrawl_scrape":
         direct = await fetch_firecrawl_markdown(target_query) if resolve_secret(None, "FIRECRAWL_API_KEY") else None
     elif conn["connector_id"] == "litescrape_serp":
-        direct = await fetch_litescrape_google_search(target_query, market) if resolve_secret(None, "LITESCRAPE_API_KEY") else None
+        if resolve_secret(None, "LITESCRAPE_API_KEY"):
+            direct = await (fetch_litescrape_google_paid_ads(target_query, market) if serp_result_type == "paid" else fetch_litescrape_google_search(target_query, market))
     elif conn["connector_id"] == "litescrape_shopify":
         direct = await fetch_litescrape_shopify_products(target_query) if resolve_secret(None, "LITESCRAPE_API_KEY") else None
     elif conn["connector_id"] == "dataforseo_serp":
-        direct = await fetch_dataforseo_serp(target_query, market)
+        direct = await fetch_dataforseo_serp(target_query, market, serp_result_type=serp_result_type)
     elif conn["connector_id"] == "dataforseo_amazon":
         direct = await fetch_dataforseo_amazon_reviews(target_query, market)
     if direct is not None:
         return {**direct, "latency_ms": int((time.monotonic() - started) * 1000)}
-    if conn["access_path"] == "monid_gateway" and conn["monid_provider"] and monid_key_configured():
+    if conn["access_path"] == "monid_gateway" and conn["monid_provider"] and monid_key_configured() and not (conn["connector_id"] == "litescrape_serp" and serp_result_type == "paid"):
         input_body = {"query": target_query, "market": market, "limit": 20}
         if "transcript" in conn["monid_endpoint"]:
             input_body = {"video": target_query}
@@ -199,26 +175,38 @@ def _replay_payload(scenario: str, target_query: str, market: str) -> dict[str, 
     return {"rows": rows, "markdown": markdown, "calls": 0, "cost_usd": 0.0, "latency_ms": 0, "mode": "deterministic_replay"}
 
 
-async def execute_routed_collection(store: Any, scenario: str, target_query: str, market: str = "NA", max_cost_usd: float = 0.0, connector_id: str = "", planned_calls: int = 1) -> dict[str, Any]:
+async def execute_routed_collection(store: Any, scenario: str, target_query: str, market: str = "NA", max_cost_usd: float = 0.0, connector_id: str = "", planned_calls: int = 1, force_refresh: bool = False, serp_result_type: str = "mixed") -> dict[str, Any]:
     """Stage-3 execution: cache-first, hard maxCost:0 lock, pool quotas, budget breakers, waterfall."""
     if scenario not in catalog.SCENARIO_CATEGORIES:
         raise ValueError(f"scenario must be one of {sorted(catalog.SCENARIO_CATEGORIES)}")
+    if serp_result_type not in {"mixed", "organic", "paid"}:
+        raise ValueError("serp_result_type must be mixed, organic or paid")
+    requested_max_cost, planned_calls = validated_execution_inputs(max_cost_usd, planned_calls)
     if _target_is_forbidden(target_query):
         raise ValueError("SSRF 防护拦截:采集目标不得指向内网、本机或云 metadata 地址")
     run_id = f"dhub-{uuid.uuid4().hex[:12]}"
     market = (market or "NA").upper()
     policy = hub.get_policy(store)
     purged = hub.purge_expired_raw_cache(store, ttl_days=policy["cache_ttl_days"])
-    cache_key = hub.cache_key_for(scenario, target_query, market)
-    caller_cap = 0.0 if policy["max_cost_zero_lock"] else max(0.0, float(max_cost_usd or 0.0))
+    base_cache_key = hub.cache_key_for(scenario, target_query, market)
+    cache_key = base_cache_key if serp_result_type == "mixed" else f"{base_cache_key}:{serp_result_type}"
+    caller_cap = 0.0 if policy["max_cost_zero_lock"] else requested_max_cost
     hard_zero = caller_cap <= 0.0
 
-    cached = hub.cache_get(store, cache_key)
+    cached = None if force_refresh else hub.cache_get(store, cache_key)
     if cached and not cached["expired"] and cached["markdown"]:
         hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": cached["connector_id"], "status": "CACHE_HIT", "billing_type": "CACHE", "cost_usd": 0.0, "pool_key": ""})
         return {"run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market, "status": "COMPLETED", "cache_hit": True, "charged_data_api_cost_usd": 0.0, "provider_mode": "cache", "markdown": cached["markdown"], "rows_count": 0, "waterfall_trace": [{"step": 0, "event": "cache_hit", "cache_key": cached["cache_key"]}], "cost_receipt": {"data_api_cost_usd": 0.0, "cache_hit": True}, "generated_at": _now_iso()}
 
+    if connector_id:
+        explicit = catalog.get_connector(connector_id)
+        if not explicit:
+            raise ValueError(f"unknown connector_id: {connector_id}")
+        if explicit["scenario"] != scenario:
+            raise ValueError(f"connector_id {connector_id} does not belong to scenario {scenario}")
     candidates = _waterfall_candidates(scenario, connector_id)
+    if connector_id and not candidates:
+        raise ValueError(f"connector_id {connector_id} is not executable for scenario {scenario}")
     trace: list[dict[str, Any]] = []
     step = 0
     free_exhausted = False
@@ -226,6 +214,7 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
         step += 1
         est = catalog.estimate_data_api_cost(conn, planned_calls)
         configured = catalog.connector_is_configured(conn)
+        reservation_token = ""
         if conn["tier"] == "free_zero":
             if conn["quota_pool_key"] and _pool_exhausted(store, conn):
                 free_exhausted = True
@@ -242,34 +231,98 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
                 return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_MAX_COST_CAP", "charged_data_api_cost_usd": 0.0, "blocker": f"estimated ${est} exceeds maxCost ${caller_cap}", "waterfall_trace": trace, "generated_at": _now_iso()}
             if est > policy["per_run_cap_usd"]:
                 return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_BUDGET_CAP", "charged_data_api_cost_usd": 0.0, "blocker": f"estimated ${est} exceeds per_run_cap ${policy['per_run_cap_usd']}", "waterfall_trace": trace, "generated_at": _now_iso()}
-            if hub.spend_today_usd(store) + est > policy["daily_workspace_cap_usd"]:
-                return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_BUDGET_CAP", "charged_data_api_cost_usd": 0.0, "blocker": "daily_workspace_cap_usd would be exceeded", "waterfall_trace": trace, "generated_at": _now_iso()}
             if not configured:
                 trace.append({"step": step, "connector_id": conn["connector_id"], "event": "key_missing_skip"})
                 continue
+            reservation_token = reserve_paid_daily_budget(store, est, policy["daily_workspace_cap_usd"])
+            if reservation_token is None:
+                return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_BUDGET_CAP", "charged_data_api_cost_usd": 0.0, "blocker": "daily_workspace_cap_usd would be exceeded", "waterfall_trace": trace, "generated_at": _now_iso()}
         try:
-            outcome = await _execute_connector(conn, target_query, market, planned_calls)
+            outcome = await _execute_connector(conn, target_query, market, planned_calls, serp_result_type=serp_result_type)
         except MonidRunError as exc:
+            release_paid_daily_budget(reservation_token)
             trace.append({"step": step, "connector_id": conn["connector_id"], "event": f"upstream_{exc.status.lower()}_zero_charge"})
             continue
         except ValueError as exc:
+            release_paid_daily_budget(reservation_token)
             if "404" in str(exc) or "not configured" in str(exc) or "not executable" in str(exc):
                 trace.append({"step": step, "connector_id": conn["connector_id"], "event": f"skip_{type(exc).__name__}"})
                 continue
             trace.append({"step": step, "connector_id": conn["connector_id"], "event": f"error_{type(exc).__name__}"})
             continue
         except Exception as exc:
+            release_paid_daily_budget(reservation_token)
             trace.append({"step": step, "connector_id": conn["connector_id"], "event": f"error_{type(exc).__name__}"})
             continue
+        except BaseException:
+            release_paid_daily_budget(reservation_token)
+            raise
         if outcome.get("no_data"):
+            release_paid_daily_budget(reservation_token)
             return {"run_id": run_id, "scenario": scenario, "status": "NO_DATA_TARGET_UNAVAILABLE", "charged_data_api_cost_usd": 0.0, "waterfall_trace": trace, "note": "目标私有/删除/无字幕;按契约不触发瀑布降级", "generated_at": _now_iso()}
-        rows = outcome.get("rows") or []
-        if not rows:
+        raw_rows = outcome.get("rows")
+        rows_contract_valid = isinstance(raw_rows, list) and all(isinstance(item, dict) for item in raw_rows)
+        rows = raw_rows if rows_contract_valid else []
+        empty_success = not rows and bool(outcome.get("empty_success"))
+        raw_cost = outcome.get("cost_usd")
+        try:
+            cost = float(raw_cost)
+        except (TypeError, ValueError, OverflowError):
+            cost = float("nan")
+        cost_receipt_valid = raw_cost not in (None, "") and not isinstance(raw_cost, bool) and math.isfinite(cost) and cost >= 0.0
+
+        def valid_nonnegative_number(value: Any) -> bool:
+            if value in (None, ""):
+                return True
+            if isinstance(value, bool):
+                return False
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError, OverflowError):
+                return False
+            return math.isfinite(numeric) and numeric >= 0.0
+
+        def nonnegative_int(value: Any) -> int:
+            try:
+                return max(0, int(float(value or 0.0)))
+            except (TypeError, ValueError, OverflowError):
+                return 0
+
+        latency_valid = valid_nonnegative_number(outcome.get("latency_ms"))
+        calls_valid = valid_nonnegative_number(outcome.get("calls"))
+        latency_ms = nonnegative_int(outcome.get("latency_ms"))
+        upstream_calls = nonnegative_int(outcome.get("calls"))
+        if not rows_contract_valid or not cost_receipt_valid or not latency_valid or not calls_valid:
+            invalid_parts = []
+            if not rows_contract_valid:
+                invalid_parts.append("rows_not_list")
+            if not cost_receipt_valid:
+                invalid_parts.append("cost_receipt_not_finite_nonnegative")
+            if not latency_valid:
+                invalid_parts.append("latency_not_finite_nonnegative")
+            if not calls_valid:
+                invalid_parts.append("calls_not_finite_nonnegative")
+            ledgered = bool(cost_receipt_valid)
+            if ledgered:
+                hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": conn["connector_id"], "status": "COMPLETED", "billing_type": conn["pricing_model"], "cost_usd": cost, "latency_ms": latency_ms, "pool_key": conn["quota_pool_key"], "results_count": 0, "waterfall_step": step})
+            charged_cost = cost if cost_receipt_valid else 0.0
+            release_paid_daily_budget(reservation_token)
+            return {
+                "run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market,
+                "status": "BLOCKED_UPSTREAM_CONTRACT_INVALID", "cache_hit": False, "charged_data_api_cost_usd": charged_cost,
+                "provider_mode": outcome.get("mode"), "connector_used": conn["connector_id"], "rows_count": 0,
+                "blocker": "upstream response failed closed contract validation (" + "+".join(invalid_parts) + "); rows/cache/cost credit rejected",
+                "waterfall_trace": trace + [{"step": step, "connector_id": conn["connector_id"], "event": "blocked_upstream_contract_invalid"}],
+                "cost_receipt": {"data_api_cost_usd": charged_cost, "calls": upstream_calls, "billing_type": conn["pricing_model"], "cache_hit": False, "upstream_contract_valid": False, "ledgered": ledgered},
+                "decision_support_only": True, "generated_at": _now_iso(),
+            }
+        if not rows and not empty_success and cost <= 0.0:
+            release_paid_daily_budget(reservation_token)
             trace.append({"step": step, "connector_id": conn["connector_id"], "event": "empty_result_zero_charge"})
             continue
-        cost = float(outcome.get("cost_usd") or 0.0)
         budget_violation = cost > caller_cap
-        hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": conn["connector_id"], "status": "COMPLETED", "billing_type": conn["pricing_model"], "cost_usd": cost, "latency_ms": outcome.get("latency_ms") or 0, "pool_key": conn["quota_pool_key"], "results_count": len(rows), "waterfall_step": step})
+        hub.save_ledger_entry(store, {"run_id": run_id, "connector_id": conn["connector_id"], "status": "COMPLETED", "billing_type": conn["pricing_model"], "cost_usd": cost, "latency_ms": latency_ms, "pool_key": conn["quota_pool_key"], "results_count": len(rows), "waterfall_step": step})
+        release_paid_daily_budget(reservation_token)
         if budget_violation:
             violation_status = "BLOCKED_MAX_COST_ZERO_LOCK" if hard_zero else "BLOCKED_MAX_COST_CAP"
             violation_note = "上游免费路由返回非零费用;已按实际成本入账并停止瀑布,绝不改写为 $0" if hard_zero else f"上游实际成本 ${cost} 超过 maxCost ${caller_cap};已按实际成本入账并停止瀑布,绝不改写成本回执"
@@ -277,9 +330,9 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
                 "run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market,
                 "status": violation_status, "cache_hit": False, "charged_data_api_cost_usd": cost,
                 "provider_mode": outcome.get("mode"), "connector_used": conn["connector_id"], "rows_count": len(rows),
-                "blocker": violation_note,
+                "blocker": violation_note, "empty_success": empty_success, "provider_paid_coverage": outcome.get("paid_coverage"),
                 "waterfall_trace": trace + [{"step": step, "connector_id": conn["connector_id"], "event": "blocked_cost_over_max_cost"}],
-                "cost_receipt": {"data_api_cost_usd": cost, "calls": outcome.get("calls") or 0, "billing_type": conn["pricing_model"], "cache_hit": False, "max_cost_violation": True},
+                "cost_receipt": {"data_api_cost_usd": cost, "calls": upstream_calls, "billing_type": conn["pricing_model"], "cache_hit": False, "max_cost_violation": True},
                 "decision_support_only": True, "generated_at": _now_iso(),
             }
         cache_meta = hub.cache_put(store, cache_key, outcome.get("markdown") or "", conn["connector_id"], ttl_days=policy["cache_ttl_days"])
@@ -287,8 +340,9 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
             "run_id": run_id, "scenario": scenario, "target_query": target_query, "market": market, "status": "COMPLETED",
             "cache_hit": False, "charged_data_api_cost_usd": cost, "provider_mode": outcome.get("mode"),
             "connector_used": conn["connector_id"], "rows": rows[:50], "rows_count": len(rows), "markdown": outcome.get("markdown") or "",
-            "cache": cache_meta, "waterfall_trace": trace + [{"step": step, "connector_id": conn["connector_id"], "event": "completed"}],
-            "cost_receipt": {"data_api_cost_usd": cost, "calls": outcome.get("calls") or 0, "billing_type": conn["pricing_model"], "cache_hit": False, "purged_expired_cache": purged},
+            "cache": cache_meta, "empty_success": empty_success, "provider_paid_coverage": outcome.get("paid_coverage"),
+            "waterfall_trace": trace + [{"step": step, "connector_id": conn["connector_id"], "event": "completed"}],
+            "cost_receipt": {"data_api_cost_usd": cost, "calls": upstream_calls, "billing_type": conn["pricing_model"], "cache_hit": False, "purged_expired_cache": purged},
             "decision_support_only": True, "generated_at": _now_iso(),
         }
 
@@ -303,50 +357,4 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
         "waterfall_trace": trace + [{"step": step + 1, "connector_id": "deterministic_replay", "event": "completed_offline_fallback"}],
         "cost_receipt": {"data_api_cost_usd": 0.0, "calls": 0, "cache_hit": False, "purged_expired_cache": purged},
         "decision_support_only": True, "generated_at": _now_iso(),
-    }
-
-
-async def ingest_free_youtube_reddit_to_voc_pack(store: Any, topic_or_competitor: str, market: str = "NA", channel: str = "shopify_dtc") -> dict[str, Any]:
-    """Zero-cost maternal loop: force maxCost=0 collection, normalize rows, reuse voc_miner downstream."""
-    from ad_growth.voc_miner import parse_competitor_reviews_rows
-    collections = []
-    for explicit in ("monid_sft_youtube", "monid_sft_reddit"):
-        collections.append(await execute_routed_collection(store, "social_video_voc", topic_or_competitor, market, max_cost_usd=0.0, connector_id=explicit))
-    blocked = next((c for c in collections if c["status"] != "COMPLETED"), None)
-    collections = [c for c in collections if c["status"] == "COMPLETED"]
-    if not collections:
-        return {"status": (blocked or {}).get("status") or "BLOCKED", "blocker": (blocked or {}).get("blocker") or "", "charged_data_api_cost_usd": 0.0, "generated_at": _now_iso()}
-    source_items: list[dict[str, Any]] = []
-    total_cost = 0.0
-    trace: list[dict[str, Any]] = []
-    provider_modes = set()
-    for c in collections:
-        source_items.extend(c.get("rows") or [])
-        total_cost += float(c.get("charged_data_api_cost_usd") or 0.0)
-        trace.extend(c.get("waterfall_trace") or [])
-        provider_modes.add(str(c.get("provider_mode") or ""))
-    rows: list[dict[str, Any]] = []
-    seen: set[tuple[str, str]] = set()
-    for item in source_items:
-        for row in normalize_social_voc_rows([item], str(item.get("source") or "youtube")):
-            sig = (row["source"], row["title"][:80] + row["body"][:80])
-            if sig in seen:
-                continue
-            seen.add(sig)
-            rows.append(row)
-    for row in rows:
-        if row["competitor"] == "unknown":
-            row["competitor"] = topic_or_competitor.split()[0].title() if topic_or_competitor else "Eufy"
-        if row["product_name"] == "unknown":
-            row["product_name"] = topic_or_competitor
-        row["market"] = market
-    voc_result = parse_competitor_reviews_rows(rows, channel=channel)
-    return {
-        "status": "COMPLETED", "charged_data_api_cost_usd": total_cost,
-        "provider_mode": "+".join(sorted(m for m in provider_modes if m)), "collection_run_id": collections[0].get("run_id"),
-        "normalized_social_rows": len(rows), "voc_result": voc_result,
-        "summary": voc_result.get("summary"), "counter_packs": voc_result.get("counter_packs"),
-        "waterfall_trace": trace,
-        "cost_receipt": {"data_api_cost_usd": total_cost, "zero_cost_lock_enforced": True},
-        "decision_support_only": True, "auto_write_allowed": False, "generated_at": _now_iso(),
     }

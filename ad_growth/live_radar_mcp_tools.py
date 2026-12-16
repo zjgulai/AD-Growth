@@ -165,7 +165,7 @@ def register_live_radar_mcp_tools(mcp: Any, store: Any) -> dict[str, Any]:
 
     @mcp.tool()
     def export_agent_skill_md_bundle(base_url: str = "http://127.0.0.1:8100") -> str:
-        """Export the dynamic SKILL.md bundle with all 51 MCP tools, active runtime context and four workflow contracts."""
+        """Export the dynamic SKILL.md bundle with all 55 MCP tools, active runtime context and four workflow contracts."""
         try:
             return _json(export_skill_bundle(base_url=base_url, store=active_store()))
         except ValueError as exc:

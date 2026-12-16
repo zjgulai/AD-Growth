@@ -1,4 +1,4 @@
-"""Dynamic SKILL.md / Agent collaboration protocol for the v4.7 EMG-MCP standard OS."""
+"""Dynamic SKILL.md / Agent collaboration protocol for the v4.8 Brand Guard / Competitor Aff EMG-MCP OS."""
 from __future__ import annotations
 
 import os
@@ -8,7 +8,7 @@ from typing import Any
 
 from ad_growth.runtime_config import runtime_config
 
-PROTOCOL_VERSION = "4.7.0-mcp-standard"
+PROTOCOL_VERSION = "4.8.0-brand-aff-intel"
 SKILL_PATH = "/skills/momcozy-ad-growth/SKILL.md"
 
 BASE_MCP_TOOLS = [
@@ -44,7 +44,13 @@ V47_MCP_TOOLS = [
     "get_mcp_job_status",
     "cancel_mcp_job",
 ]
-ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS + V47_MCP_TOOLS
+V48_MCP_TOOLS = [
+    "scan_offsite_brand_bidding_violations",
+    "uncloak_and_attribute_suspicious_ad_url",
+    "analyze_competitor_affiliate_landscape",
+    "plan_momcozy_affiliate_poaching_counter_offer",
+]
+ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS + V47_MCP_TOOLS + V48_MCP_TOOLS
 _SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY", "APIFY_API_TOKEN", "FIRECRAWL_API_KEY", "DATAFORSEO_API_KEY", "LITESCRAPE_API_KEY", "MCP_ADMIN_TOKEN", "MCP_OPERATOR_TOKEN", "MCP_GUEST_TOKEN", "AD_GROWTH_MCP_TOKEN")
 
 
@@ -109,6 +115,20 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             "cost_contract": ["charged_data_api_cost_usd", "cache_hit", "BLOCKED_MAX_COST_ZERO_LOCK", "BLOCKED_BUDGET_CAP"],
             "ssrf_rule": "验活与采集 Key 只能发往代码内钉死的官方 HTTPS 域名；Vault 明文、掩码与末 4 位不得进入 MCP/Skill 输出。",
         },
+        "brand_guard_enforcement": {
+            "goal": "抓捕 Momcozy 品牌词付费 SERP 内鬼联盟劫持、仿冒钓鱼、竞对商标侵权与合规截流，并导出 UTF-8-BOM 执法证据。",
+            "api": {"scan": "POST /api/v4/brand-guard/scan", "summary": "GET /api/v4/brand-guard/summary", "export": "GET /api/v4/brand-guard/export-evidence-csv"},
+            "mcp_tools": ["scan_offsite_brand_bidding_violations", "uncloak_and_attribute_suspicious_ad_url"],
+            "cost_contract": ["max_cost_usd", "cost_receipt", "waterfall_trace", "cache_hit", "paid_coverage"],
+            "ssrf_rule": "静态剥离默认不联网；allow_network=true 时最多 8 跳，每跳做 trailing-dot 规范化、validate_public_http_url、公网 DNS 校验、已校验 IP 固定连接和压缩响应拒绝。",
+        },
+        "competitor_aff_poaching": {
+            "goal": "识别竞对站外联盟布局、A10/高佣/权威榜单/Deal 清库异动，并在毛利与库存硬闸内生成挖角反报价。",
+            "api": {"scan": "POST /api/v4/competitor-aff/scan", "summary": "GET /api/v4/competitor-aff/summary", "brief": "POST /api/v4/competitor-aff/poach-brief"},
+            "mcp_tools": ["analyze_competitor_affiliate_landscape", "plan_momcozy_affiliate_poaching_counter_offer"],
+            "cost_contract": ["max_cost_usd", "cost_receipt", "waterfall_trace", "cache_hit", "monid_zero_cost_coverage"],
+            "write_rule": "只生成 BD Brief 与证据；不得自动联系媒体、联盟平台、Amazon 或广告账户。",
+        },
     }
     return {
         "protocol_version": PROTOCOL_VERSION,
@@ -125,6 +145,7 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             "v45_live_radar": V45_MCP_TOOLS,
             "v46_data_hub": V46_MCP_TOOLS,
             "v47_mcp_standard_core": V47_MCP_TOOLS,
+            "v48_brand_aff_intel": V48_MCP_TOOLS,
         },
         "workflows": workflows,
         "runtime_context": context,
@@ -207,7 +228,7 @@ def render_skill_md(store: Any | None = None) -> str:
         "4. 必过 NA/EU 四道 P0 合规否决闸与反商标诋毁门禁。",
         "5. 执行后写入 21 列 Action-Log，等待人工复核与回滚评估。",
         "",
-        "## 四大 Workflow 合约",
+        "## 核心 Workflow 合约",
     ]
     for name, wf in manifest["workflows"].items():
         lines += ["", f"### `{name}`", "", wf["goal"]]

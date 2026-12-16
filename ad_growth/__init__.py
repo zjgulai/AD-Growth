@@ -1,2 +1,2 @@
-"""AD-Growth v4.7-mcp-standard: EMG-MCP dual transport, role-aware toolsets and async job handoff."""
-__version__ = "4.7.0-mcp-standard"
+"""AD-Growth v4.8.0-brand-aff-intel: Brand Guard, competitor affiliate intelligence, and EMG-MCP dual transport."""
+__version__ = "4.8.0-brand-aff-intel"

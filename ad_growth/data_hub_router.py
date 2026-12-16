@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictFloat, StrictInt
 
 from ad_growth import credential_vault as vault
 from ad_growth import data_hub_store as hub
@@ -25,25 +25,25 @@ class CredentialSaveRequest(BaseModel):
 
 class InspectRequest(BaseModel):
     connector_id: str
-    planned_calls: int = Field(default=20, ge=1, le=500)
-    expected_results_per_call: int = Field(default=20, ge=1, le=200)
+    planned_calls: StrictInt = Field(default=20, ge=1, le=500)
+    expected_results_per_call: StrictInt = Field(default=20, ge=1, le=200)
     eu_countries: Any = "DE"
 
 
 class PolicyPatchRequest(BaseModel):
     max_cost_zero_lock: bool | None = None
-    per_run_cap_usd: float | None = Field(default=None, ge=0.0, le=1000.0)
-    daily_workspace_cap_usd: float | None = Field(default=None, ge=0.0, le=10000.0)
-    cache_ttl_days: int | None = Field(default=None, ge=1, le=90)
+    per_run_cap_usd: StrictFloat | None = Field(default=None, ge=0.0, le=1000.0)
+    daily_workspace_cap_usd: StrictFloat | None = Field(default=None, ge=0.0, le=10000.0)
+    cache_ttl_days: StrictInt | None = Field(default=None, ge=1, le=90)
 
 
 class RunRequest(BaseModel):
     scenario: str = "social_video_voc"
     target_query: str = "Momcozy M9 vs Eufy S1"
     market: str = "NA"
-    max_cost_usd: float = Field(default=0.0, ge=0.0, le=1000.0)
+    max_cost_usd: StrictFloat = Field(default=0.0, ge=0.0, le=1000.0)
     connector_id: str = ""
-    planned_calls: int = Field(default=1, ge=1, le=50)
+    planned_calls: StrictInt = Field(default=1, ge=1, le=50)
 
 
 class VocIngestRequest(BaseModel):
@@ -53,11 +53,11 @@ class VocIngestRequest(BaseModel):
 
 
 class CostCalcRequest(BaseModel):
-    ads_count: int = Field(default=400, ge=0, le=100000)
-    lp_pages: int = Field(default=40, ge=0, le=10000)
-    yt_videos: int = Field(default=20, ge=0, le=5000)
-    reddit_threads: int = Field(default=15, ge=0, le=5000)
-    amazon_reviews: int = Field(default=200, ge=0, le=100000)
+    ads_count: StrictInt = Field(default=400, ge=0, le=100000)
+    lp_pages: StrictInt = Field(default=40, ge=0, le=10000)
+    yt_videos: StrictInt = Field(default=20, ge=0, le=5000)
+    reddit_threads: StrictInt = Field(default=15, ge=0, le=5000)
+    amazon_reviews: StrictInt = Field(default=200, ge=0, le=100000)
 
 
 def build_data_hub_router(store: Any) -> APIRouter:

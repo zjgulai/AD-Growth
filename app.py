@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ad_growth.action_log import evaluate_pending_action_logs, export_action_logs_csv, record_ticket_execution
 from ad_growth.budget_constitution import parse_t6_pacing_csv
+from ad_growth.brand_aff_router import build_brand_aff_router
 from ad_growth.causal_router import build_causal_router
 from ad_growth.live_radar_router import build_live_radar_router
 from ad_growth.data_hub_router import build_data_hub_router
@@ -75,8 +76,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v4.7-mcp-standard: EMG-MCP Streamable HTTP, Credential Vault, Data Router & Skill Protocol OS",
-    version="4.7.0-mcp-standard",
+    title="AD-Growth v4.8.0-brand-aff-intel: Brand Guard, Competitor Aff Intelligence, EMG-MCP & Data Router OS",
+    version="4.8.0-brand-aff-intel",
     lifespan=lifespan,
 )
 
@@ -84,6 +85,7 @@ app.include_router(build_v4_planning_router(store))
 app.include_router(build_causal_router(store))
 app.include_router(build_live_radar_router(store))
 app.include_router(build_data_hub_router(store))
+app.include_router(build_brand_aff_router(store))
 app.include_router(build_mcp_http_router(mcp_server_module.compose_local_mcp(store=store, classifier=classifier, enricher=enricher, notifier=notifier), store))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
@@ -111,6 +113,8 @@ HEAVY_POST_PREFIXES = (
     "/api/v4/creators/upload-csv", "/api/v4/creators/reset",
     "/api/v4/sku-health/upload-csv", "/api/v4/sku-health/reset", "/api/v4/causal/upload-geo-csv", "/api/v4/causal/reset", "/api/v4/defense/upload-audience-csv", "/api/v4/defense/upload-fraud-csv", "/api/v4/defense/reset",
     "/api/v4/radar/scan", "/api/v4/voc/upload-csv", "/api/v4/voc/reset",
+    "/api/v4/brand-guard/scan", "/api/v4/brand-guard/uncloak", "/api/v4/brand-guard/upload-csv", "/api/v4/brand-guard/reset",
+    "/api/v4/competitor-aff/scan", "/api/v4/competitor-aff/upload-csv", "/api/v4/competitor-aff/reset",
     "/api/v4/data-hub/run",
     "/api/v4/data-hub/social-voc-ingest",
 )
@@ -156,6 +160,8 @@ async def prod_security_middleware(request: Request, call_next):
             return _with_security_headers(JSONResponse({"error": "Rate limit exceeded (12 requests/minute)"}, status_code=429))
 
     response = await call_next(request)
+    if path.startswith("/static/") or path in {"/", "/login", "/tools"}:
+        response.headers["Cache-Control"] = "no-cache"
     return _with_security_headers(response)
 
 
@@ -164,7 +170,7 @@ async def prod_security_middleware(request: Request, call_next):
 # ==============================================================================
 @app.get("/healthz")
 async def api_healthz():
-    return {"status": "ok", "version": "4.7.0-mcp-standard", "auth_enabled": is_auth_enabled()}
+    return {"status": "ok", "version": "4.8.0-brand-aff-intel", "auth_enabled": is_auth_enabled()}
 
 
 @app.get("/login")
@@ -829,5 +835,5 @@ async def api_run_entry_b(req: LiveScrapeRequest):
 if __name__ == "__main__":
     import uvicorn
 
-    print("🚀 Momcozy AD-Growth v4.7 EMG-MCP running at http://127.0.0.1:8000")
+    print("🚀 Momcozy AD-Growth v4.8 Brand/Aff Intelligence running at http://127.0.0.1:8000")
     uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)
