@@ -131,14 +131,13 @@
     .brand-title { font-weight: 700; font-size: 14.5px; letter-spacing: -0.02em; white-space: nowrap; }
     .brand-ver { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
 
-    .nav-links { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-links { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; overflow-x: visible; flex-wrap: wrap; }
     .nav-link {
       border: none; background: transparent; color: var(--ink-secondary);
       padding: 6px 12px; border-radius: var(--radius-pill);
       font-size: 13px; font-weight: 500; cursor: pointer;
       display: inline-flex; align-items: center; gap: 6px; transition: background 0.14s, color 0.14s;
-      white-space: nowrap; flex: 0 0 auto;
+      white-space: nowrap;
     }
     .nav-link:hover { background: var(--hairline); color: var(--ink); }
     .nav-link.active { background: var(--seg-active-bg); color: var(--seg-active-ink); font-weight: 600; }
