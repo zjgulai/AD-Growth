@@ -246,7 +246,7 @@ def test_rbac_allows_guest_preview_but_blocks_guest_saving_audit_logs(prod_env, 
 def test_mcp_current_tools_registered_and_v42_tools_functional(tmp_path, monkeypatch):
     st = mk_store(tmp_path / "mcp-v42.duckdb")
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 51
+    assert len(mcp_server.mcp._tool_manager._tools) == 55
 
     pack = json.loads(mcp_server.generate_na_eu_trust_content_pack("M5", "NA", "first_time_expecting"))
     assert pack["compliance_verdict"]["verdict"] == PASS_PRELIMINARY_SCREEN
@@ -273,7 +273,7 @@ def test_v42_preserves_5_step_nav_split_js_and_zero_gradient_contract():
     cmdk = (REPO_ROOT / "static" / "cmdk.js").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") == 8
+    assert html.count("<script") == 9
     assert html.index('src="/static/content_compliance.js"') < html.index('src="/static/cmdk.js"')
     assert 'id="sub-03-seg"' in html
     assert 'id="sub-03-content"' in html and 'id="sub-03-compliance"' in html

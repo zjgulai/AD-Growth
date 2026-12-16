@@ -5,6 +5,7 @@ import datetime as dt
 from typing import Any, Callable
 
 from ad_growth.runtime_config import runtime_config
+from ad_growth.brand_aff_service import brand_guard_summary, brand_guard_trigger_rows
 from ad_growth.budget_constitution import derive_t6_channels_from_meta_ads, run_t6_dual_track_monitor
 from ad_growth.causal_service import causal_summary, defense_summary
 from ad_growth.decision_engine import generate_8gate_five_part_tickets
@@ -19,7 +20,7 @@ TIER_ORDER = {
 SEVERITY_SCORE = {"P0": 100, "P1": 70, "P2": 40, "INFO": 10}
 SCANNED_ENGINES = [
     "compliance_gate", "l0_reconciliation", "meta_8gate", "t6_monitor", "amazon_ppc",
-    "creator_detox", "sku_health", "causal_incrementality", "audience_traffic_defense",
+    "creator_detox", "sku_health", "causal_incrementality", "audience_traffic_defense", "brand_guard",
 ]
 
 
@@ -278,10 +279,14 @@ def synthesize_cross_domain_trigger_hub(store) -> dict[str, Any]:
                     str(row.get("hijack_action") or "品牌法务处置"), f"unauthorized_3p_sellers={row.get('unauthorized_3p_sellers')}",
                 )
 
+    def collect_brand_guard() -> None:
+        for item in brand_guard_trigger_rows(brand_guard_summary(store)):
+            add(**item)
+
     for engine, collector in [
         ("compliance_gate", collect_compliance), ("l0_reconciliation", collect_l0), ("meta_8gate", collect_meta_tickets),
         ("t6_monitor", collect_t6), ("amazon_ppc", collect_amazon), ("creator_detox", collect_creators),
-        ("sku_health", collect_sku_health), ("causal_incrementality", collect_causal), ("audience_traffic_defense", collect_defense),
+        ("sku_health", collect_sku_health), ("causal_incrementality", collect_causal), ("audience_traffic_defense", collect_defense), ("brand_guard", collect_brand_guard),
     ]:
         safe_collect(engine, collector)
 

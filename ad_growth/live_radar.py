@@ -1,7 +1,6 @@
 """Entry-C micro-cost live competitor radar with a two-stage metadata-to-deep-dive cost funnel."""
 from __future__ import annotations
 
-import ipaddress
 import json
 import math
 import os
@@ -17,7 +16,7 @@ from ad_growth.multimodal import MultimodalEnricher
 from ad_growth.multi_cut_topology import analyze_multi_cut_topology, build_one_shoot_three_cuts_pack
 from ad_growth.runtime_config import runtime_config
 from ad_growth.schema import AdRawRecord
-from ad_growth.security import safe_fetch_bytes, validate_public_http_url
+from ad_growth.security import is_disallowed_ip, safe_fetch_bytes, validate_public_http_url
 
 ENTRY_C_PROVIDERS = {"auto", "scrapecreators", "tikhub", "replay", "deterministic_replay"}
 _METADATA_HOSTS = {"169.254.0.23", "169.254.169.254", "100.100.100.200"}
@@ -46,8 +45,7 @@ def _target_is_forbidden(raw_target: str) -> bool:
     if host in {"localhost", "metadata.google.internal"} or host in _METADATA_HOSTS or host.endswith((".internal", ".local")):
         return True
     try:
-        ip = ipaddress.ip_address(host)
-        return bool(ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified)
+        return is_disallowed_ip(host)
     except ValueError:
         return False
 

@@ -16,6 +16,7 @@
   let draftParams = {};
   let draftSkus = {};
   let drawerRawText = "";
+  let drawerCopyEnabled = true;
   let latestBatchTrend = null;
   let latestActionSummary = null;
   let currentUserRole = null;
@@ -104,10 +105,13 @@
   }
 
   // ==================== SLIDE-OVER FIELD NOTE DRAWER ====================
-  function openDrawer(title, subtitle, kvPairs, rawContent, isMarkdown = false) {
+  function openDrawer(title, subtitle, kvPairs, rawContent, isMarkdown = false, options = {}) {
     document.getElementById("drawer-title").textContent = title;
     document.getElementById("drawer-sub").textContent = subtitle;
     drawerRawText = typeof rawContent === "string" ? rawContent : JSON.stringify(rawContent, null, 2);
+    drawerCopyEnabled = options?.allowCopy !== false;
+    const copyBtn = document.getElementById("drawer-copy-btn");
+    if (copyBtn) copyBtn.style.display = drawerCopyEnabled ? "" : "none";
     const kvHtml = (kvPairs && kvPairs.length)
       ? `<div class="kv-grid">${kvPairs.map(([k, v]) => `<div class="kv-box"><div class="kpi-label">${escapeHtml(k)}</div><div style="font-size:13.5px;font-weight:600;margin-top:3px;word-break:break-word;">${escapeHtml(v)}</div></div>`).join("")}</div>`
       : "";
@@ -119,7 +123,10 @@
     document.getElementById("drawer-bg").classList.add("open");
   }
   function closeDrawer() { document.getElementById("drawer-bg").classList.remove("open"); }
-  function copyDrawerRaw() { navigator.clipboard?.writeText(drawerRawText); showToast("已复制到剪贴板"); }
+  function copyDrawerRaw() {
+    if (!drawerCopyEnabled) { showToast("合规 veto：禁止复制该 BD Brief"); return; }
+    navigator.clipboard?.writeText(drawerRawText); showToast("已复制到剪贴板");
+  }
 
   // ==================== 01: MORNING DECISION BRIEF ====================
   function renderBriefView() {
@@ -938,7 +945,10 @@
       }
       const logoutBtn = document.getElementById("nav-logout-btn");
       if (logoutBtn) logoutBtn.style.display = "";
-      if (user.role === "guest") applyGuestWriteGuards();
+      if (user.role === "guest") {
+        applyGuestWriteGuards();
+        if (typeof applyBrandAffGuestGuards === "function") applyBrandAffGuestGuards();
+      }
       renderTicketsCards();
       return user;
     } catch (_) {

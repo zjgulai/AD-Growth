@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momcozy AD-Growth v4.7 · EMG-MCP 数据路由增长工作台</title>
+  <title>Momcozy AD-Growth v4.8 · Brand/Aff Intelligence 增长工作台</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
   <link rel="stylesheet" href="/static/warroom.css" />
 </head>
@@ -17,7 +17,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v4.7 EMG-MCP</div>
+        <div class="brand-ver">v4.8 Brand/Aff Intel</div>
       </div>
     </div>
 
@@ -171,6 +171,7 @@
         <button class="seg-item" onclick="switchSub02('actionlog', this)">21列 Action-Log &amp; 回滚复核</button>
         <button class="seg-item" onclick="switchSub02('amazonppc', this)">Amazon 搜索词四层分流 &amp; A10</button>
         <button class="seg-item" onclick="switchSub02('defense', this)">T4 人群新鲜度 &amp; 反欺诈雷达</button>
+        <button class="seg-item" onclick="switchSub02('brandguard', this)">品牌词违规竞价抓捕 (TM+)</button>
       </div>
       <div class="segmented" id="v4-mkt-02-seg">
         <button class="seg-item active" onclick="setGlobalMarket('NA', this)">NA 北美 (USD)</button>
@@ -303,6 +304,7 @@
       </div>
     </div>
 
+    <div id="sub-02-brandguard" style="display:none;"><div id="brandguard-panel-mount"></div></div>
     <div id="sub-02-g0g8">
 
     <!-- Side-by-Side Minimalist Upload Trays -->
@@ -719,6 +721,7 @@
         <button class="seg-item" onclick="switchSub04('tcpl', this)">TCPL 三步校准 (NA/EU · 抗50%丢单)</button>
         <button class="seg-item" onclick="switchSub04('skuhealth', this)">SKU S/A/B/C 健康分级 (诚实降级)</button>
         <button class="seg-item" onclick="switchSub04('creators', this)">TikTok/联盟达人 NetCVR 排毒台</button>
+        <button class="seg-item" onclick="switchSub04('competitorAff', this)">站外竞对 Aff 布局与挖角雷达</button>
       </div>
       <div class="segmented" id="v4-mkt-04-seg">
         <button class="seg-item active" onclick="setGlobalMarket('NA', this)">NA 北美 (USD · 不含税)</button>
@@ -806,6 +809,7 @@
       </div>
     </div>
 
+    <div id="sub-04-competitor-aff" style="display:none;"><div id="compaff-panel-mount"></div></div>
     <div id="sub-04-slots">
 
     <!-- Controls Bar -->
@@ -873,7 +877,7 @@
       <div>
         <div class="field-eyebrow"><span>DESIGN.MD SPEC · SINGLE SOURCE OF TRUTH</span><span>05 / 05</span></div>
         <h1 class="field-title">参数、预设与公式口径。</h1>
-        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 51 个 MCP 工具；分段区同时承载数据源路由与密钥保险箱。</p>
+        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 55 个 MCP 工具；分段区同时承载数据源路由与密钥保险箱。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-pill" onclick="resetAllConfigDefaults()">全部恢复默认</button>
@@ -963,7 +967,6 @@
   <button class="btn-pill sm" onclick="discardConfigEdits()">撤销</button>
   <button class="btn-pill primary sm" onclick="saveRuntimeConfig()">保存并全局生效</button>
 </div>
-
 <!-- Right Editorial Field-Note Drawer -->
 <div class="drawer-bg" id="drawer-bg" onclick="if(event.target===this)closeDrawer()">
   <div class="drawer">
@@ -973,7 +976,7 @@
         <div style="font-size:12.5px;color:var(--ink-muted);" id="drawer-sub">Field Note</div>
       </div>
       <div style="display:flex;gap:8px;">
-        <button class="btn-pill sm" onclick="copyDrawerRaw()">复制内容</button>
+        <button class="btn-pill sm" id="drawer-copy-btn" onclick="copyDrawerRaw()">复制内容</button>
         <button class="btn-pill sm" onclick="closeDrawer()">关闭</button>
       </div>
     </div>
@@ -990,6 +993,7 @@
 <script src="/static/causal_os.js"></script>
 <script src="/static/live_radar.js"></script>
 <script src="/static/data_hub.js"></script>
+<script src="/static/brand_aff_intel.js"></script>
 <script src="/static/cmdk.js"></script>
 </body>
 </html>

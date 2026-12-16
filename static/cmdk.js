@@ -16,6 +16,7 @@
       { title: "21列 Action-Log 回滚复核", subtitle: "02 子标签", action: "sub02:actionlog", keywords: "rollback audit csv" },
       { title: "打开 Amazon 搜索词四层分流器", subtitle: "02 子标签", action: "sub02:amazonppc", keywords: "amazon ppc search term negative exact harvest a10 亚马逊 否词" },
       { title: "打开 T4 人群新鲜度锁与反欺诈雷达", subtitle: "02 子标签", action: "sub02:defense", keywords: "t4 audience freshness click fraud listing hijack 人群 反欺诈 跟卖" },
+      { title: "打开品牌词违规竞价抓捕 (TM+)", subtitle: "02 子标签", action: "sub02:brandguard", keywords: "brand bidding trademark tm affiliate hijack uncloak clawback 品牌词 商标 联盟 劫持 解包" },
       { title: "打开 NA/EU 双轨内容工厂", subtitle: "03 子标签", action: "sub03:content", keywords: "trustbrief tiktok hook content factory 内容工厂" },
       { title: "打开四道 P0 合规否决闸审计器", subtitle: "03 子标签", action: "sub03:compliance", keywords: "g1 g2 g3 g4 fda ftc gdpr veto 合规" },
       { title: "打开 Entry-C 微美分雷达与一拍三剪拓扑", subtitle: "03 子标签", action: "sub03:radar", keywords: "entry-c radar micro cent one shoot multi cut evergreen 雷达 一拍三剪" },
@@ -30,6 +31,7 @@
       { title: "TCPL 三步校准", subtitle: "04 子标签", action: "sub04:tcpl", keywords: "vat refund attribution ltv" },
       { title: "打开 SKU S/A/B/C 健康度扫描", subtitle: "04 子标签", action: "sub04:skuhealth", keywords: "sku health s abc degraded honest 毛利 库存" },
       { title: "打开 TikTok 达人 NetCVR 排毒台", subtitle: "04 子标签", action: "sub04:creators", keywords: "creator netcvr refund detox spark brief 达人 退货" },
+      { title: "打开站外竞对 Aff 布局与挖角雷达", subtitle: "04 子标签", action: "sub04:competitorAff", keywords: "competitor affiliate levanta amazon a10 poaching bd brief 竞对 联盟 挖角" },
       { title: "生成合规达人 Brief", subtitle: "高频动作", action: "sub04:creators", keywords: "influencer brief gdpr ftc ad disclosure" },
       { title: "导出本周战报 PDF", subtitle: "高频动作", action: "action:export_report", keywords: "report pdf executive" },
       { title: "导出 21列 Action-Log CSV", subtitle: "高频动作", action: "action:export_action_logs", keywords: "action log csv" },
@@ -103,13 +105,13 @@
   }
   function activateSub02(tab) {
     switchView("tickets");
-    const order = ["g0g8", "t6", "preflight", "actionlog", "amazonppc", "defense"];
+    const order = ["g0g8", "t6", "preflight", "actionlog", "amazonppc", "defense", "brandguard"];
     const btn = document.querySelectorAll("#sub-02-seg .seg-item")[order.indexOf(tab)];
     if (typeof switchSub02 === "function") switchSub02(tab, btn);
   }
   function activateSub04(tab) {
     switchView("planner");
-    const order = ["slots", "budget", "tcpl", "skuhealth", "creators"];
+    const order = ["slots", "budget", "tcpl", "skuhealth", "creators", "competitorAff"];
     const btn = document.querySelectorAll("#sub-04-seg .seg-item")[order.indexOf(tab)];
     if (typeof switchSub04 === "function") switchSub04(tab, btn);
   }
