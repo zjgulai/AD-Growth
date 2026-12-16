@@ -464,7 +464,6 @@
 
     @media (max-width: 1500px) and (min-width: 701px) {
       /* The role badge is secondary metadata; preset switching and report export stay visible in honest 1440px navigation. */
-      #nav-user-badge { display: none; }
       .nav-inner { gap: 10px; max-width: 1360px; }
       .nav-link { padding-left: 8px; padding-right: 8px; }
       .nav-right { gap: 6px; }
@@ -669,7 +668,7 @@ textarea:focus{outline:2px solid var(--focus-ring);outline-offset:2px;border-col
 .data-drawer-body{background:var(--surface-muted);border:1px solid var(--hairline);border-radius:12px;padding:10px 12px;margin-bottom:12px}
 .data-drawer-body.open{animation:drawerOpen .16s ease-out}
 @keyframes drawerOpen{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
-.craft-feedback-stack{position:fixed;top:70px;right:24px;z-index:95;display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 32px));pointer-events:none}
+.craft-feedback-stack{position:fixed;top:108px;right:24px;z-index:95;display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 32px));pointer-events:none}
 .craft-feedback-stack>*{pointer-events:auto}
 .craft-progress-card,.craft-prescription{background:var(--surface);border:1px solid var(--hairline-strong);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(29,29,31,.08)}
 .craft-progress-head,.craft-prescription-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:13px}
@@ -693,7 +692,7 @@ textarea:focus{outline:2px solid var(--focus-ring);outline-offset:2px;border-col
 }
 @media (max-width:700px){
   .slot-switch .seg-item{padding:5px 7px;font-size:12px}
-  .craft-feedback-stack{top:64px;right:12px;width:calc(100vw - 24px)}
+  .craft-feedback-stack{top:112px;right:12px;width:calc(100vw - 24px)}
   .account-menu{right:12px;top:84px;left:auto;width:min(216px,calc(100vw - 24px))}
 }
 
@@ -710,8 +709,8 @@ textarea:focus{outline:2px solid var(--focus-ring);outline-offset:2px;border-col
 }
 
 @media (max-width:700px){
-  #sub-01-seg,#sub-02-seg,#sub-03-seg,#sub-04-seg{flex-wrap:wrap;width:100%;overflow-x:visible}
-  #sub-01-seg .seg-item,#sub-02-seg .seg-item,#sub-03-seg .seg-item,#sub-04-seg .seg-item{flex:0 0 auto}
+  #sub-01-seg,#sub-02-seg,#sub-03-seg,#sub-04-seg,#matrix-brand-seg,#cfg-group-seg{flex-wrap:wrap;width:100%;overflow-x:visible}
+  #sub-01-seg .seg-item,#sub-02-seg .seg-item,#sub-03-seg .seg-item,#sub-04-seg .seg-item,#matrix-brand-seg .seg-item,#cfg-group-seg .seg-item{flex:0 0 auto}
   .account-menu{right:12px;top:84px;left:auto}
 }
 

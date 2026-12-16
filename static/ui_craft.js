@@ -25,6 +25,7 @@ function fallbackEnum(tok) {
   if (/^(P0|P1|P2)_/.test(tok)) return tok.slice(0, 2) + " 业务告警";
   if (/^RC_/.test(tok)) return "根因待核查";
   if (/^TIER/.test(tok)) return "风险分层";
+  if (/^L[123]_/.test(tok)) return "自动化规范动作";
   return "待人工复核";
 }
 function humanizeCode(code) {
@@ -264,7 +265,7 @@ function enhanceDrawer(container, host) {
   if (!container || container.dataset.craftDrawer === "1") return;
   container.dataset.craftDrawer = "1"; container.classList.add("data-drawer-body"); container.hidden = true;
   const toggle = craftEl("button", "btn-pill outline-blue sm data-drawer-toggle", "数据源与样本 ▾"); toggle.type = "button"; toggle.setAttribute("aria-expanded", "false");
-  const setOpen = open => { container.hidden = !open; container.classList.toggle("open", open); toggle.setAttribute("aria-expanded", String(open)); toggle.textContent = open ? "收起数据源与样本 ▴" : "数据源与样本 ▾"; };
+  const setOpen = open => { container.hidden = !open; container.classList.toggle("open", open); toggle.setAttribute("aria-expanded", String(open)); toggle.textContent = open ? "数据源与样本 ▴" : "数据源与样本 ▾"; };
   toggle.addEventListener("click", () => setOpen(container.hidden));
   const hd = host?.querySelector?.(".tile-hd");
   if (hd) hd.appendChild(toggle); else container.parentElement.insertBefore(toggle, container);
