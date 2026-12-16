@@ -332,3 +332,54 @@ def test_mcp_uncloak_batch_isolates_runtime_failure_to_row_result(monkeypatch):
     assert result["status"] == "OK"
     assert result["results"][0]["status"] == "UNCLOAK_RUNTIME_ERROR"
     assert result["results"][0]["error"] == "RuntimeError"
+
+
+def test_brand_aff_frontend_marks_blocked_or_failed_scans_as_non_evidence_and_blocks_veto_copy():
+    import subprocess
+
+    assert 'id="drawer-copy-btn"' in (REPO_ROOT / "static/index.html").read_text(encoding="utf-8")
+    warroom_js = (REPO_ROOT / "static/warroom.js").read_text(encoding="utf-8")
+    assert "drawerCopyEnabled" in warroom_js and "options?.allowCopy" in warroom_js
+    script = r'''
+const fs = require("fs");
+const elements = {};
+function elem(id) {
+  if (!elements[id]) elements[id] = { innerHTML: "", textContent: "", style: {}, dataset: {}, value: "", files: [] };
+  return elements[id];
+}
+const toasts = [];
+global.document = { getElementById: elem, querySelectorAll: () => [] };
+global.window = { open() {} };
+global.fetch = async () => ({ ok: true, json: async () => ({}) });
+global.readJsonOrToast = async () => ({});
+global.showToast = msg => toasts.push(String(msg));
+global.currentUserRole = "operator";
+global.escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+global.openDrawerCalls = [];
+global.openDrawer = (...args) => global.openDrawerCalls.push(args);
+global.setTimeout = () => {};
+const source = fs.readFileSync("static/brand_aff_intel.js", "utf8");
+const harness = source + `
+;(function(){
+  renderBrandGuard({
+    status: "BLOCKED_MAX_COST_CAP", data_source_mode: "blocked_before_provider_call", incidents: [{keyword:"sample",fingerprint:{},verdict:"P0_AFFILIATE_TM_HIJACK"}], kpis: {p0_affiliate_hijack_count: 9}, scan_errors: [{status:"BLOCKED_MAX_COST_CAP", blocker:"cap"}], paid_coverage: {}, cost_receipt: {}, waterfall_trace: []
+  });
+  if (!elements["brandguard-source-pill"].textContent.includes("预算阻断")) throw new Error("blocked_before_provider_call lacks an explicit source label");
+  if (!elements["brandguard-coverage-box"].innerHTML.includes("BLOCKED_MAX_COST_CAP")) throw new Error("brand scan status is not rendered");
+  if (elements["brandguard-tbody"].innerHTML.includes("证据抽屉")) throw new Error("blocked brand scan still renders sample evidence rows");
+  renderCompetitorAff({
+    status: "FAILED", data_source_mode: "deterministic_replay", touchpoints: [{}], competitors: {Eufy:{competitor:"Eufy"}}, signals: [{signal_type:"AMAZON_OFFSITE_A10_BLITZ",competitor:"Eufy",evidence:{}}], watchlist: [{publisher_name:"sample",poach_plan:{status:"OK",finance:{},inventory:{}}}], scan_errors: [{status:"FAILED", blocker:"all providers failed"}], cost_receipt: {}, waterfall_trace: []
+  });
+  if (!elements["compaff-status-box"].innerHTML.includes("FAILED")) throw new Error("competitor scan status is not rendered");
+  if (elements["compaff-tbody"].innerHTML.includes("挖角方案")) throw new Error("failed competitor scan still renders sample watchlist rows");
+  if (elements["compaff-cards"].innerHTML.includes("Eufy")) throw new Error("failed competitor scan still renders sample competitor cards");
+  latestCompetitorAffSnapshot = { watchlist: [{ publisher_name: "blocked publisher", publisher_domain_or_channel: "example.com", channel_type: "EDITORIAL_AUTHORITY", competitor: "Eufy", poach_plan: { status: "BLOCKED_COMPLIANCE_VETO", compliance_block_reason: "blocked by test", compliance_gate: { verdict: "BLOCKED_VETO", blocking_gates: ["G4_LEXICON_AND_INFANT_VETO"] }, finance: {}, inventory: {}, selected_sku: "M9", primary_sku: "M9", strategy: "POACH_BY_HIGHER_AOV_AND_CONVERSION", bd_brief_en: "", bd_brief_zh: "" } }] };
+  openPoachPlanDrawer(0);
+  const drawer = global.openDrawerCalls[global.openDrawerCalls.length - 1];
+  if (!drawer[5] || drawer[5].allowCopy !== false) throw new Error("blocked poach drawer copy is not disabled");
+  if (String(drawer[3]).includes("bd_brief")) throw new Error("blocked drawer exposes brief payload keys");
+})();`;
+eval(harness);
+'''
+    result = subprocess.run(["node", "-e", script], cwd=REPO_ROOT, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ad_growth.redirect_uncloaker import is_amazon_retail_host, registrable_domain, scan_affiliate_fingerprint_chain, static_unwrap_url
-from ad_growth.compliance_gate import audit_creative_compliance
+from ad_growth.compliance_gate import BLOCKED_VETO, audit_creative_compliance
 from ad_growth.runtime_config import runtime_config
 
 EDITORIAL_DOMAINS = {"babylist.com", "forbes.com", "nytimes.com", "wirecutter.com", "parents.com", "healthline.com", "babygearlab.com"}
@@ -32,9 +32,7 @@ def _float(value: Any, default: float = 0.0) -> float:
 def _int(value: Any, default: int = 0) -> int:
     try:
         number = float(value or default)
-        if not math.isfinite(number):
-            return default
-        return int(number)
+        return int(number) if math.isfinite(number) else default
     except (TypeError, ValueError, OverflowError):
         return default
 
@@ -96,25 +94,20 @@ def normalize_touchpoint(row: dict[str, Any]) -> dict[str, Any]:
     fp = scan_affiliate_fingerprint_chain([outbound] + static_unwrap_url(outbound))
     raw_competitor = str(row.get("competitor") or "").strip()
     canonical_competitor = next((name for name in COMPETITORS if name.lower() == raw_competitor.lower()), raw_competitor or "UNKNOWN")
+    row_market = str(row.get("market") or "").strip().upper()
+    if row_market not in {"NA", "US", "CA", "EU", "DE", "GB", "FR"}:
+        raise ValueError("touchpoint market must be one of NA, US, CA, EU, DE, GB or FR")
     return {
-        "competitor": canonical_competitor,
-        "market": str(row.get("market") or "NA").strip().upper() or "NA",
+        "competitor": canonical_competitor, "market": row_market,
         "publisher_name": str(row.get("publisher_name") or "").strip(),
         "publisher_domain_or_channel": str(row.get("publisher_domain_or_channel") or "").strip(),
-        "channel_type": classify_affiliate_channel(row),
-        "outbound_aff_url": outbound,
-        "content_url": str(row.get("content_url") or ""),
-        "monthly_traffic_or_views": _float(row.get("monthly_traffic_or_views")),
+        "channel_type": classify_affiliate_channel(row), "outbound_aff_url": outbound,
+        "content_url": str(row.get("content_url") or ""), "monthly_traffic_or_views": _float(row.get("monthly_traffic_or_views")),
         "comp_comm_pct": _float(row.get("comp_comm_pct") if str(row.get("comp_comm_pct") or "").strip() else row.get("est_commission_pct")),
-        "discount_pct": _float(row.get("discount_pct")),
-        "promo_code": str(row.get("promo_code") or ""),
-        "detected_network": str(row.get("detected_network") or ""),
-        "destination_type": str(row.get("destination_type") or ""),
-        "cookie_days": _int(row.get("cookie_days")),
-        "rank_position_in_article": _int(row.get("rank_position_in_article")),
-        "momcozy_present": parse_optional_bool(row.get("momcozy_present")),
-        "momcozy_rank": _int(row.get("momcozy_rank")),
-        "fingerprint": fp,
+        "discount_pct": _float(row.get("discount_pct")), "promo_code": str(row.get("promo_code") or ""),
+        "detected_network": str(row.get("detected_network") or ""), "destination_type": str(row.get("destination_type") or ""),
+        "cookie_days": _int(row.get("cookie_days")), "rank_position_in_article": _int(row.get("rank_position_in_article")),
+        "momcozy_present": parse_optional_bool(row.get("momcozy_present")), "momcozy_rank": _int(row.get("momcozy_rank")), "fingerprint": fp,
     }
 
 
@@ -162,8 +155,18 @@ def detect_strategic_signals(rows: list[dict[str, Any]]) -> list[dict[str, Any]]
     return signals
 
 
+def _poach_market(row_market: Any, fallback: str) -> str:
+    text = str(row_market or fallback or "NA").strip().upper()
+    if text not in {"NA", "US", "CA", "EU", "DE", "GB", "FR"}:
+        raise ValueError("touchpoint market must be one of NA, US, CA, EU, DE, GB or FR")
+    return "NA" if text in {"NA", "US", "CA"} else "EU"
+
+
 def build_poaching_watchlist(rows: list[dict[str, Any]], *, market: str = "NA") -> list[dict[str, Any]]:
     """Select high-value Momcozy-gap affiliate targets and attach margin-safe counter-offer summaries."""
+    aggregate_market = (market or "NA").upper()
+    if aggregate_market not in {"NA", "EU"}:
+        raise ValueError("market must be NA or EU")
     watchlist: list[dict[str, Any]] = []
     for row in rows:
         channel = row["channel_type"]
@@ -176,7 +179,7 @@ def build_poaching_watchlist(rows: list[dict[str, Any]], *, market: str = "NA") 
         plan = plan_momcozy_affiliate_poaching_counter_offer(
             competitor=row["competitor"], publisher_name=row["publisher_name"],
             publisher_domain_or_channel=row["publisher_domain_or_channel"], channel_type=channel,
-            market=market, monthly_traffic_or_views=row["monthly_traffic_or_views"],
+            market=_poach_market(row.get("market"), aggregate_market), monthly_traffic_or_views=row["monthly_traffic_or_views"],
             comp_comm_pct=row["comp_comm_pct"], discount_pct=row["discount_pct"], promo_code=row["promo_code"],
             rank_position_in_article=rank, momcozy_present=row["momcozy_present"], momcozy_rank=row["momcozy_rank"],
         )
@@ -293,10 +296,8 @@ def plan_momcozy_affiliate_poaching_counter_offer(
     rerouted = primary_inventory < 90.0
     selected = fallback_sku if rerouted else primary_sku
     inventory = {
-        "primary_inventory_rate_pct": primary_inventory,
-        "selected_inventory_rate_pct": float(selected.get("inventory_rate_pct", 0.0)),
-        "inventory_rerouted": rerouted,
-        "reroute_reason": f"{primary} inventory_rate_pct {primary_inventory:.1f}% < 90%; rerouted to {fallback}" if rerouted else "",
+        "primary_inventory_rate_pct": primary_inventory, "selected_inventory_rate_pct": float(selected.get("inventory_rate_pct", 0.0)),
+        "inventory_rerouted": rerouted, "reroute_reason": f"{primary} inventory_rate_pct {primary_inventory:.1f}% < 90%; rerouted to {fallback}" if rerouted else "",
     }
 
     base_gm = float(selected.get("base_gross_margin_pct", 0.0))
@@ -317,21 +318,16 @@ def plan_momcozy_affiliate_poaching_counter_offer(
     outbid = margin_floor and raw_capacity_exact >= float(comp_comm_pct or 0.0) + 2.0 - 1e-9
     strategy = "POACH_FEASIBLE_OUTBID" if outbid else "POACH_BY_HIGHER_AOV_AND_CONVERSION"
     finance = {
-        "base_gross_margin_pct": base_gm, "eu_vat_stripping_applied": eu_vat,
-        "vat_stripped_gm_pct": vat_stripped, "refund_rate_pct": refund_rate,
-        "effective_gm_pct": effective, "required_net_contribution_pct": 20.0,
+        "base_gross_margin_pct": base_gm, "eu_vat_stripping_applied": eu_vat, "vat_stripped_gm_pct": vat_stripped,
+        "refund_rate_pct": refund_rate, "effective_gm_pct": effective, "required_net_contribution_pct": 20.0,
         "planned_fan_discount_pct": fan_discount, "raw_capacity_pct": raw_capacity,
-        "margin_floor_passed": margin_floor, "max_safe_commission_pct": max_safe,
-        "comp_comm_pct": float(comp_comm_pct or 0.0),
+        "margin_floor_passed": margin_floor, "max_safe_commission_pct": max_safe, "comp_comm_pct": float(comp_comm_pct or 0.0),
     }
 
     comp_market = _compliance_market(market)
     disclosure = "#ad #MomcozyPartner" if comp_market == "NA" else "#ad · localized ad disclosure required"
-    commission_line = (
-        f"Commission headroom is {max_safe:.2f}%, so Momcozy can offer a compliant above-market rate."
-        if outbid else
-        "Do not compete on commission alone; lead with higher-AOV bundles, conversion support, seeding and tiered incentives."
-    )
+    commission_line = (f"Commission headroom is {max_safe:.2f}%, so Momcozy can offer a compliant above-market rate." if outbid else
+        "Do not compete on commission alone; lead with higher-AOV bundles, conversion support, seeding and tiered incentives.")
     bd_brief_en = (
         f"{disclosure}\n"
         f"Publisher target: {publisher_name or publisher_domain_or_channel or 'priority affiliate publisher'}.\n"
@@ -349,12 +345,16 @@ def plan_momcozy_affiliate_poaching_counter_offer(
         market=comp_market, sku_code=selected["sku_code"], asset_type="creator_outreach_brief",
         is_creator_ugc=True, infant_on_camera=False,
     )
+    compliance_blocked = compliance["verdict"] == BLOCKED_VETO
+    block_reason = ""
+    if compliance_blocked:
+        bd_brief_en = bd_brief_zh = ""
+        block_reason = "P0 compliance veto in " + ", ".join(compliance.get("blocking_gates") or []) + "; BD brief removed and copying disabled"
     return {
-        "status": "OK", "competitor": competitor, "publisher_name": publisher_name,
-        "publisher_domain_or_channel": publisher_domain_or_channel, "channel_type": channel_type,
-        "market": market_upper, "monthly_traffic_or_views": float(monthly_traffic_or_views or 0.0),
-        "route_reason": route_reason, "primary_sku": primary, "fallback_sku": fallback,
-        "selected_sku": selected["sku_code"], "inventory": inventory, "finance": finance,
+        "status": "BLOCKED_COMPLIANCE_VETO" if compliance_blocked else "OK", "competitor": competitor, "publisher_name": publisher_name,
+        "publisher_domain_or_channel": publisher_domain_or_channel, "channel_type": channel_type, "market": market_upper,
+        "monthly_traffic_or_views": float(monthly_traffic_or_views or 0.0), "route_reason": route_reason, "primary_sku": primary,
+        "fallback_sku": fallback, "selected_sku": selected["sku_code"], "inventory": inventory, "finance": finance,
         "strategy": strategy, "bd_brief_en": bd_brief_en, "bd_brief_zh": bd_brief_zh,
-        "compliance_gate": compliance, "generated_at": _now_iso(),
+        "compliance_gate": compliance, "compliance_block_reason": block_reason, "generated_at": _now_iso(),
     }

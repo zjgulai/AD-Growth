@@ -310,7 +310,7 @@ or momcozy_rank > rank_position_in_article
 
 ### 5.5 毛利安全佣金
 
-EU 先剥 19% VAT。这里的 `base_gross_margin_pct` 按“含税收入口径下的毛利率”处理；如果未来 runtime SKU 改为净税率口径，必须先改公式与测试，不得静默复用：
+EU 先剥 19% VAT。这里的 `base_gross_margin_pct` 按“含税收入口径下的毛利率”处理；如果未来 runtime SKU 改为净税率口径，必须先改公式与测试，不得静默复用。佣金口径按每个触点的行级 `market` 决定：`NA/US/CA -> NA`，`EU/DE/GB/FR -> EU`；聚合 scan market 只控制采集 fan-out，不得覆盖行级市场。行级 market 为空或不在上述集合时拒绝输入，不得默认猜成另一市场：
 
 ```text
 vat_stripped_gm_pct =
@@ -343,7 +343,7 @@ margin_floor_passed = raw_capacity >= 5.0
 - 只有 `max_safe_commission_pct >= comp_comm_pct + 2.0` 时，才是 `POACH_FEASIBLE_OUTBID`。
 - 毛利不足时不得建议硬拼佣金，只能建议 AOV、组合包、转化率、寄样和阶梯激励。
 
-BD Brief 必须经过 `audit_creative_compliance()` 四道 P0 初筛；不得包含竞对商标贬损、医疗承诺或缺失披露。
+BD Brief 必须经过 `audit_creative_compliance()` 四道 P0 初筛；不得包含竞对商标贬损、医疗承诺或缺失披露。任一 P0 gate 触发 `BLOCKED_VETO` 时，poach plan 必须返回 `status=BLOCKED_COMPLIANCE_VETO` 与 `compliance_block_reason`，并将 `bd_brief_en/bd_brief_zh` 置为空字符串；前端 Watchlist 必须显示合规阻断，drawer 只显示阻断原因且禁止复制，不能展示或复制被 veto 的建联文案。
 
 ## 6. API、MCP 与持久化
 
@@ -581,7 +581,7 @@ guest 下隐藏扫描、上传和 reset 控件；server 仍 fail-closed。
 1. 竞对布局卡片：网络组合、DTC vs Amazon 占比、佣金带、四层渠道分布、异动信号。
 2. 信号解释条：每个信号可查看阈值和证据数量。
 3. `.table-scroll` Poaching Watchlist。
-4. 右侧挖角 drawer：财务账本、库存账本、策略结果、双语 BD 建联信、合规闸摘要、一键复制。
+4. 右侧挖角 drawer：财务账本、库存账本、策略结果、双语 BD 建联信、合规闸摘要；合规未 veto 时才允许一键复制。
 
 ### 8.3 降级态
 
@@ -665,6 +665,7 @@ momcozy_present, momcozy_rank, monthly_traffic_or_views
 - 全部失败返回 `FAILED` 或 `BLOCKED_*`，不写空快照。
 - 部分成功返回 `PARTIAL_SUCCESS`。
 - deterministic replay 显式标记，不伪装 live。
+- 前端必须显式渲染 `status` 与 `scan_errors`；`blocked_before_provider_call` 使用独立来源标签。`FAILED` 或 `BLOCKED_*` 响应中的 replay/sample/空结果不得渲染成证据、竞对卡片、信号或挖角决策，完成 toast 也只能用于 `OK/PARTIAL_SUCCESS`。
 
 MCP 错误：
 

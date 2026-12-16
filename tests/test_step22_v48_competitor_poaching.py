@@ -172,3 +172,55 @@ def test_poach_brief_numeric_contract_rejects_bool_inputs():
     for field in ("rank_position_in_article", "momcozy_rank"):
         with pytest.raises(ValueError, match=field):
             plan_momcozy_affiliate_poaching_counter_offer(**{field: False})
+
+
+def test_watchlist_uses_each_touchpoint_market_for_eu_vat_not_aggregate_scan_market(store):
+    from ad_growth.brand_aff_service import scan_competitor_aff
+
+    csv_text = "\n".join([
+        "competitor,market,publisher_name,publisher_domain_or_channel,outbound_aff_url,monthly_traffic_or_views,comp_comm_pct,rank_position_in_article,momcozy_present",
+        "Eufy,DE,BabyGearLab DE,babygearlab.com,https://levanta.io/click/eufy-de,68000,10,1,false",
+        "Eufy,US,BabyGearLab US,babygearlab.com,https://levanta.io/click/eufy-us,69000,10,1,false",
+    ])
+    result = asyncio.run(scan_competitor_aff(store, market="NA", csv_text=csv_text, persist=False))
+    by_publisher = {row["publisher_name"]: row for row in result["watchlist"]}
+    assert by_publisher["BabyGearLab DE"]["poach_plan"]["market"] == "EU"
+    assert by_publisher["BabyGearLab DE"]["poach_plan"]["finance"]["eu_vat_stripping_applied"] is True
+    assert by_publisher["BabyGearLab US"]["poach_plan"]["market"] == "NA"
+    assert by_publisher["BabyGearLab US"]["poach_plan"]["finance"]["eu_vat_stripping_applied"] is False
+
+
+def test_competitor_touchpoint_rejects_unknown_row_market_instead_of_mispricing_finance():
+    from ad_growth.competitor_affiliate_intel import analyze_competitor_touchpoints
+
+    for bad_market in ("XX", ""):
+        rows = [{"competitor": "Eufy", "market": bad_market, "publisher_name": "Bad", "publisher_domain_or_channel": "babygearlab.com", "outbound_aff_url": "https://levanta.io/click/eufy", "monthly_traffic_or_views": "68000", "rank_position_in_article": "1", "momcozy_present": "false"}]
+        with pytest.raises(ValueError, match="market"):
+            analyze_competitor_touchpoints(rows, market="NA")
+
+
+def test_compliance_veto_blocks_poach_brief_at_engine_http_and_mcp_boundaries():
+    import json
+    from fastapi.testclient import TestClient
+    import app as app_module, mcp_server
+    from ad_growth.competitor_affiliate_intel import plan_momcozy_affiliate_poaching_counter_offer
+
+    kwargs = {"competitor": "Eufy", "publisher_name": "cure mastitis publisher", "channel_type": "EDITORIAL_AUTHORITY", "market": "NA", "monthly_traffic_or_views": 60000}
+    plan = plan_momcozy_affiliate_poaching_counter_offer(**kwargs)
+    assert plan["status"] == "BLOCKED_COMPLIANCE_VETO"
+    assert plan["compliance_gate"]["verdict"] == "BLOCKED_VETO"
+    assert plan["bd_brief_en"] == ""
+    assert plan["bd_brief_zh"] == ""
+    assert plan["compliance_block_reason"]
+    assert "cure mastitis" not in plan["bd_brief_en"] + plan["bd_brief_zh"]
+
+    with TestClient(app_module.app) as client:
+        response = client.post("/api/v4/competitor-aff/poach-brief", json=kwargs)
+    assert response.status_code == 200
+    assert response.json()["status"] == "BLOCKED_COMPLIANCE_VETO"
+    assert response.json()["bd_brief_en"] == ""
+
+    mcp_server.compose_local_mcp()
+    mcp_plan = json.loads(mcp_server.plan_momcozy_affiliate_poaching_counter_offer(**kwargs))
+    assert mcp_plan["status"] == "BLOCKED_COMPLIANCE_VETO"
+    assert mcp_plan["bd_brief_en"] == ""
