@@ -1,7 +1,8 @@
-"""Release one isolated Compose application, with cold backups and scoped rollback."""
+"""Release one isolated Compose app with immutable images and standalone rollback."""
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime as dt
 import ipaddress
 import json
@@ -10,9 +11,13 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ad_growth.public_origin import validate_public_origin
 
 
 class ReleaseError(RuntimeError):
@@ -22,7 +27,6 @@ class ReleaseError(RuntimeError):
 def command(args: list[str], *, required: bool = True) -> str:
     result = subprocess.run(args, capture_output=True, text=True)
     if required and result.returncode:
-        # Compose errors may contain environment values; leave secrets out of console reports.
         raise ReleaseError(f"command failed: {args[0]} (exit {result.returncode})")
     return result.stdout.strip() if result.returncode == 0 else ""
 
@@ -39,7 +43,15 @@ def env_fields(path: Path) -> dict[str, str]:
     return result
 
 
-def validate(args: argparse.Namespace) -> tuple[Path, dict[str, str]]:
+def expected_origin(args: argparse.Namespace, fields: dict[str, str]) -> str:
+    wanted = validate_public_origin(args.public_origin)
+    actual = validate_public_origin(fields.get('APP_PUBLIC_ORIGIN', ''))
+    if actual != wanted:
+        raise ReleaseError('public origin mismatch')
+    return wanted
+
+
+def validate(args: argparse.Namespace) -> tuple[Path, dict[str, str], str]:
     root = Path(__file__).resolve().parents[1]
     if not re.fullmatch(r'[a-f0-9]{40}', args.sha):
         raise ReleaseError('full release SHA required')
@@ -57,6 +69,18 @@ def validate(args: argparse.Namespace) -> tuple[Path, dict[str, str]]:
             raise ReleaseError('use absolute non-symlink paths')
     if not args.env_file.is_file() or args.env_file.stat().st_mode & 0o077:
         raise ReleaseError('environment must exist with mode 600')
+    fields = env_fields(args.env_file)
+    expected_origin(args, fields)
+    if fields.get('AUTH_ENABLED') != 'true' or fields.get('COOKIE_SECURE') != 'true':
+        raise ReleaseError('production authentication and secure cookies required')
+    if len(fields.get('SESSION_SECRET', '')) < 32:
+        raise ReleaseError('independent SESSION_SECRET of at least 32 characters required')
+    try:
+        users = json.loads(fields.get('AUTH_USERS_JSON', '[]'))
+        if not any(u.get('role') == 'admin' and u.get('username') and u.get('password') for u in users):
+            raise ValueError
+    except (ValueError, TypeError, AttributeError):
+        raise ReleaseError('valid production administrator registry required') from None
     if not args.data_dir.is_dir() or args.data_dir.stat().st_uid != 10001:
         raise ReleaseError('prepare an isolated data directory owned by UID 10001')
     if args.backup_dir == args.data_dir or args.data_dir in args.backup_dir.parents:
@@ -70,20 +94,7 @@ def validate(args: argparse.Namespace) -> tuple[Path, dict[str, str]]:
         raise ReleaseError('tested linux/amd64 image required')
     if (image.get('Config', {}).get('Labels') or {}).get('org.opencontainers.image.revision') != args.sha:
         raise ReleaseError('image revision does not match release SHA')
-    fields = env_fields(args.env_file)
-    if fields.get('AUTH_ENABLED') != 'true' or fields.get('COOKIE_SECURE') != 'true':
-        raise ReleaseError('production authentication and secure cookies required')
-    if len(fields.get('SESSION_SECRET', '')) < 32:
-        raise ReleaseError('independent SESSION_SECRET of at least 32 characters required')
-    if not fields.get('APP_PUBLIC_ORIGIN', '').startswith('https://'):
-        raise ReleaseError('explicit HTTPS public origin required')
-    try:
-        users = json.loads(fields.get('AUTH_USERS_JSON', '[]'))
-        if not any(u.get('role') == 'admin' and u.get('username') and u.get('password') for u in users):
-            raise ValueError
-    except (ValueError, TypeError, AttributeError):
-        raise ReleaseError('valid production administrator registry required') from None
-    return root, fields
+    return root, fields, image['Id']
 
 
 def health(bind: str, port: int, version: str) -> None:
@@ -109,86 +120,142 @@ def health(bind: str, port: int, version: str) -> None:
     raise ReleaseError('anonymous API access was not rejected')
 
 
+def verify_running(container: str, image_id: str, origin: str) -> None:
+    info = json.loads(command(['docker', 'inspect', container]))[0]
+    if info['Image'] != image_id:
+        raise ReleaseError('running image identity mismatch')
+    # Keep the short-lived local session in-container; never print its token or read the vault.
+    code = """import json,urllib.request
+from ad_growth.security import create_session_token
+cookie='ad_growth_session='+create_session_token({'username':'release-verifier','role':'admin'},ttl_hours=1)
+request=urllib.request.Request('http://127.0.0.1:8000/api/v4/mcp-manifest',headers={'Cookie':cookie})
+with urllib.request.urlopen(request,timeout=5) as response: result=json.load(response)
+print(json.dumps({'canonical':result['canonical_mcp_url']}))
+"""
+    result = json.loads(command(['docker', 'exec', container, 'python', '-c', code]))
+    if result.get('canonical') != origin + '/mcp':
+        raise ReleaseError('running public origin mismatch')
+
+
+def write_compose_snapshot(path: Path, definition: dict) -> None:
+    # Dollar escaping prevents secrets from being interpreted as Compose substitutions.
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as stream:
+        json.dump(_escape_dollars(definition), stream, ensure_ascii=False, indent=2)
+    path.chmod(0o600)
+
+
+def _escape_dollars(value):
+    if isinstance(value, str):
+        return value.replace('$', '$$')
+    if isinstance(value, list):
+        return [_escape_dollars(item) for item in value]
+    if isinstance(value, dict):
+        return {key:_escape_dollars(item) for key,item in value.items()}
+    return value
+
+
+def rollback_definition(applied: dict, old: dict) -> dict:
+    definition = copy.deepcopy(applied)
+    if set(definition.get('services', {})) != {'ad-growth'}:
+        raise ReleaseError('previous applied definition is not an isolated application')
+    service = definition['services']['ad-growth']
+    if service.get('image') != old['Image']:
+        raise ReleaseError('previous applied image does not match running container')
+    service.pop('env_file', None)
+    service['environment'] = dict(entry.split('=', 1) for entry in old['Config']['Env'])
+    service['image'] = old['Image']
+    service['pull_policy'] = 'never'
+    return definition
+
+
 def release(args: argparse.Namespace) -> dict[str, object]:
-    root, fields = validate(args)
+    root, fields, image_id = validate(args)
+    origin = expected_origin(args, fields)
     compose = root / 'deploy/docker-compose.isolated.yml'
-    reserved = {
-        'ADG_IMAGE': args.image, 'ADG_ENV_FILE': str(args.env_file), 'ADG_DATA_DIR': str(args.data_dir),
-        'ADG_BIND_IP': args.bind_ip, 'ADG_HOST_PORT': str(args.port),
-    }
-    os.environ.update(reserved)
+    os.environ.update(ADG_IMAGE=image_id, ADG_ENV_FILE=str(args.env_file), ADG_DATA_DIR=str(args.data_dir),
+                      ADG_BIND_IP=args.bind_ip, ADG_HOST_PORT=str(args.port))
     cli = ['docker', 'compose', '-p', args.project, '--env-file', str(args.env_file), '-f', str(compose)]
-    command(cli + ['config', '--quiet'])
+    candidate = json.loads(command(cli + ['config', '--format', 'json']))
+    if set(candidate.get('services', {})) != {'ad-growth'}:
+        raise ReleaseError('candidate must contain only ad-growth')
+    candidate['services']['ad-growth']['image'] = image_id
+    candidate['services']['ad-growth']['pull_policy'] = 'never'
+    candidate['services']['ad-growth'].pop('env_file', None)
+    state_path = args.env_file.parent / (args.project + '-applied.json')
+    if state_path.is_symlink():
+        raise ReleaseError('applied state cannot be a symlink')
     ids = command(['docker', 'ps', '-aq', '--filter', f'label=com.docker.compose.project={args.project}']).split()
     if len(ids) > 1:
         raise ReleaseError('project contains other containers; refuse shared project')
     old = json.loads(command(['docker', 'inspect', ids[0]]))[0] if ids else None
+    previous = None
     if old:
-        labels = old['Config'].get('Labels') or {}
-        if labels.get('com.docker.compose.service') != 'ad-growth':
+        if (old['Config'].get('Labels') or {}).get('com.docker.compose.service') != 'ad-growth':
             raise ReleaseError('project service does not belong to this release')
         mounts = [m for m in old.get('Mounts', []) if m.get('Destination') == '/app/data']
         if len(mounts) != 1 or Path(mounts[0]['Source']).resolve() != args.data_dir.resolve():
             raise ReleaseError('existing project uses another data directory')
-        ports = old.get('HostConfig', {}).get('PortBindings', {})
-        if ports != {'8000/tcp': [{'HostIp':args.bind_ip, 'HostPort':str(args.port)}]}:
+        if old.get('HostConfig', {}).get('PortBindings', {}) != {'8000/tcp': [{'HostIp':args.bind_ip, 'HostPort':str(args.port)}]}:
             raise ReleaseError('existing project binds another address or port')
+        if not state_path.is_file() or state_path.stat().st_mode & 0o077:
+            raise ReleaseError('private previous applied definition required for update')
+        previous = rollback_definition(json.loads(state_path.read_text()), old)
     elif list(args.data_dir.iterdir()):
         raise ReleaseError('first installation requires a new empty data directory')
-    timestamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    backup = args.backup_dir / f'{args.sha[:12]}-{timestamp}'
+    stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    backup = args.backup_dir / f'{args.sha[:12]}-{stamp}'
     backup.mkdir(parents=True, mode=0o700, exist_ok=False)
     backup.chmod(0o700)
     shutil.copy2(args.env_file, backup / 'env.prod')
-    shutil.copy2(compose, backup / 'compose.yml')
     (backup / 'env.prod').chmod(0o600)
-    rollback = None
-    if old:
-        # Reuse the old effective environment and image without reading or changing another project.
-        old_env = dict(entry.split('=', 1) for entry in old['Config']['Env'])
-        rollback = {'services': {'ad-growth': {'image': old['Image'], 'environment': old_env}}}
-        (backup / 'rollback.json').write_text(json.dumps(rollback))
-        (backup / 'rollback.json').chmod(0o600)
-    stopped = False
+    write_compose_snapshot(backup / 'candidate.json', candidate)
+    execute = ['docker', 'compose', '-p', args.project, '-f', str(backup / 'candidate.json')]
+    if previous is not None:
+        write_compose_snapshot(backup / 'rollback.json', previous)
     try:
         if old:
-            stopped = True
-            command(cli + ['stop', 'ad-growth'])
+            command(execute + ['stop', 'ad-growth'])
         for path in [*args.data_dir.glob('ad_growth*.duckdb'), *args.data_dir.glob('ad_growth*.duckdb.wal')]:
             if path.is_symlink():
                 raise ReleaseError('database symlinks are not supported')
             shutil.copy2(path, backup / path.name)
             (backup / path.name).chmod(0o600)
-        command(cli + ['up', '-d', '--no-build', '--no-deps', 'ad-growth'])
+        command(execute + ['up', '-d', '--no-build', '--no-deps', 'ad-growth'])
         health(args.bind_ip, args.port, args.version)
+        container = command(execute + ['ps', '-q', 'ad-growth'])
+        verify_running(container, image_id, origin)
+        state_temp = state_path.with_suffix('.pending')
+        fd = os.open(state_temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'w') as stream:
+            json.dump(candidate, stream, ensure_ascii=False, indent=2)
+        state_temp.replace(state_path)
     except BaseException:
-        if rollback is not None and stopped:
-            command(cli + ['-f', str(backup / 'rollback.json'), 'up', '-d', '--no-build', '--no-deps', 'ad-growth'])
+        if previous is not None:
+            command(['docker', 'compose', '-p', args.project, '-f', str(backup / 'rollback.json'),
+                     'up', '-d', '--no-build', '--no-deps', 'ad-growth'])
         else:
-            command(cli + ['stop', 'ad-growth'], required=False)
+            command(execute + ['stop', 'ad-growth'], required=False)
         raise
-    report = {'status': 'PASS', 'sha': args.sha, 'project': args.project, 'image': args.image,
-              'backup': str(backup), 'first_install': old is None, 'public_origin': fields['APP_PUBLIC_ORIGIN'],
-              'container_id': command(cli + ['ps', '-q', 'ad-growth']), 'data_restored': False,
-              'note': 'Image/environment rollback only; no automatic database restoration or other service changes'}
+    report = {'status':'PASS', 'sha':args.sha, 'project':args.project, 'image':image_id,
+              'backup':str(backup), 'first_install':old is None, 'public_origin':origin,
+              'container_id':container, 'data_restored':False,
+              'note':'Image/environment/Compose rollback only; database recovery is manual'}
     (backup / 'release-receipt.json').write_text(json.dumps(report, indent=2))
     return report
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--sha', required=True)
-    parser.add_argument('--image', required=True)
-    parser.add_argument('--project', required=True)
-    parser.add_argument('--env-file', type=Path, required=True)
-    parser.add_argument('--data-dir', type=Path, required=True)
-    parser.add_argument('--backup-dir', type=Path, required=True)
+    for key in ('sha', 'image', 'project', 'public-origin'):
+        parser.add_argument('--' + key, required=True)
+    for key in ('env-file', 'data-dir', 'backup-dir'):
+        parser.add_argument('--' + key, type=Path, required=True)
     parser.add_argument('--bind-ip', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=18100)
     parser.add_argument('--version', default='5.0.1-live-collection')
-    args = parser.parse_args()
     try:
-        print(json.dumps(release(args), ensure_ascii=False))
+        print(json.dumps(release(parser.parse_args()), ensure_ascii=False))
     except (ReleaseError, OSError, ValueError, KeyError) as error:
         parser.exit(1, f'[FAIL] {type(error).__name__}: {error}\n')
 

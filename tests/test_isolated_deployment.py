@@ -24,7 +24,7 @@ def args(tmp_path):
     data.mkdir()
     return SimpleNamespace(sha=SHA, image='ad-growth:test', project='ad-growth-test',
         env_file=env, data_dir=data, backup_dir=tmp_path / 'backups', bind_ip='127.0.0.1',
-        port=18100, version='5.0.1-live-collection')
+        port=18100, version='5.0.1-live-collection', public_origin='https://example.invalid')
 
 
 @pytest.mark.parametrize('field,value', [('sha','short'), ('project','lighthouse'),
@@ -56,7 +56,8 @@ def setup_release(tmp_path, monkeypatch, *, existing=False, fail_health=False, m
     options = args(tmp_path)
     (tmp_path / 'deploy').mkdir()
     (tmp_path / 'deploy/docker-compose.isolated.yml').write_text('services: {}\n')
-    monkeypatch.setattr(rollout, 'validate', lambda _: (tmp_path, {'APP_PUBLIC_ORIGIN':'https://example.invalid'}))
+    image_id = 'sha256:' + 'f' * 64
+    monkeypatch.setattr(rollout, 'validate', lambda _: (tmp_path, {'APP_PUBLIC_ORIGIN':'https://example.invalid'}, image_id))
     if existing:
         (options.data_dir / 'ad_growth.duckdb').write_bytes(b'fixture database')
     events = []
@@ -64,8 +65,21 @@ def setup_release(tmp_path, monkeypatch, *, existing=False, fail_health=False, m
            'HostConfig':{'PortBindings':{'8000/tcp':[{'HostIp':options.bind_ip,'HostPort':str(options.port)}]}},
            'Mounts':[{'Destination':'/app/data','Source':str(tmp_path / 'other' if mount_mismatch else options.data_dir)}],
            'Image':'sha256:fixture-old'}
+    definition = {'services':{'ad-growth':{'image':old['Image'], 'environment':{'AUTH_ENABLED':'true'},
+                  'ports':[{'target':8000,'published':str(options.port),'host_ip':options.bind_ip}],
+                  'volumes':[{'type':'bind','source':str(options.data_dir),'target':'/app/data'}],
+                  'networks':{'app':None}}}, 'networks':{'app':{'name':options.project+'_app'}}}
+    if existing:
+        state = options.env_file.parent / (options.project+'-applied.json')
+        state.write_text(json.dumps(definition))
+        state.chmod(0o600)
     def fake_command(argv, **kwargs):
         events.append(argv)
+        if argv[-3:] == ['config', '--format', 'json']:
+            candidate = json.loads(json.dumps(definition))
+            candidate['services']['ad-growth']['image'] = image_id
+            candidate['services']['ad-growth']['environment']['CANDIDATE_ONLY'] = 'must not survive rollback'
+            return json.dumps(candidate)
         if argv[:3] == ['docker','ps','-aq']:
             return 'old-container' if existing else ''
         if argv[:2] == ['docker','inspect']:
@@ -82,6 +96,7 @@ def setup_release(tmp_path, monkeypatch, *, existing=False, fail_health=False, m
     def health(*_):
         if fail_health: raise rollout.ReleaseError('fixture failed health')
     monkeypatch.setattr(rollout, 'health', health)
+    monkeypatch.setattr(rollout, 'verify_running', lambda container, image, origin: None)
     return options, events
 
 
@@ -94,6 +109,10 @@ def test_empty_first_install_does_not_inspect_or_stop_other_containers(tmp_path,
     compose_calls = [call for call in events if call[:2]==['docker','compose']]
     assert all(['-p','ad-growth-test']==call[2:4] for call in compose_calls)
     assert (Path(report['backup'])/'env.prod').stat().st_mode & 0o077 == 0
+    candidate = json.loads((Path(report['backup'])/'candidate.json').read_text())
+    assert candidate['services']['ad-growth']['image'] == 'sha256:' + 'f' * 64
+    assert candidate['services']['ad-growth']['image'] != options.image
+    assert candidate['services']['ad-growth']['pull_policy'] == 'never'
 
 
 def test_first_install_rejects_existing_data(tmp_path, monkeypatch):
@@ -113,6 +132,10 @@ def test_update_cold_backup_precedes_recreate_and_rolls_back_image(tmp_path, mon
     ups = [(i,c) for i,c in enumerate(events) if 'up' in c]
     assert len(ups)==2 and stop<ups[0][0]<ups[1][0]
     assert any(p.endswith('/rollback.json') for p in ups[1][1])
+    assert '--env-file' not in ups[1][1] and ups[1][1].count('-f') == 1
+    restored = json.loads(next(options.backup_dir.glob('*/rollback.json')).read_text())
+    assert restored['services']['ad-growth']['environment'] == {'AUTH_ENABLED':'true'}
+    assert 'CANDIDATE_ONLY' not in json.dumps(restored)
     assert (options.data_dir/'ad_growth.duckdb').read_bytes()==b'fixture database'
 
 
@@ -160,3 +183,52 @@ def test_existing_project_identity_is_checked_before_stop(tmp_path, monkeypatch,
     with pytest.raises(rollout.ReleaseError):
         rollout.release(options)
     assert not any('stop' in c or 'up' in c for c in events)
+
+
+def test_expected_public_origin_is_exact_and_strict(tmp_path):
+    from ad_growth.config import _validate_public_origin
+    options = args(tmp_path)
+    fields = rollout.env_fields(options.env_file)
+    assert rollout.expected_origin(options, fields) == _validate_public_origin('https://example.invalid')
+    options.public_origin = 'https://know.luteos.com'
+    with pytest.raises(rollout.ReleaseError, match='origin mismatch'):
+        rollout.expected_origin(options, fields)
+    options.public_origin = 'https://evil.example/?q=x'
+    with pytest.raises(ValueError):
+        rollout.expected_origin(options, fields)
+
+
+def test_runtime_identity_rejects_wrong_image_and_origin(monkeypatch):
+    image = 'sha256:' + 'f' * 64
+    response = {'canonical':'https://know.luteos.com/mcp'}
+    def command(argv, **kwargs):
+        if argv[:2] == ['docker', 'inspect']:
+            return json.dumps([{'Image':image}])
+        return json.dumps(response)
+    monkeypatch.setattr(rollout, 'command', command)
+    rollout.verify_running('container', image, 'https://know.luteos.com')
+    with pytest.raises(rollout.ReleaseError, match='image identity'):
+        rollout.verify_running('container', 'sha256:' + 'e' * 64, 'https://know.luteos.com')
+    response['canonical'] = 'https://aigc.sagegogo.com/mcp'
+    with pytest.raises(rollout.ReleaseError, match='public origin'):
+        rollout.verify_running('container', image, 'https://know.luteos.com')
+
+
+def test_rollback_is_standalone_and_preserves_exact_old_environment(tmp_path):
+    old_env = {'AUTH_ENABLED':'true', 'ONLY_OLD':'value', 'LITERAL':'${DO_NOT_EXPAND}'}
+    old = {'Image':'sha256:' + 'a' * 64, 'Config':{'Env':[k+'='+v for k,v in old_env.items()]}}
+    applied = {'services':{'ad-growth':{'image':old['Image'], 'environment':old_env,
+               'ports':[{'target':8000,'published':'18100','host_ip':'127.0.0.1'}],
+               'volumes':[{'type':'bind','source':str(tmp_path/'data'),'target':'/app/data'}],
+               'networks':{'app':None},'restart':'unless-stopped'}},
+               'networks':{'app':{'name':'ad-growth-test_app'}}}
+    snapshot = rollout.rollback_definition(applied, old)
+    assert snapshot['services']['ad-growth']['environment'] == old_env
+    assert 'env_file' not in snapshot['services']['ad-growth']
+    assert snapshot['services']['ad-growth']['image'] == old['Image']
+    applied['services']['ad-growth']['environment']['CANDIDATE_ONLY'] = 'never restore'
+    path = tmp_path/'rollback.json'
+    rollout.write_compose_snapshot(path, snapshot)
+    assert 'CANDIDATE_ONLY' not in path.read_text()
+    assert '$${DO_NOT_EXPAND}' in path.read_text()
+    assert path.stat().st_mode & 0o077 == 0

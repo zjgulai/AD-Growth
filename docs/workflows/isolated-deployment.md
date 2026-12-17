@@ -31,7 +31,7 @@ source: ai
 5. 加载经过本地验收的不可变镜像。调用`rollout_isolated.py`：
 
 ```bash
-python3 deploy/rollout_isolated.py --sha <40位SHA> --image <不可变镜像引用> --project ad-growth-know --env-file /opt/ad-growth-know/shared/env.prod --data-dir /opt/ad-growth-know/shared/runtime_data --backup-dir /opt/ad-growth-know-backups --bind-ip 172.20.0.1 --port 18100
+python3 deploy/rollout_isolated.py --sha <40位SHA> --image <不可变镜像引用> --project ad-growth-know --public-origin https://know.luteos.com --env-file /opt/ad-growth-know/shared/env.prod --data-dir /opt/ad-growth-know/shared/runtime_data --backup-dir /opt/ad-growth-know-backups --bind-ip 172.20.0.1 --port 18100
 ```
 
 地址示例仅适用于已核验该bridge网关的主机。公网禁止直接发布8000/18100；应用网络不与其他业务数据库共网。Uvicorn始终一个worker，数据不可被两个写实例共享。
@@ -58,7 +58,9 @@ Web Vault和MCP token加密依赖SESSION_SECRET，不依赖机器硬件ID。新�
 
 `rollout_isolated.py`只接管指定Compose项目的唯一ad-growth服务，并验证其数据挂载。更新先停止本项目旧实例，冷备所有workspace数据库/WAL，然后重建。
 
-- 失败回滚旧镜像和旧有效环境；备份包含新候选Compose副本及旧有效环境override，权限600。运行期自动回滚不覆盖数据库，不承诺逆转schema迁移。
+- 脚本要求`--public-origin`与环境文件使用同一严格HTTPS校验后完全一致；启动后在容器内构造短期验证会话，读取真实MCP manifest核对地址，不输出session token。
+- 启动使用inspect后的immutable image ID而非可漂移标签，并在健康检查后核对容器Image；找不到本地镜像即失败，不自动拉取替代镜像。
+- 成功发布把完整渲染Compose作为私有applied state保存。更新失败使用上一版完整定义与旧容器有效环境独立启动，不叠加候选env/Compose，避免新增配置残留。快照写入时转义`$`，不把凭据误作Compose变量；备份及状态权限600。运行期回滚不覆盖数据库，不承诺逆转schema迁移。
 - 涉及Compose网络/挂载/绑定端口调整时，应另存上一版Compose与参数，单独验证回滚；不能只凭旧镜像回滚宣称恢复所有基础设施配置。
 - 数据恢复前停止该项目服务，在独立目录验证备份和schema，获准后再替换对应数据。其他项目的数据库或备份绝不触碰。
 - 网关回退仅撤销本次新增server块，`nginx -t`后reload；保留新数据目录和回执。不关闭旧生产站，除非用户另行要求。
