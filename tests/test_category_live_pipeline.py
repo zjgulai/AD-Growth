@@ -257,3 +257,27 @@ def test_live_heartbeat_keeps_request_alive_and_close_cancels_source():
         await events.aclose()
         assert closed==[True]
     asyncio.run(run())
+
+
+def test_monid_pending_deadline_stops_polling_and_keeps_budget(store, monkeypatch):
+    calls=[]
+    ticks=iter([0, 1, 46])
+    monkeypatch.setattr(sources,'monotonic',lambda: next(ticks))
+    monkeypatch.setattr(sources,'resolve_secret',lambda *_:'fixture')
+    async def inspect(*args,**kwargs):
+        return {'price':{'type':'PER_CALL','amount':{'value':.00015,'currency':'USD'}},
+                'input':{'queryParams':{'properties':{'q':{},'location':{}}}}}
+    async def fetch(url,**kwargs):
+        calls.append(url)
+        return json.dumps({'status':'RUNNING','runId':'pending-fixture'}).encode(),'application/json'
+    async def no_wait(*args):pass
+    monkeypatch.setattr(sources,'inspect_endpoint',inspect)
+    monkeypatch.setattr(sources,'safe_fetch_bytes',fetch)
+    monkeypatch.setattr(sources.asyncio,'sleep',no_wait)
+    budget=LiveBudget(store,.05)
+    with pytest.raises(TimeoutError,match='monid_deadline'):
+        asyncio.run(sources._monid(get_brand('eufy'),'US',store,budget))
+    assert len(calls)==2 and calls[1].endswith('/v1/runs/pending-fixture')
+    receipt=budget.receipt()
+    assert receipt['unconfirmed_cost_usd']==.00015
+    assert receipt['breakdown'][0]['status']=='FAILED' and receipt['reserved_cost_usd']==0
