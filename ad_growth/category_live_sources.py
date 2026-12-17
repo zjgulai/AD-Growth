@@ -114,11 +114,13 @@ async def _monid(brand: dict[str, Any], locale: str, store: Any, budget: Any) ->
     payload={'provider':'litescrape','endpoint':'/google/ads','maxCost':ceiling,
              'input':{'queryParams':{'q':query_for(brand,locale),'location':location,'hl':language,'device':'desktop','timeout':25}}}
     async def run():
+        deadline = asyncio.get_running_loop().time() + 45
         raw,_=await safe_fetch_bytes('https://api.monid.ai/v1/run',headers=headers,method='POST',json_payload=payload,
                                     timeout_sec=35,max_bytes=3000000,max_redirects=0)
         data=json.loads(raw)
         for _ in range(20):
             if data.get('status') not in {'READY','RUNNING','STOPPING'}: break
+            if asyncio.get_running_loop().time() >= deadline: raise TimeoutError('monid_deadline')
             identity=str(data.get('runId') or '')
             if not re.fullmatch(r'[A-Za-z0-9_-]{1,160}',identity): raise ValueError('invalid_monid_run_id')
             await asyncio.sleep(1)

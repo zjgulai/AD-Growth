@@ -1,4 +1,4 @@
-"""HTTP boundary for synthetic teardown; live collection remains in the v4 scanners."""
+"""Synthetic GET streams and explicitly authorized, budgeted live POST streams."""
 from __future__ import annotations
 
 import json
