@@ -20,6 +20,9 @@ _RUNTIME_SECRETS = (
     "SKILL_DISCOVERY_TOKEN",
     "FEISHU_WEBHOOK_URL",
     "DINGTALK_WEBHOOK_URL",
+    "FEISHU_SECRET",
+    "DINGTALK_SECRET",
+    "AD_AGENT_GITHUB_TOKEN",
 )
 
 os.environ["DUCKDB_PATH"] = os.path.join(tempfile.mkdtemp(prefix="adg-pytest-"), "test.duckdb")

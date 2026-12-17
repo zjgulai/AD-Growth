@@ -516,7 +516,7 @@ async def safe_fetch_bytes(
                 async for chunk in resp.aiter_bytes(chunk_size=65536):
                     total += len(chunk)
                     if total > max_bytes:
-                        raise ValueError(f"远程资源超过安全体积上限 ({max_bytes // (1024 * 1024)}MB)")
+                        raise ValueError(f"远程资源超过安全体积上限 (已读 {total} 字节，上限 {max_bytes} 字节)")
                     chunks.append(chunk)
                 return b"".join(chunks), str(resp.headers.get("content-type", ""))
         raise ValueError(f"重定向次数超过安全上限 ({max_redirects})")

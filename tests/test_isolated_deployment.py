@@ -27,13 +27,15 @@ def args(tmp_path):
         port=18100, version='5.0.1-live-collection', public_origin='https://example.invalid')
 
 
-@pytest.mark.parametrize('field,value', [('sha','short'), ('project','lighthouse'),
-    ('project','ad-growth-../other'), ('bind_ip','0.0.0.0'), ('bind_ip','8.8.8.8'), ('port',80)])
-def test_invalid_target_fails_before_docker(tmp_path, monkeypatch, field, value):
+@pytest.mark.parametrize('field,value,expected', [('sha','short', 'full release SHA'),
+    ('project','lighthouse', 'dedicated ad-growth'), ('project','ad-growth-../other', 'dedicated ad-growth'),
+    ('bind_ip','0.0.0.0', 'loopback or private'), ('bind_ip','8.8.8.8', 'loopback or private'),
+    ('port',80, 'invalid port')])
+def test_invalid_target_fails_before_docker(tmp_path, monkeypatch, field, value, expected):
     options = args(tmp_path)
     setattr(options, field, value)
     monkeypatch.setattr(rollout, 'command', lambda *a, **k: pytest.fail('Docker/Git dispatch'))
-    with pytest.raises(rollout.ReleaseError):
+    with pytest.raises(rollout.ReleaseError, match=expected):
         rollout.validate(options)
 
 
@@ -42,6 +44,98 @@ def test_open_environment_file_rejected_before_docker(tmp_path, monkeypatch):
     options.env_file.chmod(0o644)
     monkeypatch.setattr(rollout, 'command', lambda *a, **k: pytest.fail('Docker/Git dispatch'))
     with pytest.raises(rollout.ReleaseError, match='mode 600'):
+        rollout.validate(options)
+
+
+class _DataDir:
+    """本机无法 chown 到 10001，而 validate 只读目录性与 st_uid，用替身覆盖该门禁。"""
+
+    def __init__(self, path, uid):
+        self._path, self._uid = path, uid
+
+    def is_absolute(self):
+        return True
+
+    def is_symlink(self):
+        return False
+
+    def is_dir(self):
+        return True
+
+    def stat(self):
+        return SimpleNamespace(st_uid=self._uid)
+
+    def __fspath__(self):
+        return str(self._path)
+
+
+def auth_ready(tmp_path, *, uid=10001):
+    """默认 fixture 的 SESSION_SECRET 非 hex，会在 auth 门禁先抛出；此处放行到 git/docker 门禁。"""
+    import secrets
+    options = args(tmp_path)
+    options.env_file.write_text('AUTH_ENABLED=true\nCOOKIE_SECURE=true\nSESSION_SECRET=' + secrets.token_hex(32) +
+                   '\nAPP_PUBLIC_ORIGIN=https://example.invalid\nAUTH_USERS_JSON=' + json.dumps([
+                       {'username':'fixture-admin', 'password':'not-real', 'role':'admin'}]) + '\n')
+    options.env_file.chmod(0o600)
+    options.data_dir = _DataDir(options.data_dir, uid)
+    return options
+
+
+def fake_dispatch(**overrides):
+    image = {'Architecture': 'amd64', 'Os': 'linux', 'Id': 'sha256:' + 'f' * 64,
+             'Config': {'Labels': {'org.opencontainers.image.revision': SHA}}}
+
+    def command(argv, **kwargs):
+        joined = ' '.join(argv)
+        if 'rev-parse' in joined:
+            return overrides.get('sha', SHA)
+        if 'status --porcelain' in joined:
+            return overrides.get('status', '')
+        if 'image inspect' in joined:
+            return json.dumps([overrides.get('image', image)])
+        raise AssertionError('unexpected dispatch: ' + joined)
+
+    return command
+
+
+def test_validate_returns_immutable_image_id_instead_of_tag(tmp_path, monkeypatch):
+    options = auth_ready(tmp_path)
+    monkeypatch.setattr(rollout, 'command', fake_dispatch())
+    root, fields, image_id = rollout.validate(options)
+    assert root == ROOT and fields['AUTH_ENABLED'] == 'true'
+    assert image_id == 'sha256:' + 'f' * 64 and image_id != options.image
+
+
+def test_validate_rejects_source_sha_drift(tmp_path, monkeypatch):
+    options = auth_ready(tmp_path)
+    monkeypatch.setattr(rollout, 'command', fake_dispatch(sha='b' * 40))
+    with pytest.raises(rollout.ReleaseError, match='source SHA mismatch'):
+        rollout.validate(options)
+
+
+def test_validate_rejects_dirty_tracked_release_files(tmp_path, monkeypatch):
+    options = auth_ready(tmp_path)
+    monkeypatch.setattr(rollout, 'command', fake_dispatch(status=' M ad_growth/app.py'))
+    with pytest.raises(rollout.ReleaseError, match='dirty'):
+        rollout.validate(options)
+
+
+@pytest.mark.parametrize('image,expected', [
+    ({'Architecture': 'arm64', 'Os': 'linux', 'Id': 'sha256:' + 'f' * 64,
+      'Config': {'Labels': {'org.opencontainers.image.revision': SHA}}}, 'linux/amd64'),
+    ({'Architecture': 'amd64', 'Os': 'linux', 'Id': 'sha256:' + 'f' * 64,
+      'Config': {'Labels': {'org.opencontainers.image.revision': 'b' * 40}}}, 'revision does not match')])
+def test_validate_rejects_untested_image_identity(tmp_path, monkeypatch, image, expected):
+    options = auth_ready(tmp_path)
+    monkeypatch.setattr(rollout, 'command', fake_dispatch(image=image))
+    with pytest.raises(rollout.ReleaseError, match=expected):
+        rollout.validate(options)
+
+
+def test_validate_requires_data_dir_owned_by_service_uid(tmp_path, monkeypatch):
+    options = auth_ready(tmp_path, uid=0)
+    monkeypatch.setattr(rollout, 'command', fake_dispatch())
+    with pytest.raises(rollout.ReleaseError, match='UID 10001'):
         rollout.validate(options)
 
 
@@ -109,6 +203,8 @@ def test_empty_first_install_does_not_inspect_or_stop_other_containers(tmp_path,
     compose_calls = [call for call in events if call[:2]==['docker','compose']]
     assert all(['-p','ad-growth-test']==call[2:4] for call in compose_calls)
     assert (Path(report['backup'])/'env.prod').stat().st_mode & 0o077 == 0
+    assert (Path(report['backup'])/'candidate.json').stat().st_mode & 0o077 == 0
+    assert (options.env_file.parent/'ad-growth-test-applied.json').stat().st_mode & 0o077 == 0
     candidate = json.loads((Path(report['backup'])/'candidate.json').read_text())
     assert candidate['services']['ad-growth']['image'] == 'sha256:' + 'f' * 64
     assert candidate['services']['ad-growth']['image'] != options.image
@@ -152,6 +248,8 @@ def test_first_install_failure_stops_only_new_service(tmp_path, monkeypatch):
         rollout.release(options)
     assert events[-1][-2:]==['stop','ad-growth']
     assert '-p' in events[-1] and 'ad-growth-test' in events[-1]
+    marker = options.env_file.parent / (options.project + '-initializing.json')
+    assert marker.stat().st_mode & 0o077 == 0
 
 
 def test_isolated_compose_does_not_claim_public_gateway_ports():

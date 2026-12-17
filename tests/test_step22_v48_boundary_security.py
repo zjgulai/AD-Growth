@@ -87,6 +87,46 @@ def test_safe_fetch_bytes_uses_dns_pinned_transport_no_env_proxy_and_cookie_isol
     assert created[0].cookies.clear_calls == 1
 
 
+def test_safe_fetch_bytes_reports_exact_bytes_when_stream_body_exceeds_cap(monkeypatch):
+    """LP 上限 262144 经整除会渲染成 "(0MB)"，本轮排障时被误读成限额为 0；锁死精确字节。"""
+    from ad_growth import security
+
+    monkeypatch.setattr(security, "validated_public_ip_pins", lambda url: ((urllib.parse.urlsplit(url).hostname or ""), ["93.184.216.34"]))
+
+    class FakeResponse:
+        status_code = 200
+        headers = {"content-type": "text/html"}
+        def raise_for_status(self):
+            return None
+        async def aiter_bytes(self, chunk_size=65536):
+            for _ in range(8):
+                yield b"x" * 65536
+
+    class FakeStream:
+        async def __aenter__(self):
+            return FakeResponse()
+        async def __aexit__(self, *args):
+            return False
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        def stream(self, method, url, headers=None, json=None):
+            return FakeStream()
+
+    monkeypatch.setattr(security.httpx, "AsyncClient", FakeClient)
+    with pytest.raises(ValueError) as caught:
+        asyncio.run(security.safe_fetch_bytes("https://provider.example/lp", max_bytes=262144))
+    message = str(caught.value)
+    # 上限只由流式累计触发（响应无 content-length 预判），因此已读字节是第 5 个 chunk 的 327680
+    assert "已读 327680 字节" in message and "上限 262144 字节" in message
+    assert "0MB" not in message
+
+
 def test_public_url_guard_rejects_userinfo_credentials():
     from ad_growth.security import validate_public_http_url
 

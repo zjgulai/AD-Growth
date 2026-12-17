@@ -157,7 +157,7 @@ source: ai
 | 登录和鉴权 | 沿用获准admin凭据；Secure/HttpOnly Cookie；匿名API和MCP均401 |
 | MCP | 登录后实际JSON-RPC `tools/list` 返回60；canonical为 `https://know.luteos.com/mcp` |
 | HTTPS与DNS | 新站真实登录和直连HTTPS200/TLS通过；容器内Google等解析为公网，未放宽SSRF |
-| HTTP重定向 | 网关本机80返回301；公网80对新站与既有knowledge均连接超时，未修改共享防火墙/安全组 |
+| HTTP重定向 | 公网80对新站连接超时（`public-direct-checks.json` 内唯一端口80直连回执，curl exit 28）；本机代理路径记录为502（`gateway-http-checks.json`，属代理故障不能当站点结论）；"网关本机80返回301"是部署会话内的现场观测，未留存机器回执，需服务器侧复测才能升级为事实。公网HTTPS全部通过，未修改共享防火墙/安全组 |
 
 首个冷采脚本在登录页因本机代理连接重置失败，未发付费请求；Chrome直连后成功进入采集。代理路径失败与站点TLS故障不得混为一谈。
 
@@ -196,4 +196,29 @@ source: ai
 - [共存容器前后对账](../../tmp/outputs/new-environment-20261217/coexistence-after.json)
 - [原链接安全抓取证据](../../tmp/outputs/new-environment-20261217/historical-lp-target-check.json)
 
-本轮322份当前源码/文本证据按已提供真实凭据值扫描未命中，未读取任何开发者真实数据库；没有执行全Git历史秘密扫描，不宣称历史零泄漏认证。截图和原始回执位于本地tmp，不随Git发布。原有脏worktree、stash、未跟踪草稿全部保留。
+本轮322份当前源码/文本证据按已提供真实凭据值扫描未命中，未读取任何开发者真实数据库。截图和原始回执位于本地tmp，不随Git发布。原有脏worktree、stash、未跟踪草稿全部保留。
+
+## 2026-12-18 缺口复核与发布门禁补强
+
+方法：6 路只读并行调查 + 4 路对抗复核（10 个 agent）。本轮 **0 次付费调用、0 次 SSH、未重建镜像、未改动生产环境**。被推翻的结论连同推翻依据一并保留在 `gate-hardening-receipt.json`，避免下一轮重复误判。
+
+### 已闭合
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 全 Git 历史秘密扫描 | 842 个对象 / 3774 个工作区文件，5 把真实凭据 **0 命中**；取代上文"未执行全Git历史扫描、不宣称历史零泄漏"的范围声明 | [git-history-secret-scan.json](../../tmp/outputs/new-environment-20261217/git-history-secret-scan.json) |
+| 发布门禁回归覆盖 GATE-001 | 新增 6 条 `validate()` 用例，覆盖源SHA相等、tracked脏检查、镜像架构、revision 标签、immutable image ID、数据目录 UID 10001；逐条撤门禁做变异测试 **6/6 变红** | [gate-hardening-receipt.json](../../tmp/outputs/new-environment-20261217/gate-hardening-receipt.json) |
+| 弱断言 GATE-002 | 参数化拒绝用例补 `match=` 期望原因；补 candidate / applied / initializing 私有文件 0600 断言 | 同上 |
+| 体积上限误导文案 OBS-001 | `security.py:519` 改输出已读字节与上限字节，**限额与触发逻辑不变**；新增无 content-length 的流式累计回归用例 | 同上 |
+| 测试隔离 ISO-001 | `conftest.py` 置空列表补 `FEISHU_SECRET` / `DINGTALK_SECRET` / `AD_AGENT_GITHUB_TOKEN` | 同上 |
+| 全量回归 | **698 passed / 70.81s**（原 691 + 新增 7），临时库隔离 | [committed-pytest-gates.log](../../tmp/outputs/new-environment-20261217/committed-pytest-gates.log) |
+
+### 定性修正（不改变 PARTIAL 结论）
+
+- **UK YouTube 详情 400**：同端点同参数在旧环境曾"首轮400、第二次200"（本文 line 107），说明该接口存在瞬时失败模式；但新环境这条视频ID本轮**未复测**，所以既不签"已修"也不签"已定性"。要定性需一次付费重放或读取容器日志，属需授权动作。
+- **本轮没有 LP 正文与抓取器无关**：Monid 返回有效成功响应但 0 条广告，根本没有 URL 交给 LP 抓取器。此前"只有 paid_search_ad 行才带 lp_url"的说法已被推翻——`category_live_sources.py:213-215` 的创意中心行同样携带 lp_url。
+- **确认存在但未修的判定缺口 LP-001**：`category_live_sources.py:305-312` 仅凭正文非空就判 `lp_fetch_status='ok'`，那条 153 字符的 Amazon "Continue shopping" 验证页会被当成落地页正文送进 Gemini 分类。修它属运行时行为变更，需重新构建并部署新站镜像，因此列为待决策项，没有顺手改。
+
+### 仍未闭合
+
+全链路 LP 正文、32×4 全量实采、逐帧视频理解、真实 CVR、公网 80 入口，均需新增预算或共享基础设施授权；本轮未扩大其中任何一项。
