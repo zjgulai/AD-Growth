@@ -205,3 +205,39 @@ def test_tikhub_preserves_ad_and_video_provenance(store,monkeypatch):
     assert 'Full public' in videos[0]['body']
     assert budget.receipt()['total_cost_usd']==.004 and budget.receipt()['has_estimates']
     assert len(seen)==3
+
+
+def test_live_post_runs_actual_provider_and_gemini_pipeline(store,monkeypatch):
+    from ad_growth import category_gemini as gemini
+    from tests.test_category_gemini import classified, response
+    monkeypatch.setattr(live,'resolve_live_llm_key',lambda *_:'fixture')
+    monkeypatch.setattr(sources,'resolve_secret',lambda *_:'fixture')
+    monkeypatch.setattr(gemini,'resolve_live_llm_key',lambda *_:'fixture')
+    monkeypatch.setattr(gemini.settings,'proxy_base_url','https://proxy.example/v1')
+    monkeypatch.setattr(gemini.settings,'classifier_model','gemini-fixture')
+    async def inspect(*a,**k):return {'price':{'type':'PER_CALL','amount':{'value':.00015,'currency':'USD'}},'input':{'queryParams':{'properties':{'q':{},'location':{}}}}}
+    async def exa(*a,**k):return {'results':[{'title':'pump','url':'https://eufy.com','text':'pump details','extras_links':[]}], 'cost_receipt':{'details':{'total':.007}}}
+    async def fetch(url,**kwargs):
+        if 'monid' in url:
+            payload={'status':'COMPLETED','providerResponse':{'httpStatus':200},'output':{'ads':[]},'billing':{'reportedCost':{'value':150,'unit':'MICRO_DOLLAR','currency':'USD'}}}
+        elif 'search_ads' in url:payload={'code':200,'data':{'materials':[]}}
+        else:payload={'code':200,'data':{'videos':[]}}
+        return json.dumps(payload).encode(),'application/json'
+    async def model_fetch(url,**kwargs):
+        inputs=json.loads(kwargs['json_payload']['messages'][1]['content'])['items']
+        return response([classified(row['ad_id']) for row in inputs])
+    monkeypatch.setattr(sources,'inspect_endpoint',inspect)
+    monkeypatch.setattr(sources,'search_editorial_and_affiliate_pages',exa)
+    monkeypatch.setattr(sources,'safe_fetch_bytes',fetch)
+    monkeypatch.setattr(gemini,'safe_fetch_bytes',model_fetch)
+    result=TestClient(app_module.app).post('/api/v5/category-blitz/live',json={'brand_count':1,'classifier':'gemini','max_cost_usd':.05},headers={'X-ADG-Workspace':'sandbox'})
+    assert result.status_code==200
+    frames=[json.loads(line[6:]) for line in result.text.splitlines() if line.startswith('data: ')]
+    done=frames[-1]
+    assert done['type']=='complete' and done['status']=='complete'
+    assert done['classification']['model_calls']==1 and done['classification']['input_tokens']==100
+    assert done['cost_receipt']['llm_cost_usd']>0 and done['cost_receipt']['has_estimates']
+    assert done['active_ads_verified']==0 and done['workspace_slot']=='sandbox'
+    rows=[row for f in frames if f['type']=='batch' for row in f['batch_items']]
+    assert rows and all(row['classifier_mode']=='gemini_json' for row in rows)
+    assert all(row['lp_mismatch']['has_mismatch'] is None for row in rows)
