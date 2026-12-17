@@ -12,6 +12,8 @@ source: ai
 
 # 本轮真实执行记录
 
+> 本文先保留 v5.0.0 历史验收，末节记录后续 v5.0.1 实时采集发布；前文“实时尚未实现”不代表当前状态。当前结论：代码已上线、来源实采部分通过，Monid上游失败、Gemini凭据缺失，不能签署全链路通过。
+
 ## 已纠正的历史误报
 
 前次“已上线 v5、全量测试通过、浏览器验收通过”的声明不能成立：生产实际为 `7680840` / `4.9.0-live-autopilot` / 58 tools；最新 `a7f4535` 在服务器拉取失败，且本地首次重跑为 **299 passed / 10 failed**。之前只登录到首页的截图不能证明03沙盘可用。
@@ -80,3 +82,53 @@ source: ai
 6. 审查工具自身因可选MCP/plugin遗留子进程失败；不能把进程退出0当review通过。隔离临时review配置、保留read-only沙盒后重跑成功；没有修改全局工具权限。
 7. 发布必须比对同一树、同一SHA、health版本和加载资源摘要，Started只代表进程启动；冷备+回滚镜像先准备。
 8. 本报告仅批准已明确标注的演练沙盘发布，不是原任务书全功能验收：实时全品类/Gemini/真实LP/多语种脚本仍欠缺；真实外采、全业务上传写入SOP及全Git历史secret扫描未执行。
+
+## 后续 v5.0.1：代码上线，实时链路部分通过
+
+### 发布与隔离证据（L2 / L3）
+
+- [实时管线PR](https://github.com/zjgulai/AD-Growth/pull/4) 已合并；合并前CI 1 passing、0 failing、1 skipped。
+- 审查提交 `f3cc847970ca58f8990ba8a86168286a14c2500b`，合并及生产提交 `68562b7bff7421925d29ef2acd6d9f6b63f97257`，树完全一致。
+- 干净提交副本 **515 passed / 68.53s**；Kander delivery PASS；PMQA及Security增量复审未留阻断发现。新增回归覆盖预算预约/取消记账、JSON与ID校验、缺Key、缓存隔离、完整HTTP→供应商→Gemini隔离路径、Monid pending截止、SSE心跳与关闭传播。
+- 生产冷备：`/opt/ad-growth-backups/release-68562b7bff74-20261217T144733`；未改密钥、SESSION_SECRET或生产预算。
+- 公开health为 `5.0.1-live-collection`、auth_enabled=true，MCP manifest为60工具。服务器四个关键模块hash与本地一致；实际HTTP加载的 `category_blitz.js` SHA256为 `127ad2aec513ecb5ab1a3e44fb52afde2ba45aa152c815b2bcdfbc57657b0c47`，同本地/服务器。
+- Google Chrome实际登录生产：1280/1440/390 × light/dark × 5页面 **30组合PASS，page errors=[]**；640条/32品牌演练、筛选/分页/抽屉/取消/切槽通过。
+- 实时模式切换、站点选择、切槽及切页未触发live POST；只有显式按钮付费。强制Gemini模式在缺Key时409，未增加费用。
+
+### 授权实采证据（L4，不是全链路通过）
+
+两次按钮均为sandbox、单品牌、US；首次请求上限$0.05，第二次只给$0.005并复用已有来源缓存。另一次视频详情诊断显式上限$0.001。累计应用台账 **$0.02230**，未超本轮$0.05验收上限；这是含估算的记账值，不是所有供应商最终发票。
+
+| 来源 | 生产观察 | 验收结论 |
+|---|---|---|
+| Exa官网 | 首次5页、HTTP200；复查缓存命中 | 通过本次单品牌样本 |
+| Exa第三方 | 首次5页、HTTP200；复查缓存命中 | 通过本次单品牌样本 |
+| TikHub创意中心 | 10条、HTTP200；复查缓存命中 | 来源采集通过，不代表当前在投已核实 |
+| TikHub YouTube | 5条视频；详情首轮400，相同官方参数诊断及第二次管线调用200 | 复测通过，首轮失败保留 |
+| Monid /google/ads | 两次上游503；只读回查均service_unavailable、billed=false、cost.value=0 | 未通过，供应商故障，停止重复付费尝试 |
+| Gemini | PROXY_API_KEY未配置，base URL仍默认OpenAI，model_calls=0 | 阻塞，不能验收真实模型 |
+
+前端真实显示 **25条、1品牌、部分完成**：5官网+5第三方+10创意中心+5公开视频；全部认知阶段未知、未知在投天数不填，未以640条示例补齐，未编造LP/CVR证据。
+
+费用拆分：首次$0.01815（Exa报告$0.014，其余估算$0.00415），详情诊断估算$0.001，第二次$0.00315，合计$0.02230。其中两次Monid失败保守记账合计$0.00030，但供应商回查实际0；原台账不篡改。TikHub估算及失败成本仍不等于最终账单，早期报价探针费用未独立核清。
+
+第一次Playwright在前端收到complete并abort后读取`response.text()`失败；其截图、UI文字与费用台账证据保留，不能声称捕获了原始终帧。第二次在原reader上观察数据帧，不修改供应商数据，已完整保存25行、终帧、费用回执及前后台账。
+
+### 剩余阻塞与未验证范围
+
+- 需在生产保险箱配置有效`PROXY_API_KEY`，配置对应HTTPS `PROXY_BASE_URL`及真实模型单价，然后预算内完成一次Gemini真调用。三个采集Key不能替代模型Key；不读取其他项目凭据。
+- Monid上游恢复后才可验收paid SERP；未绕过网关、换供应商或扩预算以凑通过。
+- 本次未覆盖32品牌×四站点真实采集、embedding、多媒体逐帧理解、LP可视首屏、真实转化率或全业务生产写入。25条查询结果的品牌标签只是监测目标，不等于广告主核实。
+- 发布差异37文件及敏感文件名模式检查未检出密钥；6个初始命中均核实为公开工具标识符。未执行全Git历史秘密扫描，不宣称历史零泄漏认证。pytest继续使用临时库隔离，不读取本机真实保险箱。
+
+### 本次截图与机器回执
+
+- [首次真实采集截图](../../tmp/screenshots/live-release-20261217/production-live-result.png)
+- [复查结果与缓存命中](../../tmp/screenshots/live-release-20261217/production-live-recheck.png)
+- [原始来源列表](../../tmp/screenshots/live-release-20261217/production-sources-recheck.png)
+- [完整实采终帧及台账](../../tmp/outputs/live-release-20261217/production-live-recheck.json)
+- [生产30组合报告](../../tmp/outputs/live-release-20261217/production-browser/report.json)
+- [最终515项测试日志](../../tmp/outputs/live-release-20261217/final-commit-tests.log)
+- [发布门禁汇总](../../tmp/outputs/live-release-20261217/release-checks.json)
+
+**签署结论：v5.0.1已部署，界面回归通过、Exa/TikHub单品牌实采通过；Monid与Gemini未获全链路通过。**
