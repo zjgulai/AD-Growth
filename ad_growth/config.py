@@ -1,12 +1,41 @@
+import ipaddress
 import os
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from dotenv import load_dotenv
 
 load_dotenv()
 
 
+def _validate_public_origin(value: str) -> str:
+    message = "APP_PUBLIC_ORIGIN must be an HTTPS origin with only a host and optional port (1-65535)"
+    # Full matching rejects controls and URL suffixes before any parser can discard them.
+    match = re.fullmatch(r"https://(?P<host>\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::(?P<port>[0-9]+))?", value, re.IGNORECASE | re.ASCII)
+    if match is None:
+        raise ValueError(message)
+    host, port = match.group("host", "port")
+    try:
+        if host.startswith("["):
+            host = f"[{ipaddress.IPv6Address(host[1:-1])}]"
+        elif re.fullmatch(r"[0-9.]+", host):
+            host = str(ipaddress.IPv4Address(host))
+        else:
+            if len(host) > 253 or any(
+                not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label, re.IGNORECASE | re.ASCII)
+                for label in host.rstrip(".").split(".")
+            ) or host.endswith(".."):
+                raise ValueError(message)
+            host = host.lower()
+        if port is not None and not 1 <= int(port) <= 65535:
+            raise ValueError(message)
+    except ValueError:
+        raise ValueError(message) from None
+    return f"https://{host}" + (f":{int(port)}" if port is not None else "")
+
+
 @dataclass
 class Settings:
+    app_public_origin: str = field(default_factory=lambda: os.getenv("APP_PUBLIC_ORIGIN", "https://aigc.sagegogo.com"))
     proxy_base_url: str = os.getenv("PROXY_BASE_URL", "https://api.openai.com/v1")
     proxy_api_key: str = os.getenv("PROXY_API_KEY", "").strip()
     classifier_model: str = os.getenv("CLASSIFIER_MODEL", "gemini-2.5-flash-lite")
@@ -54,6 +83,9 @@ class Settings:
     ad_agent_github_token: str = os.getenv("AD_AGENT_GITHUB_TOKEN", "").strip()
     ad_agent_github_repo: str = os.getenv("AD_AGENT_GITHUB_REPO", "").strip()
     ad_agent_github_base_branch: str = os.getenv("AD_AGENT_GITHUB_BASE_BRANCH", "main").strip()
+
+    def __post_init__(self) -> None:
+        self.app_public_origin = _validate_public_origin(self.app_public_origin)
 
     @property
     def has_live_llm(self) -> bool:

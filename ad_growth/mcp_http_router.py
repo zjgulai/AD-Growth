@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ad_growth.mcp_auth import delete_mcp_role_token, list_mcp_role_tokens, save_mcp_role_token
 from ad_growth.mcp_catalog_meta import (
+    CANONICAL_MCP_URL,
     HEAVY_ASYNC_TOOLS,
     MCP_PROTOCOL_VERSION,
     MCP_SERVER_NAME,
@@ -186,7 +187,7 @@ def build_mcp_http_router(mcp: Any, store: Any) -> APIRouter:
                 session_id = uuid.uuid4().hex
                 headers["Mcp-Session-Id"] = session_id
                 requested_version = str(params.get("protocolVersion") or MCP_PROTOCOL_VERSION)
-                result = {"protocolVersion": requested_version, "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}, "prompts": {"listChanged": False}}, "serverInfo": {"name": MCP_SERVER_NAME, "version": MCP_SERVER_VERSION}, "instructions": "AD-Growth EMG-MCP v1.0；aigc.sagegogo.com/mcp 为投放诊断/雷达/合规/数据路由引擎。"}
+                result = {"protocolVersion": requested_version, "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}, "prompts": {"listChanged": False}}, "serverInfo": {"name": MCP_SERVER_NAME, "version": MCP_SERVER_VERSION}, "instructions": f"AD-Growth EMG-MCP v1.0；{CANONICAL_MCP_URL} 为投放诊断/雷达/合规/数据路由引擎。"}
             elif method == "ping":
                 result = {}
             elif method == "tools/list":
@@ -278,7 +279,7 @@ def build_mcp_http_router(mcp: Any, store: Any) -> APIRouter:
                     yield "event: ping\ndata: {}\n\n"
                     await asyncio.sleep(15)
             return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-        return {"status": "ok", "serverInfo": {"name": MCP_SERVER_NAME, "version": MCP_SERVER_VERSION}, "canonical_mcp_url": "https://aigc.sagegogo.com/mcp", "transports": ["streamable-http", "stdio-proxy"]}
+        return {"status": "ok", "serverInfo": {"name": MCP_SERVER_NAME, "version": MCP_SERVER_VERSION}, "canonical_mcp_url": CANONICAL_MCP_URL, "transports": ["streamable-http", "stdio-proxy"]}
 
     @router.delete("/mcp")
     async def mcp_delete() -> dict[str, Any]:

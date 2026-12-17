@@ -109,7 +109,7 @@ function renderMcpHub() {
   document.getElementById("mcp-selection-summary").textContent = `已选 ${used} / ${total} 工具 · 节省 ${mcpTokenSavings()}% 上下文 Token`;
   document.getElementById("mcp-toolset-detail").textContent = mcpManifest ? mcpToolsetSummary() : "manifest 未加载";
   document.getElementById("mcp-config-output").textContent = buildMcpConfigSnippet();
-  document.getElementById("mcp-domain-note").textContent = mcpManifest?.domain_separation || "aigc.sagegogo.com/mcp = 投放诊断/雷达/合规/数据路由引擎；ad.sagegogo.com/mcp/ = AD-Agent 投放知识库检索，严禁混用。";
+  document.getElementById("mcp-domain-note").textContent = mcpManifest?.domain_separation || "等待服务器域名配置；manifest 加载前不生成可用连接地址。";
 }
 
 function setMcpHubField(kind, value) {

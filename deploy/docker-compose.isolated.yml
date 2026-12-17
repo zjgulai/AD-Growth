@@ -1,0 +1,37 @@
+# Separate Compose project; do not combine with the legacy deployment file.
+services:
+  ad-growth:
+    image: ${ADG_IMAGE:?Use the tested immutable image tag or digest}
+    platform: linux/amd64
+    restart: unless-stopped
+    env_file:
+      - ${ADG_ENV_FILE:?Absolute server-only environment file}
+    environment:
+      AUTH_ENABLED: "true"
+      COOKIE_SECURE: "true"
+      ALLOW_LOCAL_MEDIA_PATH: "false"
+      DUCKDB_PATH: /app/data/ad_growth.duckdb
+      DATA_HUB_CACHE_DIR: /app/data/md_cache
+      AUTO_NOTIFY_ON_BATCH: "false"
+      AD_AGENT_AUTO_DISCOVER: "false"
+    volumes:
+      - ${ADG_DATA_DIR:?Absolute isolated data directory}:/app/data
+    ports:
+      - "${ADG_BIND_IP:-127.0.0.1}:${ADG_HOST_PORT:-18100}:8000"
+    networks:
+      - app
+    cpus: "2.0"
+    mem_limit: 2g
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+networks:
+  app:
+    driver: bridge

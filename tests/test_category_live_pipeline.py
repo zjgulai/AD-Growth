@@ -286,3 +286,28 @@ def test_monid_pending_deadline_stops_polling_and_keeps_budget(store, monkeypatc
     receipt=budget.receipt()
     assert receipt['unconfirmed_cost_usd']==.015
     assert receipt['breakdown'][0]['status']=='FAILED' and receipt['reserved_cost_usd']==0
+
+
+def test_bounded_live_selection_preserves_each_available_source(store, monkeypatch):
+    monkeypatch.setattr(live, 'resolve_live_llm_key', lambda *_: 'fixture')
+    async def collect(brand, locale, store, budget):
+        rows = [sources._row(brand, locale, kind, kind, str(i), 'source', 'text',
+                            'https://example.invalid/evidence')
+                for kind in ('brand_page', 'editorial_page', 'paid_search_ad', 'creative_center_ad', 'review_video')
+                for i in range(5)]
+        return rows, [{'provider': 'fixture', 'status': 'complete'}]
+    async def no_landing(*args, **kwargs):
+        pass
+    async def classify(rows, *args):
+        return rows, {'engine_mode': 'gemini_json', 'warnings': []}
+    monkeypatch.setattr(live, 'collect_brand_sources', collect)
+    monkeypatch.setattr(live, 'fetch_landing_evidence', no_landing)
+    monkeypatch.setattr(live, 'classify_live_items', classify)
+    frames = asyncio.run(_collect(live.LiveRequest.model_validate({'max_ads': 10}), store))
+    rows = [row for frame in frames if frame['type'] == 'batch' for row in frame['batch_items']]
+    from collections import Counter
+    assert len(rows) == len({row['ad_id'] for row in rows}) == 10
+    assert Counter(row['source_type'] for row in rows) == {
+        'brand_page': 2, 'editorial_page': 2, 'paid_search_ad': 2,
+        'creative_center_ad': 2, 'review_video': 2,
+    }

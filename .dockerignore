@@ -12,6 +12,7 @@ __pycache__
 !.env.prod.example
 data/*.duckdb*
 data/mm_cache/
+data/md_cache/
 data/reports/
 data/ad_agent_staging/
 runtime_data/

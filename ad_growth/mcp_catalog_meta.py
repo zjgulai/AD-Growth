@@ -2,17 +2,19 @@
 from __future__ import annotations
 
 import json
+import shlex
 from typing import Any
 
 from ad_growth import __version__
+from ad_growth.config import settings
 
 PROTOCOL_VERSION = __version__
 MCP_SERVER_NAME = "Momcozy-AD-Growth"
 MCP_SERVER_VERSION = PROTOCOL_VERSION
 MCP_PROTOCOL_VERSION = "2025-03-26"
-CANONICAL_MCP_URL = "https://aigc.sagegogo.com/mcp"
+CANONICAL_MCP_URL = f"{settings.app_public_origin}/mcp"
 AD_AGENT_KB_MCP_URL = "https://ad.sagegogo.com/mcp/"
-DOMAIN_SEPARATION_NOTE = "aigc.sagegogo.com/mcp = 投放诊断/雷达/合规/数据路由引擎；ad.sagegogo.com/mcp/ = AD-Agent 投放知识库检索，严禁混用。"
+DOMAIN_SEPARATION_NOTE = f"{CANONICAL_MCP_URL} = 投放诊断/雷达/合规/数据路由引擎；{AD_AGENT_KB_MCP_URL} = AD-Agent 投放知识库检索，严禁混用。"
 PRODUCT_SLUG = "ad_growth"
 PRODUCT_DISPLAY_NAME = "AD-Growth 双脑增长与数据枢纽"
 
@@ -221,7 +223,7 @@ def host_config_templates() -> dict[str, Any]:
     sage_headers = {**base_headers, "X-Sage-Actor": "${SAGE_ACTOR}", "X-Sage-Workspace": "${SAGE_WORKSPACE}"}
     sage_remote = {"url": CANONICAL_MCP_URL, "transport": "streamable-http", "headers": sage_headers}
     generic_remote = {"url": CANONICAL_MCP_URL, "transport": "streamable-http", "headers": base_headers}
-    proxy_cmd = "ad-growth-mcp-proxy --remote https://aigc.sagegogo.com/mcp --toolsets core,meta_ops"
+    proxy_cmd = f"ad-growth-mcp-proxy --remote {shlex.quote(CANONICAL_MCP_URL)} --toolsets core,meta_ops"
     return {
         "sage": {"display_name": "Sage (Sanbao 桌面 AgenticOS)", "streamable_http": sage_remote, "credential_injection": "Authorization Bearer + X-MCP-Toolsets", "auto_create_knowledge_base": False},
         "lobsterai": {"display_name": "LobsterAI", "streamable_http": generic_remote, "stdio_proxy_command": proxy_cmd},
@@ -237,7 +239,7 @@ def build_public_manifest() -> dict[str, Any]:
         "version": PROTOCOL_VERSION,
         "mcp_protocol_version": MCP_PROTOCOL_VERSION,
         "canonical_mcp_url": CANONICAL_MCP_URL,
-        "well_known_url": "https://aigc.sagegogo.com/.well-known/mcp.json",
+        "well_known_url": f"{settings.app_public_origin}/.well-known/mcp.json",
         "domain_separation": DOMAIN_SEPARATION_NOTE,
         "tool_count": len(TOOL_METADATA),
         "resource_count": len(RESOURCE_DEFINITIONS),
@@ -246,7 +248,7 @@ def build_public_manifest() -> dict[str, Any]:
         "async_job_tools": {"status": "get_mcp_job_status", "cancel": "cancel_mcp_job", "heavy_tools": sorted(HEAVY_ASYNC_TOOLS), "wait_budget_default_sec": 45.0, "max_running_jobs": 4},
         "authentication": {"schemes": ["Authorization: Bearer <MCP_*_TOKEN>", "X-MCP-Token", "ad_growth_session cookie"], "query_token_allowed": False, "roles": ["guest", "operator", "admin"]},
         "context_headers": ["X-Sage-Actor", "X-Sage-Workspace"],
-        "transports": {"streamable_http": CANONICAL_MCP_URL, "stdio_proxy": "ad-growth-mcp-proxy --remote https://aigc.sagegogo.com/mcp", "local_stdio": "ad-growth-mcp"},
+        "transports": {"streamable_http": CANONICAL_MCP_URL, "stdio_proxy": f"ad-growth-mcp-proxy --remote {shlex.quote(CANONICAL_MCP_URL)}", "local_stdio": "ad-growth-mcp"},
         "hosts": host_config_templates(),
         "zero_secret_echo": True,
     }

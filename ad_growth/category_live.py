@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 import time
 from typing import Any, AsyncGenerator, Literal
 
@@ -43,7 +44,7 @@ def _cache_key(options: LiveRequest, model: str) -> str:
     return hub.scoped_cache_key('category_live_v1', 'category', options.market or 'NA', slot=current_slot(),
         connector_id='tri_key_gemini', params={**options.model_dump(), 'model':model,
         'monid_contract':MONID_CONTRACT,
-        'query_schema':2, 'input_price':settings.input_cost_per_1m, 'output_price':settings.output_cost_per_1m})
+        'query_schema':2, 'selection_schema':2, 'input_price':settings.input_cost_per_1m, 'output_price':settings.output_cost_per_1m})
 
 
 def readiness(store: Any) -> dict[str, Any]:
@@ -65,6 +66,20 @@ def validate_live_request(options: LiveRequest, store: Any) -> None:
         raise BudgetBlocked('daily_workspace_cap_usd')
     if options.classifier == 'gemini' and not resolve_live_llm_key(store):
         raise ValueError('Gemini credentials missing; configure PROXY_API_KEY and PROXY_BASE_URL')
+
+
+def _select_evidence(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    # A bounded request must not silently spend on later sources and then exclude all their evidence.
+    unique = {row['ad_id']: row for row in rows}
+    groups: dict[str, deque] = {}
+    for row in unique.values():
+        groups.setdefault(row.get('source_type', 'unknown'), deque()).append(row)
+    selected = []
+    while len(selected) < limit and any(groups.values()):
+        for group in groups.values():
+            if group and len(selected) < limit:
+                selected.append(group.popleft())
+    return selected
 
 
 async def stream_live(options: LiveRequest, store: Any) -> AsyncGenerator[dict[str, Any], None]:
@@ -109,8 +124,7 @@ async def stream_live(options: LiveRequest, store: Any) -> AsyncGenerator[dict[s
             acquired, receipts = await collect_brand_sources(brand, options.locale or 'US', store, budget)
             statuses.extend(receipts)
             rows.extend(acquired)
-            unique = {row['ad_id']: row for row in rows}
-            rows = list(unique.values())[:options.max_ads]
+            rows = _select_evidence(rows, options.max_ads)
             yield {'type':'progress','phase':'collection','collected_items':len(rows),
                    'provider_statuses':receipts,'cost_receipt':budget.receipt(), **common}
             if len(rows) >= options.max_ads or budget.receipt()['total_cost_usd'] >= options.max_cost_usd:

@@ -40,6 +40,8 @@ RUN useradd -m -u 10001 adgrowth && \
     chown -R adgrowth:adgrowth /app
 
 USER adgrowth
+ARG ADG_RELEASE_SHA=unknown
+LABEL org.opencontainers.image.revision=$ADG_RELEASE_SHA
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

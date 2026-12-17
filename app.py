@@ -74,7 +74,12 @@ async def lifespan(_: FastAPI):
     if is_auth_enabled():
         _session_secret()  # fail-closed at boot when SESSION_SECRET missing/weak
     if store.count_ads() == 0:
-        await _run_full_pipeline(load_seed_csv())
+        # Startup samples must never spend provider credits or send notifications.
+        rows, telemetry = await classifier.classify_batch(load_seed_csv(), local_only=True)
+        telemetry.engine_mode = "seed_sample:local_rules"
+        for row in rows:
+            row.engine_mode = telemetry.engine_mode
+        store.save_batch(rows, telemetry, replace=False)
     yield
 
 
