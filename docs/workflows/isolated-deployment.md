@@ -26,7 +26,7 @@ source: ai
 
 1. 检查名称、端口、路径未被占用；记录其他容器ID/启动时间/健康和站点HTTP基线。
 2. 在独立部署目录中保存冻结源码。环境文件mode600、父目录700；数据目录仅为本项目创建并由UID10001拥有。备份目录独立且私有。
-3. 新建独立SESSION_SECRET和admin注册表；设置`AUTH_ENABLED=true`、`COOKIE_SECURE=true`、`ALLOW_LOCAL_MEDIA_PATH=false`、明确`APP_PUBLIC_ORIGIN=https://<部署域名>`。不要从请求Host推导trusted origin。
+3. 新建独立SESSION_SECRET（服务器生成64位十六进制随机值，拒绝仓库示例或重复字符）和无占位密码的admin注册表；设置`AUTH_ENABLED=true`、`COOKIE_SECURE=true`、`ALLOW_LOCAL_MEDIA_PATH=false`、明确`APP_PUBLIC_ORIGIN=https://<部署域名>`。不要从请求Host推导trusted origin。
 4. 首启不写供应商Key；自动样例初始化只走本地规则。环境中禁自动通知与跨仓库发现，日志/缓存写入本项目volume。
 5. 加载经过本地验收的不可变镜像。调用`rollout_isolated.py`：
 

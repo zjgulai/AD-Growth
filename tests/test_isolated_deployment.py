@@ -274,3 +274,37 @@ def test_unrelated_nonempty_directory_cannot_use_resume_marker(tmp_path, monkeyp
         rollout.release(options)
     assert not any('up' in command or 'stop' in command for command in events)
     assert (options.data_dir / 'important').read_text() == 'retain'
+
+
+def test_copied_production_template_cannot_pass_auth_gate():
+    fields = rollout.env_fields(ROOT / '.env.prod.example')
+    with pytest.raises(rollout.ReleaseError):
+        rollout.validate_auth(fields, ROOT)
+
+
+@pytest.mark.parametrize('secret', ['a' * 64, 'replace-me-' * 8, 'fixture-' * 8, ''])
+def test_known_or_nongenerated_session_secret_rejected(tmp_path, secret):
+    fields = rollout.env_fields(args(tmp_path).env_file)
+    fields['SESSION_SECRET'] = secret
+    with pytest.raises(rollout.ReleaseError, match='SESSION_SECRET'):
+        rollout.validate_auth(fields, ROOT)
+
+
+@pytest.mark.parametrize('password', ['<replace-with-strong-admin-password>', 'change-me', 'your-password', ''])
+def test_placeholder_admin_rejected(tmp_path, password):
+    import secrets
+    fields = rollout.env_fields(args(tmp_path).env_file)
+    fields['SESSION_SECRET'] = secrets.token_hex(32)
+    fields['AUTH_USERS_JSON'] = json.dumps([{'username':'admin','password':password,'role':'admin'}])
+    with pytest.raises(rollout.ReleaseError, match='administrator'):
+        rollout.validate_auth(fields, ROOT)
+
+
+def test_generated_secret_and_hashed_admin_are_accepted(tmp_path):
+    import hashlib
+    import secrets
+    fields = rollout.env_fields(args(tmp_path).env_file)
+    fields['SESSION_SECRET'] = secrets.token_hex(32)
+    fields['AUTH_USERS_JSON'] = json.dumps([{'username':'admin','password':'sha256:' +
+        hashlib.sha256(b'fixture-only-not-production').hexdigest(),'role':'admin'}])
+    rollout.validate_auth(fields, ROOT)

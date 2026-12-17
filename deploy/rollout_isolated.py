@@ -51,6 +51,29 @@ def expected_origin(args: argparse.Namespace, fields: dict[str, str]) -> str:
     return wanted
 
 
+def validate_auth(fields: dict[str, str], root: Path) -> None:
+    if fields.get('AUTH_ENABLED') != 'true' or fields.get('COOKIE_SECURE') != 'true':
+        raise ReleaseError('production authentication and secure cookies required')
+    secret = fields.get('SESSION_SECRET', '')
+    examples = [env_fields(p) for p in (root / '.env.example', root / '.env.prod.example') if p.is_file()]
+    if (not re.fullmatch(r'[a-f0-9]{64}', secret) or len(set(secret)) < 8
+            or any(secret == example.get('SESSION_SECRET') for example in examples)):
+        raise ReleaseError('generate an independent SESSION_SECRET with secrets.token_hex(32)')
+    try:
+        users = json.loads(fields.get('AUTH_USERS_JSON', '[]'))
+        if not isinstance(users, list) or not any(u.get('role') == 'admin' and u.get('username') for u in users):
+            raise ValueError
+        for user in users:
+            password = user.get('password', '')
+            if (not isinstance(password, str) or not password
+                    or any(token in password.lower() for token in ('<', '>', 'replace-with', 'change-me', 'changeme', 'your-password'))):
+                raise ValueError
+            if password.startswith('sha256:') and not re.fullmatch(r'sha256:[a-f0-9]{64}', password):
+                raise ValueError
+    except (ValueError, TypeError, AttributeError):
+        raise ReleaseError('valid non-placeholder administrator and user credentials required') from None
+
+
 def validate(args: argparse.Namespace) -> tuple[Path, dict[str, str], str]:
     root = Path(__file__).resolve().parents[1]
     if not re.fullmatch(r'[a-f0-9]{40}', args.sha):
@@ -71,16 +94,7 @@ def validate(args: argparse.Namespace) -> tuple[Path, dict[str, str], str]:
         raise ReleaseError('environment must exist with mode 600')
     fields = env_fields(args.env_file)
     expected_origin(args, fields)
-    if fields.get('AUTH_ENABLED') != 'true' or fields.get('COOKIE_SECURE') != 'true':
-        raise ReleaseError('production authentication and secure cookies required')
-    if len(fields.get('SESSION_SECRET', '')) < 32:
-        raise ReleaseError('independent SESSION_SECRET of at least 32 characters required')
-    try:
-        users = json.loads(fields.get('AUTH_USERS_JSON', '[]'))
-        if not any(u.get('role') == 'admin' and u.get('username') and u.get('password') for u in users):
-            raise ValueError
-    except (ValueError, TypeError, AttributeError):
-        raise ReleaseError('valid production administrator registry required') from None
+    validate_auth(fields, root)
     if not args.data_dir.is_dir() or args.data_dir.stat().st_uid != 10001:
         raise ReleaseError('prepare an isolated data directory owned by UID 10001')
     if args.backup_dir == args.data_dir or args.data_dir in args.backup_dir.parents:
