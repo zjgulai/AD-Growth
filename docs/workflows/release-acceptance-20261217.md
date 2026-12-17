@@ -5,14 +5,14 @@ module: release
 topic: category-blitz-acceptance
 status: stable
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 owner: self
 source: ai
 ---
 
 # 本轮真实执行记录
 
-> 本文先保留 v5.0.0 历史验收，末节记录后续 v5.0.1 实时采集发布；前文“实时尚未实现”不代表当前状态。当前结论：代码已上线、来源实采部分通过，Monid上游失败、Gemini凭据缺失，不能签署全链路通过。
+> 历史验收按时间保留，不覆盖当时的失败。最新结论见末节：新站 `https://know.luteos.com` 已独立部署，登录、691项目标机回归、30组浏览器交互与真实Gemini通过；广告LP正文仍未通过，UK视频详情一次400，因此不签署全链路通过。
 
 ## 已纠正的历史误报
 
@@ -131,4 +131,69 @@ source: ai
 - [最终515项测试日志](../../tmp/outputs/live-release-20261217/final-commit-tests.log)
 - [发布门禁汇总](../../tmp/outputs/live-release-20261217/release-checks.json)
 
-**签署结论：v5.0.1已部署，界面回归通过、Exa/TikHub单品牌实采通过；Monid与Gemini未获全链路通过。**
+**该阶段签署结论：v5.0.1已部署，界面回归通过、Exa/TikHub单品牌实采通过；当时Monid与Gemini未获全链路通过。**
+
+## 2026-12-18 新环境：部署完成，业务验收部分通过
+
+### 发布身份与隔离（L2 / L3 / L4）
+
+- 入口：[know.luteos.com](https://know.luteos.com/login)。服务器 `43.163.92.244`；独立Compose项目 `ad-growth-know`，容器 `ad-growth-know-ad-growth-1`。旧站 `aigc.sagegogo.com` 继续运行。
+- [部署PR](https://github.com/zjgulai/AD-Growth/pull/7) 已合并至main `498b5871fde2e077136adb9090985059b495ec57`；审查及运行源码为 `835bc7b5d7accb75924a49772baf7727353f059f`，两者Git tree完全一致。PMQA四项及Security一项发现均修复复审关闭；CI 1 passing、0 failing、1 skipped。
+- 运行镜像为 `sha256:1c58fc1a9c85f6499494b0b4a60b1f3640ba83e4da951bbe7baea2f397b00eae`，linux/amd64。SSH镜像上传约60KB/s，用户批准目标机独立2CPU/2GiB构建器重建；固定基础镜像摘要、52项Python依赖一致、六份关键源码hash匹配。**目标镜像与本地镜像不是同一image ID**，已重新测试目标镜像；构建器停止，未清理其他镜像/卷。
+- 新实例仅绑定 `172.20.0.1:18100`，独立 `ad-growth-know_app` 网络；非root UID10001、2CPU/2GiB、256PIDs、drop ALL capabilities、no-new-privileges、单Uvicorn worker。
+- 新数据库和SESSION_SECRET独立，无历史业务/会话/缓存迁移。首启本地规则样例、无Key、钱包关闭、费用0；随后四把已授权Key仅写加密Web Vault，`.env`不存供应商Key，文件mode600、父目录700。仅重启新应用后，四Key就绪和$0.07424费用摘要保持不变，未自动新增付费请求。
+- 共享Nginx仅追加新域名vhost；备份、`nginx -t`、平滑reload通过，原89个容器（83个运行）的ID/启动时间/镜像/状态不变。四个共存站点 `knowledge`、`ca`、`main`、`video` 的HTTPS均200/TLS通过。
+- 备份：`/opt/ad-growth-know-backups/835bc7b5d7ac-20261217T174812372705Z`（首装），`gateway-20261217T175013Z`（入口），`before-vault-20261217T175221Z`（录Key前冷备）。回退只针对新实例和本次vhost，保留数据；不关闭旧站。
+
+### 测试与浏览器结果
+
+| 验证 | 结果及边界 |
+|---|---|
+| 本地最终提交完整pytest | 691 passed / 320.19s；临时数据库隔离 |
+| 目标镜像完整pytest | 691 passed / 120.83s；一次性测试容器、无生产数据/环境挂载 |
+| 目标镜像首次裸跑 | 638 passed / 53 failed：缺Node/Git/被排除的仓库文档，且禁网阻断DNS校验；保留失败日志，未放宽断言 |
+| 测试环境补齐 | 仅一次性容器装Node/Git、只读挂载tracked文档与示例配置；恢复DNS可达，pytest仍走conftest；未改生产镜像 |
+| Google Chrome生产验收 | 1280/1440/390 × light/dark × 5页面，30组合PASS、page errors=[]；640条演练与交互保持明确示例标签 |
+| 登录和鉴权 | 沿用获准admin凭据；Secure/HttpOnly Cookie；匿名API和MCP均401 |
+| MCP | 登录后实际JSON-RPC `tools/list` 返回60；canonical为 `https://know.luteos.com/mcp` |
+| HTTPS与DNS | 新站真实登录和直连HTTPS200/TLS通过；容器内Google等解析为公网，未放宽SSRF |
+| HTTP重定向 | 网关本机80返回301；公网80对新站与既有knowledge均连接超时，未修改共享防火墙/安全组 |
+
+首个冷采脚本在登录页因本机代理连接重置失败，未发付费请求；Chrome直连后成功进入采集。代理路径失败与站点TLS故障不得混为一谈。
+
+### 授权冷采结果（L4）
+
+两次均在sandbox由实际按钮触发，每次最多10条进入Gemini、请求上限$0.06；来源缓存与聚合缓存均未命中，无自动付费重试。
+
+| 项目 | US / Kindred Bravely | UK / Cake Maternity |
+|---|---|---|
+| Exa官网 / 第三方 | 5 / 5条，complete | 5 / 5条，complete |
+| Monid SerpApi | 有效成功响应，但广告0条 | 有效成功响应，但广告0条 |
+| TikHub创意中心 | 10条，complete | 10条，complete |
+| YouTube | 5条，首个详情200 | 2条，首个详情400，partial |
+| Gemini | 1调用，4462输入/1825输出token | 1调用，4763输入/2131输出token |
+| 入模证据 | 10条，含2条视频；首个视频正文1030字符 | 10条，含2条视频；详情失败未补造正文 |
+| 采集终态 | complete；不代表LP通过 | partial |
+| 原广告LP正文 | 未通过：本轮没有广告LP | 未通过：本轮没有广告LP |
+| 本轮含估算费用 | $0.036853 | $0.03738725 |
+
+累计 **$0.07424025 / $0.10**，其中供应商报告费用$0.058、估算$0.01624025；API费用摘要四舍五入为$0.07424。剩余$0.02575975不足再完整执行五路冷采，停止付费尝试。单次/滚动日保护维持$0.06/$0.10，仍仅按钮触发，不创建定时采集。
+
+原始失败断言保留：US `AssertionError: No original ad landing page successfully fetched`；UK因终态partial未达到complete断言。没有修改断言来凑验收通过。
+
+额外使用旧验收保存的两条真实Google广告原链接，经新实例现有安全抓取器检查，未新增搜索/模型费用：一条触发262144字节下载上限；另一条返回153字符Amazon“Continue shopping”验证页。该结果说明部分旧网络阻塞不再相同，但**验证页不是广告落地正文**，不能宣布LP问题已解决。没有猜测最终URL、提高限额、关闭SSRF或绕过验证码。
+
+### 交付边界与证据
+
+**部署、登录、界面、MCP和Gemini已验证；完整广告→LP→分类业务链仍未验证通过。** 新站可登录使用，不能把本次20条分类当作32品牌×四站点全量验收；视频来源文字分类不等于逐帧理解。未知广告活跃时长、LP对齐和CVR继续保持未核实。
+
+- [最终目标镜像和资源回执](../../tmp/outputs/new-environment-20261217/target-runtime-receipt.json)
+- [目标机完整测试](../../tmp/outputs/new-environment-20261217/target-image-test-harness.log)
+- [生产浏览器30组合](../../tmp/outputs/new-environment-20261217/production-browser/report.json)
+- [US真实采集截图](../../tmp/screenshots/new-environment-20261218/cold-chain-result.png)
+- [UK部分完成截图](../../tmp/screenshots/new-environment-20261218/uk/cold-chain-result.png)
+- [两轮来源与费用汇总](../../tmp/outputs/new-environment-20261217/live-acceptance-summary.json)
+- [共存容器前后对账](../../tmp/outputs/new-environment-20261217/coexistence-after.json)
+- [原链接安全抓取证据](../../tmp/outputs/new-environment-20261217/historical-lp-target-check.json)
+
+本轮322份当前源码/文本证据按已提供真实凭据值扫描未命中，未读取任何开发者真实数据库；没有执行全Git历史秘密扫描，不宣称历史零泄漏认证。截图和原始回执位于本地tmp，不随Git发布。原有脏worktree、stash、未跟踪草稿全部保留。
