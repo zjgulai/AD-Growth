@@ -241,3 +241,19 @@ def test_live_post_runs_actual_provider_and_gemini_pipeline(store,monkeypatch):
     rows=[row for f in frames if f['type']=='batch' for row in f['batch_items']]
     assert rows and all(row['classifier_mode']=='gemini_json' for row in rows)
     assert all(row['lp_mismatch']['has_mismatch'] is None for row in rows)
+
+
+def test_live_heartbeat_keeps_request_alive_and_close_cancels_source():
+    from ad_growth.category_blitz_router import live_events
+    closed=[]
+    async def frames():
+        try:
+            await asyncio.Event().wait()
+            yield {'type':'complete'}
+        finally:closed.append(True)
+    async def run():
+        events=live_events(frames(),heartbeat_sec=.01)
+        assert await anext(events)==': keepalive\n\n'
+        await events.aclose()
+        assert closed==[True]
+    asyncio.run(run())

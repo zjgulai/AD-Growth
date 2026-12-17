@@ -1,6 +1,7 @@
 """Synthetic GET streams and explicitly authorized, budgeted live POST streams."""
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from typing import Any, AsyncGenerator
@@ -86,12 +87,25 @@ async def collect_live(options: LiveRequest, request: Request) -> StreamingRespo
         raise HTTPException(409, exc.reason) from exc
     except ValueError as exc:
         raise HTTPException(409, 'Gemini credentials missing') from exc
-    async def events() -> AsyncGenerator[str, None]:
-        frames = stream_live(options, store)
-        try:
-            async for frame in frames:
-                yield f'data: {json.dumps(frame, ensure_ascii=False, allow_nan=False)}\n\n'
-        finally:
-            await frames.aclose()
-    return StreamingResponse(events(), media_type='text/event-stream',
+    return StreamingResponse(live_events(stream_live(options, store)), media_type='text/event-stream',
                              headers={'Cache-Control':'no-store', 'X-Accel-Buffering':'no'})
+
+
+async def live_events(frames: AsyncGenerator[dict[str, Any], None], heartbeat_sec: float = 10) -> AsyncGenerator[str, None]:
+    pending = asyncio.create_task(anext(frames))
+    try:
+        while True:
+            done, _ = await asyncio.wait({pending}, timeout=heartbeat_sec)
+            if not done:
+                yield ': keepalive\n\n'
+                continue
+            try:
+                frame = pending.result()
+            except StopAsyncIteration:
+                break
+            yield f'data: {json.dumps(frame, ensure_ascii=False, allow_nan=False)}\n\n'
+            pending = asyncio.create_task(anext(frames))
+    finally:
+        pending.cancel()
+        await asyncio.gather(pending, return_exceptions=True)
+        await frames.aclose()

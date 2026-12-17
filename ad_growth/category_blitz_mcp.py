@@ -23,7 +23,7 @@ def _error(exc: Exception) -> str:
         detail = exc.errors(include_url=False, include_context=False, include_input=False)
     else:
         logger.error("category tool failed: %s", type(exc).__name__)
-        detail = "示例处理失败；未执行外部写入"
+        detail = "处理未完成；请核对供应商状态与费用台账"
     return json.dumps({"status": "error", "error": detail, "auto_write_allowed": False}, ensure_ascii=False)
 
 
