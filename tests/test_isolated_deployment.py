@@ -232,3 +232,45 @@ def test_rollback_is_standalone_and_preserves_exact_old_environment(tmp_path):
     assert 'CANDIDATE_ONLY' not in path.read_text()
     assert '$${DO_NOT_EXPAND}' in path.read_text()
     assert path.stat().st_mode & 0o077 == 0
+
+
+@pytest.mark.parametrize('container_retained', [True, False])
+def test_failed_first_install_can_resume_without_erasing_data(tmp_path, monkeypatch, container_retained):
+    options, events = setup_release(tmp_path, monkeypatch, fail_health=True)
+    original = rollout.command
+    live = {'created': False}
+    image_id = 'sha256:' + 'f' * 64
+    def stateful(argv, **kwargs):
+        if argv[:3] == ['docker', 'ps', '-aq'] and live['created']:
+            return 'failed-first-container' if container_retained else ''
+        if argv[:2] == ['docker', 'inspect'] and live['created']:
+            return json.dumps([{'Image': image_id,
+                'Config': {'Labels': {'com.docker.compose.service': 'ad-growth'}, 'Env': []},
+                'HostConfig': {'PortBindings': {'8000/tcp': [{'HostIp': options.bind_ip, 'HostPort': str(options.port)}]}},
+                'Mounts': [{'Destination': '/app/data', 'Source': str(options.data_dir)}]}])
+        result = original(argv, **kwargs)
+        if 'up' in argv:
+            live['created'] = True
+            (options.data_dir / 'ad_growth.duckdb').write_bytes(b'preserve first boot data')
+        return result
+    monkeypatch.setattr(rollout, 'command', stateful)
+    with pytest.raises(rollout.ReleaseError, match='fixture failed health'):
+        rollout.release(options)
+    assert not (options.env_file.parent / (options.project + '-applied.json')).exists()
+    monkeypatch.setattr(rollout, 'health', lambda *_: None)
+    result = rollout.release(options)
+    assert result['status'] == 'PASS'
+    assert (options.data_dir / 'ad_growth.duckdb').read_bytes() == b'preserve first boot data'
+    assert (options.env_file.parent / (options.project + '-applied.json')).is_file()
+
+
+def test_unrelated_nonempty_directory_cannot_use_resume_marker(tmp_path, monkeypatch):
+    options, events = setup_release(tmp_path, monkeypatch)
+    (options.data_dir / 'important').write_text('retain')
+    marker = options.env_file.parent / (options.project + '-initializing.json')
+    marker.write_text(json.dumps({'project': 'another-project'}))
+    marker.chmod(0o600)
+    with pytest.raises(rollout.ReleaseError):
+        rollout.release(options)
+    assert not any('up' in command or 'stop' in command for command in events)
+    assert (options.data_dir / 'important').read_text() == 'retain'

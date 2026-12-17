@@ -183,8 +183,18 @@ def release(args: argparse.Namespace) -> dict[str, object]:
     candidate['services']['ad-growth']['pull_policy'] = 'never'
     candidate['services']['ad-growth'].pop('env_file', None)
     state_path = args.env_file.parent / (args.project + '-applied.json')
-    if state_path.is_symlink():
-        raise ReleaseError('applied state cannot be a symlink')
+    marker_path = args.env_file.parent / (args.project + '-initializing.json')
+    if state_path.is_symlink() or marker_path.is_symlink():
+        raise ReleaseError('release state cannot be a symlink')
+    identity = {'project':args.project, 'image':image_id, 'data_dir':str(args.data_dir.resolve()),
+                'bind_ip':args.bind_ip, 'port':args.port, 'public_origin':origin}
+    resuming = False
+    if not state_path.exists() and marker_path.exists():
+        if not marker_path.is_file() or marker_path.stat().st_mode & 0o077:
+            raise ReleaseError('private first-install recovery state required')
+        if json.loads(marker_path.read_text()) != identity:
+            raise ReleaseError('first-install recovery identity mismatch')
+        resuming = True
     ids = command(['docker', 'ps', '-aq', '--filter', f'label=com.docker.compose.project={args.project}']).split()
     if len(ids) > 1:
         raise ReleaseError('project contains other containers; refuse shared project')
@@ -198,12 +208,17 @@ def release(args: argparse.Namespace) -> dict[str, object]:
             raise ReleaseError('existing project uses another data directory')
         if old.get('HostConfig', {}).get('PortBindings', {}) != {'8000/tcp': [{'HostIp':args.bind_ip, 'HostPort':str(args.port)}]}:
             raise ReleaseError('existing project binds another address or port')
-        if not state_path.is_file() or state_path.stat().st_mode & 0o077:
+        if state_path.is_file() and not state_path.stat().st_mode & 0o077:
+            previous = rollback_definition(json.loads(state_path.read_text()), old)
+        elif not resuming or old['Image'] != image_id:
             raise ReleaseError('private previous applied definition required for update')
-        previous = rollback_definition(json.loads(state_path.read_text()), old)
-    elif list(args.data_dir.iterdir()):
+    elif list(args.data_dir.iterdir()) and not resuming:
         raise ReleaseError('first installation requires a new empty data directory')
-    stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    if old is None and not resuming:
+        fd = os.open(marker_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, 'w') as stream:
+            json.dump(identity, stream)
+    stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
     backup = args.backup_dir / f'{args.sha[:12]}-{stamp}'
     backup.mkdir(parents=True, mode=0o700, exist_ok=False)
     backup.chmod(0o700)
@@ -238,7 +253,7 @@ def release(args: argparse.Namespace) -> dict[str, object]:
             command(execute + ['stop', 'ad-growth'], required=False)
         raise
     report = {'status':'PASS', 'sha':args.sha, 'project':args.project, 'image':image_id,
-              'backup':str(backup), 'first_install':old is None, 'public_origin':origin,
+              'backup':str(backup), 'first_install':previous is None, 'public_origin':origin,
               'container_id':container, 'data_restored':False,
               'note':'Image/environment/Compose rollback only; database recovery is manual'}
     (backup / 'release-receipt.json').write_text(json.dumps(report, indent=2))
