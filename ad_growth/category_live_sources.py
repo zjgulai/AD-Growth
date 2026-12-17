@@ -5,6 +5,7 @@ import asyncio
 import datetime as dt
 import hashlib
 import json
+import logging
 import math
 import re
 from time import monotonic
@@ -22,6 +23,23 @@ from ad_growth.credential_vault import resolve_secret
 from ad_growth.exa_client import search_editorial_and_affiliate_pages
 from ad_growth.monid_client import inspect_endpoint
 from ad_growth.security import safe_fetch_bytes, validate_public_http_url
+
+MONID_CONTRACT = 'serpapi/google/ads/queryParams-v2'
+MONID_PRICE_CAP_USD = .015
+
+
+class _MonidFileLogFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        redacted = re.sub(r'https://sfs\.monid\.ai[^\s\"\']*',
+                          'https://sfs.monid.ai/[redacted]', message, flags=re.IGNORECASE)
+        if redacted != message:
+            record.msg, record.args = redacted, ()
+        return True
+
+
+# httpx logs full URLs at INFO; signed result links grant access without the API key.
+logging.getLogger('httpx').addFilter(_MonidFileLogFilter())
 
 LOCATIONS = {'US':('Austin, Texas, United States','en','US'), 'UK':('London, England, United Kingdom','en','GB'),
              'DE':('Berlin, Germany','de','DE'), 'FR':('Paris, France','fr','FR')}
@@ -42,9 +60,12 @@ def _money(value: Any) -> float | None:
 
 def _bill(payload: dict[str, Any]) -> float | None:
     cost = (payload.get('billing') or {}).get('reportedCost') or {}
-    rate = {'MICRO_DOLLAR':1e-6,'CENT':0.01,'DOLLAR':1}.get(cost.get('unit'))
+    rate = {'MICRO_DOLLAR':1e-6,'CENT':0.01,'DOLLAR':1}.get(str(cost.get('unit')))
     value = _money(cost.get('value'))
-    return value * rate if rate is not None and value is not None and cost.get('currency') == 'USD' else None
+    if rate is not None and value is not None and cost.get('currency') == 'USD':
+        return value * rate
+    cost = payload.get('cost') or {}
+    return _money(cost.get('value')) if isinstance(cost, dict) and cost.get('currency') == 'USD' else None
 
 
 def _row(brand: dict[str, Any], locale: str, provider: str, source_type: str,
@@ -101,19 +122,42 @@ async def _exa(brand: dict[str, Any], locale: str, store: Any, budget: Any, edit
     return rows
 
 
+async def _monid_output(output: Any) -> dict[str, Any]:
+    if isinstance(output, dict) and 'data' in output:
+        output = output['data']
+    if isinstance(output, dict) and 'download_link' in output:
+        link = _safe_link(output['download_link'])
+        parsed = urlsplit(link)
+        if (parsed.scheme != 'https' or parsed.hostname != 'sfs.monid.ai'
+                or parsed.port not in {None, 443} or parsed.fragment
+                or any(ord(c) <= 32 or c == '\\' for c in link)):
+            raise ValueError('monid_result_url_invalid')
+        # Signed result files carry their own authorization; never forward the gateway key.
+        raw, content_type = await safe_fetch_bytes(link, headers={'User-Agent':'CategoryEvidence/1.0'},
+            timeout_sec=15, max_bytes=3000000, max_redirects=0)
+        if 'json' not in content_type: raise ValueError('monid_result_not_json')
+        output = json.loads(raw)
+    if not isinstance(output, dict): raise ValueError('monid_output_invalid')
+    metadata = output.get('search_metadata')
+    if not isinstance(metadata, dict) or metadata.get('status') != 'Success' or output.get('error'):
+        raise ValueError('monid_search_not_successful')
+    if not isinstance(output.get('ads', []), list): raise ValueError('monid_ads_invalid')
+    return output
+
+
 async def _monid(brand: dict[str, Any], locale: str, store: Any, budget: Any) -> list[dict[str, Any]]:
-    quote = await inspect_endpoint('litescrape','/google/ads',store=store)
+    quote = await inspect_endpoint('serpapi','/google/ads',store=store)
     price = quote.get('price') or {}; amount=price.get('amount') or {}
     ceiling=_money(amount.get('value'))
-    if price.get('type')!='PER_CALL' or amount.get('currency')!='USD' or not ceiling or ceiling>.01:
+    if price.get('type')!='PER_CALL' or amount.get('currency')!='USD' or not ceiling or ceiling>MONID_PRICE_CAP_USD:
         raise ValueError('unverified_monid_quote')
     schema=(quote.get('input') or {}).get('queryParams') or {}
     if not {'q','location'} <= set(schema.get('properties',{})):
         raise ValueError('unverified_monid_schema')
     location,language,_=LOCATIONS[locale]
     headers={'Authorization':'Bearer '+resolve_secret(store,'MONID_API_KEY'),'Content-Type':'application/json'}
-    payload={'provider':'litescrape','endpoint':'/google/ads','maxCost':ceiling,
-             'input':{'queryParams':{'q':query_for(brand,locale),'location':location,'hl':language,'device':'desktop','timeout':25}}}
+    payload={'provider':'serpapi','endpoint':'/google/ads','maxCost':ceiling,
+             'input':{'queryParams':{'q':query_for(brand,locale),'location':location,'hl':language,'device':'desktop'}}}
     async def run():
         deadline = monotonic() + 45
         raw,_=await safe_fetch_bytes('https://api.monid.ai/v1/run',headers=headers,method='POST',json_payload=payload,
@@ -130,18 +174,19 @@ async def _monid(brand: dict[str, Any], locale: str, store: Any, budget: Any) ->
             data=json.loads(raw)
         return data
     data=await budget.call('monid_paid_serp',ceiling,run,cost_reader=_bill)
-    status=(data.get('providerResponse') or {}).get('httpStatus',200)
-    if data.get('status')!='COMPLETED' or not 200<=int(status)<300: raise ValueError('monid_not_completed')
-    output=data.get('output')
-    if not isinstance(output,dict): raise ValueError('monid_output_invalid')
+    status=(data.get('providerResponse') or {}).get('httpStatus')
+    if data.get('status')!='COMPLETED' or type(status) is not int or not 200<=status<300:
+        raise ValueError('monid_not_completed')
+    output=await _monid_output(data.get('output'))
     rows=[]
     for item in output.get('ads') or []:
         if not isinstance(item,dict): continue
         url=_safe_link(item.get('link')); title=str(item.get('title') or '')
         if not url or not title: continue
-        row=_row(brand,locale,'monid','paid_search_ad',url+'|'+title,title,item.get('snippet',''),url,url)
+        row=_row(brand,locale,'monid','paid_search_ad',url+'|'+title,title,item.get('description') or item.get('snippet',''),url,url)
         row['active_status']='verified_active'
-        row['source_evidence'].update({'query':payload['input']['queryParams']['q'],'location':location,'run_id':data.get('runId')})
+        row['source_evidence'].update({'query':payload['input']['queryParams']['q'],'location':location,
+                                       'run_id':data.get('runId'),'upstream_provider':'serpapi'})
         rows.append(row)
     return rows
 
@@ -218,8 +263,10 @@ async def collect_brand_sources(brand: dict[str, Any], locale: str, store: Any, 
              ('tikhub_youtube','TIKHUB_API_KEY',lambda:_youtube(brand,locale,store,budget))]
     async def collect(name,key,operation):
         if not resolve_secret(store,key): return [],{'provider':name,'brand':brand['name'],'status':'missing_key'}
+        params={'brand':brand['id'],'schema':2}
+        if name == 'monid': params['contract'] = MONID_CONTRACT
         cache_key=hub.scoped_cache_key('category_source',query_for(brand,locale),locale,slot=current_slot(),
-                                      connector_id=name,params={'brand':brand['id'],'schema':2})
+                                      connector_id=name,params=params)
         cached=hub.cache_get(store,cache_key)
         if cached and not cached['expired']:
             rows=cached.get('metadata',{}).get('rows')
