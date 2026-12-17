@@ -12,8 +12,7 @@ source: ai
 
 # 数据源不能由 UI 文案替代
 
-本次修复把旧瓷砖流与新沙盘接线、导航、版本元数据、MCP 注册统一起来。
-**v5 全品类流当前只实现合成语料演练，不是三键实时采集。** 这是功能限制，不能通过换名或截图宣称满足原任务书的 `LIVE_TRI_KEY`。
+v5.0.0 修复了旧瓷砖与新沙盘接线；v5.0.1 增加显式POST实时采集与可配置的Gemini微批分类。**实时源包括广告、网页和公开视频，不是全量在投广告库；Gemini实弹可用性必须以部署环境凭据与调用结果为准。**
 
 ## 数据与接口
 
@@ -40,6 +39,17 @@ source: ai
 - 单实例 DuckDB 部署先构建镜像，再停实例冷备数据库与 WAL，重建容器并验证；失败回滚镜像。此过程有短暂中断，不是零停机滚动发布。
 - 无法从服务器访问 GitHub 时，用校验过的 Git bundle + SSH 分发同一提交，不复制本机数据库、`.env` 或密钥。
 
-## 仍未满足的原任务书项
+## v5.0.1 实时管线
 
-v5三键并发全网采集、Gemini微批分类/embedding、真实落地页测量与真实转化漏损评估尚未实现；不能出具这些能力的验收通过结论。现有 v4 真实采集面板保留，但其可用性仍需独立的预算内供应商实测。
+- `POST /api/v5/category-blitz/live` 和operator级MCP共用 `category_live.py`；演练GET不变。
+- 同一品牌的Exa官网、Exa第三方、Monid paid SERP、TikHub Creative Center及YouTube并发采集。品牌逐个调度，预算不足停止，不填充示例凑数。
+- Monid先免费inspect确认 `/google/ads` 为PER_CALL、q/location schema，再发送input.queryParams及maxCost；不复用已404的 `/google/serp`。
+- TikHub使用核验过的端点与报价估算（Creative Center $0.001、YouTube检索$0.002、单条详情$0.001）。报价不是实际账单，无报告费用时保守标注estimate。
+- `LiveBudget`跨并发调用预约请求/单次/日预算，失败和取消保留未知成本，实际超报价熔断后续请求，记账失败不释放保护预约。
+- `category_gemini.py`基于已配置HTTPS代理和保险箱Key，每批≤30并发≤8，JSON及ID精确校验，保留token用量和估算来源，不付费重试。无Key或响应失效显示未知，绝不随机补标签。
+- LP正文最多3页，逐跳SSRF校验、有界超时/体积；仅对有直接原文引证的主张做比较。不代表可视首屏或整个页面。
+- 源缓存按workspace/provider/locale/品牌/query schema，完整分类缓存还包含模型/预算与请求参数。重复点击使用缓存并标注原采集时间。
+
+## 仍需独立验收的能力
+
+配置有效Gemini凭据后才能验收真实模型调用；embedding、多媒体视频逐帧理解、全量在投覆盖、真实转化漏损评估均不由此版本证明。查询词和品牌标签表示监测目标，不自动证明广告主归属或长期在投天数。

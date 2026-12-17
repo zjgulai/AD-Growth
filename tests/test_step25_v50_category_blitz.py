@@ -48,7 +48,7 @@ def test_registry_is_single_source(client):
     assert response.status_code == 200
     registry = response.json()
     assert registry["data_source_mode"] == "synthetic_corpus"
-    assert registry["supported_modes"] == ["turbo_corpus"]
+    assert registry["supported_modes"] == ["turbo_corpus", "live_tri_key"]
     assert registry["locales"] == ["US", "UK", "DE", "FR"]
     brands = registry["brands"]
     assert len(brands) == len(COMPETITOR_REGISTRY) == len(corpus.BRANDS) == 32
@@ -253,7 +253,8 @@ def test_mcp_real_async_results(inventory):
         result = json.loads(await tools["generate_category_whitespace_counter_play"](brand="Elvie", market="NA"))
         assert result["selected_sku"] == "AIR_1" and len(result["cuts"]) == 3
         result = json.loads(await tools["run_category_blitz_teardown"](mode="live_tri_key"))
-        assert result["status"] == "error" and "live_tri_key" in result["error"]
+        assert result['status'] == 'error' and result['mode'] == 'live_tri_key'
+        assert result['error'] == 'paid_wallet_disabled_or_zero_lock'
         result = json.loads(await tools["run_category_blitz_teardown"](brand_count=999))
         assert result["status"] == "error"
     asyncio.run(check())

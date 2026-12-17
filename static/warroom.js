@@ -849,7 +849,7 @@
       const resp = await fetch("/api/auth/me");
       if (!resp.ok) return null;
       const data = await resp.json();
-      if (!data.auth_enabled || !data.user) return null;
+      if (!data.user) return null;
       const user = data.user;
       currentUserRole = user.role;
       const badge = document.getElementById("nav-user-badge");

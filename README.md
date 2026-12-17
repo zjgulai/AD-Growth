@@ -1,18 +1,13 @@
-# AD-Growth v5.0.0-category-blitz
+# AD-Growth v5.0.1-live-collection
 
-## v5.0 发布边界
+## v5.0.1 实时采集边界
 
-- 32 个纯竞品（16 吸奶器 / 8 内衣 / 8 周边）共用一份注册表，Momcozy 单独作为基准。
-- 03 页的 640 条六维沙盘是 **$0 合成语料演练**，不是实时在投广告或落地页实测；没有依据的 CVR 漏损率不展示。只有点击按钮才启动，切页不自动采集。
-- 新增 `run_category_blitz_teardown` 与 `generate_category_whitespace_counter_play`，当前共 **60 tools**；支持有界异步工单，反击草案必须经过库存检查和机器合规初筛，发布仍需人工审核。
-- `live_tri_key` 全品类流尚未实现，明确拒绝而不伪造数据；已存在的 v4 Entry-C / 品牌保护 / 联盟扫描保留原有真实采集能力和预算控制。
-- 周边产品没有独立的库存与事实底座时阻止生成脚本，不把吸奶器 M5/M9 的库存当成洗奶瓶机的库存。
-- 导航与沙盘发布必须以浏览器尺寸矩阵、无自动扫描、筛选/取消/抽屉操作及截图验收为准。部署脚本是单容器重建，会有短暂中断，不宣称零停机滚动发布。
-
-
-> Momcozy dual-brain growth and data-routing OS. Benchmark matrix: Momcozy vs Eufy, Elvie, Medela, and Spectra.
-
-AD-Growth combines maternal ad intelligence, budget governance, causal evidence, compliance review, and cost-controlled data acquisition in one FastAPI/DuckDB application. v4.9 wires the paid Exa, Monid, and TikHub live engines into the existing Data Hub, Brand Guard, and Competitor Aff panels on top of the v4.8.1-craft foundation.
+- `turbo_corpus`仍是$0合成语料；`live_tri_key`仅通过按钮POST或operator级MCP显式启动，无24小时自动任务、无断线付费重试。
+- Exa官网/第三方检索、Monid询价后paid SERP、TikHub Creative Center及YouTube来源独立回执；网页/公开视频不算已证实在投广告，未知在投天数不推造。
+- Gemini通过保险箱`PROXY_API_KEY`及HTTPS `PROXY_BASE_URL`调用OpenAI兼容JSON接口，每批≤30、并发≤8。无Key/无效输出时保留来源、六维显示未核实，不假称Gemini完成。
+- 费用受请求/单次/单日预约控制；API报告值和token×配置单价估算分开。未知失败/取消成本保守留账，供应商超报价会记录并停止后续调用；本地预算不是供应商退款或绝对扣费上限保证。
+- 只对至多3个已返回广告落地页抓取有界文本，所有跳转经SSRF防护；不是浏览器首屏截图或完整LP审计。没有证据的转化漏损率为空。
+- 周边SKU事实、ERP库存和人工终审边界保持不变；60工具数量不变。
 
 ## 可重复浏览器回归
 
@@ -224,4 +219,4 @@ curl -s http://127.0.0.1:8100/healthz
 
 The default production topology is host-nginx mode: Docker publishes `127.0.0.1:8100` only, and host nginx terminates TLS for `aigc.sagegogo.com`. `/mcp` must disable proxy buffering and use a long read timeout. The app always runs one Uvicorn worker because embedded DuckDB is single-writer.
 
-Production acceptance checklist: `/healthz` reports `5.0.0-category-blitz`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 60 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.
+Production acceptance checklist: `/healthz` reports `5.0.1-live-collection`; unauthenticated API and MCP calls return 401; `POST /mcp` `initialize` succeeds with a valid role Bearer token; `/api/v4/mcp-manifest` reports exactly 60 tools; `/tools` loads the connector gallery and MCP configurator without console errors; daily DuckDB backups remain scheduled.

@@ -3,13 +3,13 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
-EXPECTED_VERSION=5.0.0-category-blitz
+EXPECTED_VERSION=5.0.1-live-collection
 EXPECTED_SHA=${ADG_RELEASE_SHA:-}
 [[ $EXPECTED_SHA =~ ^[a-f0-9]{40}$ ]] || { printf '%s\n' '[FAIL] 必须提供完整 ADG_RELEASE_SHA（已验收提交）'; exit 2; }
 NO_FETCH=false
 case "${1:-}" in
   --no-fetch) NO_FETCH=true ;;
-  --live-tri-key) printf '%s\n' '[FAIL] v5 live_tri_key 未实现；禁止把演练当作实弹冒烟。' >&2; exit 2 ;;
+  --live-tri-key) printf '%s\n' '[FAIL] 付费冒烟须显式从界面/API传入预算；部署不自动采集。' >&2; exit 2 ;;
   '') ;;
   *) printf '%s\n' '[FAIL] 仅支持 --no-fetch（已验证的 git bundle 分发）。' >&2; exit 2 ;;
 esac

@@ -1,4 +1,4 @@
-"""Step 24 / v5.0.0-category-blitz acceptance: 9-key vault, Exa/Monid/TikHub live triad, budget/cache, slots, 60 tools."""
+"""Step 24 / v5.0.1-live-collection acceptance: 9-key vault, Exa/Monid/TikHub live triad, budget/cache, slots, 60 tools."""
 from __future__ import annotations
 
 import asyncio

@@ -79,7 +79,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v5.0.0 Category Blitz",
+    title="AD-Growth v5.0.1 Category Blitz",
     version=__version__,
     lifespan=lifespan,
 )
@@ -112,6 +112,7 @@ HEAVY_POST_PREFIXES = (
     "/api/run-entry-b",
     "/api/upload-",
     "/api/push-alert",
+    "/api/v5/category-blitz/live",
     "/api/v5/category-blitz/steal-counter",
     "/api/v4/content/",
     "/api/v4/compliance/audit",

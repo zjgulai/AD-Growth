@@ -70,7 +70,7 @@ TOOL_METADATA: dict[str, dict[str, Any]] = {
     "audit_meta_object_names_tool": _m("meta_ops", "guest", "审计 Meta 对象命名", True, False, True, False),
     "record_executed_ticket_action": _m("meta_ops", "operator", "记录已执行工单动作", False, False, False, False),
     "list_action_logs_and_rollbacks": _m("meta_ops", "operator", "查询并复核 Action-Log 回滚账本", False, False, False, False),
-    "run_category_blitz_teardown": _m("creative_compliance", "operator", "运行全品类合成语料拆解演练", False, False, True, False),
+    "run_category_blitz_teardown": _m("creative_compliance", "operator", "运行预算受控全品类实时采集或语料演练", False, False, False, True),
     "generate_category_whitespace_counter_play": _m("creative_compliance", "guest", "生成库存及合规受控的品类反击草案", True, False, True, False),
     "ingest_and_analyze_ads": _m("creative_compliance", "operator", "跑批拆解竞品素材", False, True, False, True),
     "enrich_video_or_image_ad": _m("creative_compliance", "operator", "多模态抽帧与素材理解", False, False, False, True),

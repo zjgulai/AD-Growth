@@ -50,7 +50,7 @@ function buildWorkspaceHeaders(base) { const headers = new Headers(base || {}); 
 function applyDemoBadges(demo) {
   const nodes = document.querySelectorAll("main .pill.err, main .pill.warn");
   if (!demo) { nodes.forEach(el => { if (el.textContent.startsWith("[示例演练] ")) el.textContent = el.textContent.slice(7); }); return; }
-  nodes.forEach(el => { if (el.closest(".spec-card, #workspace-banner")) return; if (!el.textContent.startsWith("[示例演练] ")) el.textContent = "[示例演练] " + el.textContent; });
+  nodes.forEach(el => { if (el.closest(".spec-card, #workspace-banner, #category-blitz-mount")) return; if (!el.textContent.startsWith("[示例演练] ")) el.textContent = "[示例演练] " + el.textContent; });
 }
 function renderWorkspaceBanner(status) {
   const box = document.getElementById("workspace-banner");

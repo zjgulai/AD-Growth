@@ -750,6 +750,11 @@ textarea:focus{outline:2px solid var(--focus-ring);outline-offset:2px;border-col
 .blitz-controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin: 10px 0 14px; }
 .blitz-controls label { font-size:12px; color:var(--ink-muted); display:inline-flex; align-items:center; gap:6px; }
 .blitz-controls select { padding:5px 8px; font-size:12.5px; border-radius:8px; }
+.blitz-controls input { width:100px; min-width:0; font-size:13px; }
+#blitz-provider-status { text-transform:none; overflow-wrap:anywhere; padding:12px 18px; font-size:12px; }
+.blitz-table td { overflow-wrap:anywhere; }
+.blitz-table small { font-size:12px; }
+.blitz-table blockquote { max-width:320px; white-space:pre-wrap; max-height:180px; overflow:auto; }
 .blitz-telemetry { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
 .blitz-kpi { background:var(--surface-muted); border:1px solid var(--hairline); border-radius:12px; padding:12px 14px; min-width:0; }
 .blitz-kpi-value { font-family:var(--font-mono); font-size:22px; font-weight:700; margin-top:4px; font-variant-numeric:tabular-nums; }
