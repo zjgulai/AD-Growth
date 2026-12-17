@@ -94,9 +94,9 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
     registered_tools, registry_source = _registered_or_contract_tools()
     workflows = {
         "category_blitz": {
-            "goal": "按钮触发的32竞品合成语料演练；不代表实时在投广告、LP实测或付费账单。",
+            "goal": "按钮触发合成演练或预算受控实时证据采集；来源与在投证明区分。",
             "mcp_tools": V50_MCP_TOOLS,
-            "write_rule": "turbo_corpus仅示例且费用为0；live_tri_key明确不支持；反击草案需库存和合规初筛，发布人工终审。",
+            "write_rule": "turbo_corpus为$0示例；live_tri_key限operator且含预算回执；无Gemini Key显示未知分类，反击草案人工终审。",
         },
         "entry_c_live_radar": {
             "goal": "微成本实时竞品雷达：先全量轻量元数据，再只对常青赢家支付多模态与落地页深拆成本。",

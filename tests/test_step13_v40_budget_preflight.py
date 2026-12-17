@@ -192,7 +192,7 @@ def test_v40_frontend_split_architecture_and_gallery_containment():
     js = (REPO_ROOT / "static" / "v4.js").read_text(encoding="utf-8")
     css = (REPO_ROOT / "static" / "warroom.css").read_text(encoding="utf-8")
     assert html.count('<button class="nav-link') == 5
-    assert '<script src="/static/v4.js?v=5.0.0"></script>' in html
+    assert '<script src="/static/v4.js?v=5.0.1"></script>' in html
     for hook in ("/api/v4/budget-constitution", "/api/v4/tcpl-calibrate", "/api/v4/t6-monitor", "/api/v4/meta-preflight", "/api/v4/meta-rules-compile"):
         assert hook in js
     assert "linear-gradient" not in css and "radial-gradient" not in css

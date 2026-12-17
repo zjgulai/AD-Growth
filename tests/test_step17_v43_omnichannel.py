@@ -255,8 +255,8 @@ def test_v43_preserves_5_step_nav_split_js_and_zero_gradient_contract():
 
     assert html.count('<button class="nav-link') == 5
     assert html.count("<script") == 11
-    assert 'src="/static/omnichannel.js?v=5.0.0"' in html
-    assert html.index('src="/static/omnichannel.js?v=5.0.0"') < html.index('src="/static/cmdk.js?v=5.0.0"')
+    assert 'src="/static/omnichannel.js?v=5.0.1"' in html
+    assert html.index('src="/static/omnichannel.js?v=5.0.1"') < html.index('src="/static/cmdk.js?v=5.0.1"')
     assert 'id="sub-02-amazonppc"' in html
     assert 'id="sub-04-skuhealth"' in html and 'id="sub-04-creators"' in html
     assert "linear-gradient" not in css and "radial-gradient" not in css
