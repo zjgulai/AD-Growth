@@ -3,6 +3,7 @@ import inspect
 import json
 from collections import Counter
 from copy import deepcopy
+from urllib.parse import urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -16,6 +17,16 @@ from ad_growth.runtime_config import DEFAULT_SKU_PROFILES
 from ad_growth.workspace_slots import reset_current_slot, set_current_slot
 
 BASE = "/api/v5/category-blitz"
+EXPECTED_DOMAINS_BY_ZONE = {
+    "breast_pump": {"eufy.com", "elvie.com", "medela.com", "onewillow.com",
+                   "spectrababyusa.com", "babybuddhaproducts.com", "lansinoh.com", "mommed.com",
+                   "motifmedical.com", "zomee.com", "pumpables.co", "legendairymilk.com",
+                   "perifit.co", "lolalykke.com", "fraupow.com", "ardomedical.com"},
+    "nursing_bra": {"kindredbravely.com", "itsbodily.com", "cakematernity.com", "knix.com",
+                   "shoplarken.com", "davinandadley.com", "simplewishes.com", "seraphine.com"},
+    "nursing_appliance": {"babybrezza.com", "papablic.com", "grownsy.com", "cereschill.com",
+                         "philips.com", "tommeetippee.com", "drbrownsbaby.com", "babymoov.com"},
+}
 
 
 def payloads(response) -> list[dict]:
@@ -56,8 +67,10 @@ def test_registry_is_single_source(client):
     assert Counter(b["zone"] for b in brands) == {
         "breast_pump": 16, "nursing_bra": 8, "nursing_appliance": 8,
     }
+    assert {zone: {b["domain"] for b in brands if b["zone"] == zone}
+            for zone in EXPECTED_DOMAINS_BY_ZONE} == EXPECTED_DOMAINS_BY_ZONE
     assert len({b["domain"] for b in brands}) == 32
-    assert not any("momcozy" in b["name"].lower() for b in brands)
+    assert not any(term in b["name"].lower() for b in brands for term in ("momcozy", "bravado"))
     assert registry["momcozy_anchor"]["id"] == "00"
     for brand in brands:
         source = COMPETITOR_REGISTRY[brand["brand_id"]]
@@ -96,6 +109,15 @@ def test_registry_is_single_source(client):
     ("tommee", "https://uk.tommeetippee.com/de-de/warmer", "DE", False),
     ("eufy", "https://eufy.com/uk/%01pump", "UK", False),
     ("unknown", "https://elvie.com/pump", "US", False),
+    *[(checked_brand, f"https://{domain}/product", checked_locale, expected)
+      for brand, sites in [
+          ("perifit", [("eu.perifit.co", "DE"), ("uk.perifit.co", "UK")]),
+          ("ardo", [("ardomedical.de", "DE"), ("ardomedical.co.uk", "UK")]),
+          ("brezza", [("babybrezza.eu", "DE"), ("babybrezza.co.uk", "UK"), ("babybrezza.de", "DE"), ("babybrezza.fr", "FR")]),
+          ("babymoov", [("babymoov.fr", "FR"), ("babymoov.de", "DE"), ("babymoov.co.uk", "UK")]),
+          ("cake", [("eu.cakematernity.com", "DE"), ("uk.cakematernity.com", "UK")]),
+      ] for domain, locale in sites
+      for checked_brand, checked_locale, expected in [(brand, locale, True), (brand, "US", False), ("medela", locale, False)]],
 ])
 def test_locale_authorization_boundaries(brand, url, locale, expected):
     assert is_authorized_brand_landing_domain(url, brand, locale) is expected
@@ -111,6 +133,20 @@ def test_derived_compatibility_helpers():
         corpus.validate_regional_lp_url("elvie", "https://elvie.com", "APAC")
 
 
+@pytest.mark.parametrize("market,locale,expected", [
+    ("EU", "DE", {"DE-001": True, "US-001": False}),
+    ("NA", "US", {"DE-001": False, "US-001": True}),
+])
+def test_engine_marks_region_validity_per_ad(market: str, locale: str, expected: dict[str, bool]) -> None:
+    ads = [
+        {"ad_id": "DE-001", "brand": "Medela", "lp_url": "https://medela.de/pump", "days_active": 10, "locale": locale},
+        {"ad_id": "US-001", "brand": "Medela", "lp_url": "https://medela.com/pump", "days_active": 10, "locale": locale},
+    ]
+    async def classify() -> list[dict]:
+        return [row async for row in service.CategoryBlitzEngine().classify_batch(ads, market=market)]
+    assert {row["ad_id"]: row["region_valid"] for row in asyncio.run(classify())} == expected
+
+
 def test_640_items_32_brands_truthful_six_tags(client):
     frames = payloads(client.get(BASE + "/stream"))
     assert frames[0]["type"] == "init" and frames[0]["total_ads"] == 640
@@ -119,6 +155,7 @@ def test_640_items_32_brands_truthful_six_tags(client):
     assert len({row["brand"] for row in rows}) == 32
     assert all(1 <= len(frame["batch_items"]) <= 32 for frame in frames if frame["type"] == "batch")
     for row in rows:
+        assert urlsplit(row["lp_url"]).hostname == corpus.get_brand(row["brand"])["primary_domain"]
         assert row["awareness_stage"] in service.AWARENESS_STAGES
         assert row["is_evergreen"] == (row["days_active"] >= 45)
         assert row["data_source_mode"] == "synthetic_corpus"
