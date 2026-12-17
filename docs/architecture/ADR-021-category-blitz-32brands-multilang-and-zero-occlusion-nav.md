@@ -43,7 +43,8 @@ v5.0.0 修复了旧瓷砖与新沙盘接线；v5.0.1 增加显式POST实时采�
 
 - `POST /api/v5/category-blitz/live` 和operator级MCP共用 `category_live.py`；演练GET不变。
 - 同一品牌的Exa官网、Exa第三方、Monid paid SERP、TikHub Creative Center及YouTube并发采集。品牌逐个调度，预算不足停止，不填充示例凑数。
-- Monid先免费inspect确认 `/google/ads` 为PER_CALL、q/location schema，再发送input.queryParams及maxCost；不复用已404的 `/google/serp`。
+- Monid使用已授权的SerpApi `/google/ads`（PER_CALL报价上限$0.015），每次先免费inspect确认报价和q/location，再发送input.queryParams及maxCost。替换上游不删除原查询负词、不增加付费自动重试、不放宽请求/单次/日预算；旧v4独立面板不在本次切换范围。
+- 结果可为内联JSON或`output.data.download_link`；仅接受HTTPS `sfs.monid.ai`，复用公网IP固定传输、禁重定向、有界3MB/15秒、不转发网关凭据，httpx INFO日志对签名文件地址脱敏。必须同时通过网关COMPLETED、上游2xx及搜索Success，广告字段只读`ads`；合法零广告表示empty，不把organic/shopping条目伪装成已投放广告。Monid源缓存和聚合分类缓存均带新契约标识，其他来源缓存不失效。
 - TikHub使用核验过的端点与报价估算（Creative Center $0.001、YouTube检索$0.002、单条详情$0.001）。报价不是实际账单，无报告费用时保守标注estimate。
 - `LiveBudget`跨并发调用预约请求/单次/日预算，失败和取消保留未知成本，实际超报价熔断后续请求，记账失败不释放保护预约。
 - `category_gemini.py`基于已配置HTTPS代理和保险箱Key，每批≤30并发≤8，JSON及ID精确校验，保留token用量和估算来源，不付费重试。无Key或响应失效显示未知，绝不随机补标签。

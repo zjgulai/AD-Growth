@@ -11,7 +11,7 @@ from ad_growth import data_hub_store as hub
 from ad_growth.category_corpus import competitor_brands
 from ad_growth.category_live_budget import LiveBudget
 from ad_growth.category_gemini import classify_live_items
-from ad_growth.category_live_sources import collect_brand_sources, fetch_landing_evidence
+from ad_growth.category_live_sources import MONID_CONTRACT, collect_brand_sources, fetch_landing_evidence
 from ad_growth.config import settings
 from ad_growth.credential_vault import resolve_live_llm_key, credential_sources_map
 from ad_growth.workspace_slots import current_slot
@@ -42,7 +42,7 @@ class LiveRequest(BaseModel):
 def _cache_key(options: LiveRequest, model: str) -> str:
     return hub.scoped_cache_key('category_live_v1', 'category', options.market or 'NA', slot=current_slot(),
         connector_id='tri_key_gemini', params={**options.model_dump(), 'model':model,
-        'monid_contract':'litescrape/google/ads/queryParams-v1',
+        'monid_contract':MONID_CONTRACT,
         'query_schema':2, 'input_price':settings.input_cost_per_1m, 'output_price':settings.output_cost_per_1m})
 
 

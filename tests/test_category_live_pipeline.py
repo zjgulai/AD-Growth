@@ -29,13 +29,14 @@ def store(tmp_path, monkeypatch):
 def test_monid_current_contract_and_reported_bill(store, monkeypatch):
     seen=[]
     async def inspect(*args, **kwargs):
-        return {'price':{'type':'PER_CALL','amount':{'value':.00015,'currency':'USD'}},
+        assert args == ('serpapi', '/google/ads')
+        return {'price':{'type':'PER_CALL','amount':{'value':.015,'currency':'USD'}},
                 'input':{'queryParams':{'properties':{'q':{},'location':{}}}}}
     async def fetch(url, **kwargs):
         seen.append((url,kwargs))
         return json.dumps({'status':'COMPLETED','runId':'run-1','providerResponse':{'httpStatus':200},
-            'billing':{'reportedCost':{'value':150,'unit':'MICRO_DOLLAR','currency':'USD'}},
-            'output':{'ads':[{'title':'wearable breast pump','snippet':'Portable pump details','link':'https://eufy.com/pump'}],
+            'billing':{'reportedCost':{'value':15000,'unit':'MICRO_DOLLAR','currency':'USD'}},
+            'output':{'search_metadata':{'status':'Success'},'ads':[{'title':'wearable breast pump','description':'Portable pump details','link':'https://eufy.com/pump'}],
                       'organic_results':[{'title':'do not count','link':'https://eufy.com'}]}}).encode(),'application/json'
     monkeypatch.setattr(sources,'inspect_endpoint',inspect)
     monkeypatch.setattr(sources,'safe_fetch_bytes',fetch)
@@ -45,11 +46,14 @@ def test_monid_current_contract_and_reported_bill(store, monkeypatch):
     assert len(rows)==1 and rows[0]['source_type']=='paid_search_ad'
     assert rows[0]['active_status']=='verified_active' and rows[0]['days_active'] is None
     body=seen[0][1]['json_payload']
-    assert body['endpoint']=='/google/ads'
+    assert body['provider']=='serpapi' and body['endpoint']=='/google/ads'
+    assert 'timeout' not in body['input']['queryParams']
+    assert rows[0]['body']=='Portable pump details'
+    assert rows[0]['source_evidence']['upstream_provider']=='serpapi'
     assert body['input']['queryParams']['hl']=='de' and 'Berlin' in body['input']['queryParams']['location']
     assert 'Milchpumpe' in body['input']['queryParams']['q'] and 'camera' in body['input']['queryParams']['q']
-    assert body['maxCost']==.00015
-    assert budget.receipt()['reported_cost_usd']==.00015
+    assert body['maxCost']==.015
+    assert budget.receipt()['reported_cost_usd']==.015
 
 
 def test_unverified_monid_quote_never_dispatches_paid_call(store, monkeypatch):
@@ -215,11 +219,11 @@ def test_live_post_runs_actual_provider_and_gemini_pipeline(store,monkeypatch):
     monkeypatch.setattr(gemini,'resolve_live_llm_key',lambda *_:'fixture')
     monkeypatch.setattr(gemini.settings,'proxy_base_url','https://proxy.example/v1')
     monkeypatch.setattr(gemini.settings,'classifier_model','gemini-fixture')
-    async def inspect(*a,**k):return {'price':{'type':'PER_CALL','amount':{'value':.00015,'currency':'USD'}},'input':{'queryParams':{'properties':{'q':{},'location':{}}}}}
+    async def inspect(*a,**k):return {'price':{'type':'PER_CALL','amount':{'value':.015,'currency':'USD'}},'input':{'queryParams':{'properties':{'q':{},'location':{}}}}}
     async def exa(*a,**k):return {'results':[{'title':'pump','url':'https://eufy.com','text':'pump details','extras_links':[]}], 'cost_receipt':{'details':{'total':.007}}}
     async def fetch(url,**kwargs):
         if 'monid' in url:
-            payload={'status':'COMPLETED','providerResponse':{'httpStatus':200},'output':{'ads':[]},'billing':{'reportedCost':{'value':150,'unit':'MICRO_DOLLAR','currency':'USD'}}}
+            payload={'status':'COMPLETED','providerResponse':{'httpStatus':200},'output':{'search_metadata':{'status':'Success'},'ads':[]},'billing':{'reportedCost':{'value':15000,'unit':'MICRO_DOLLAR','currency':'USD'}}}
         elif 'search_ads' in url:payload={'code':200,'data':{'materials':[]}}
         else:payload={'code':200,'data':{'videos':[]}}
         return json.dumps(payload).encode(),'application/json'
@@ -265,7 +269,8 @@ def test_monid_pending_deadline_stops_polling_and_keeps_budget(store, monkeypatc
     monkeypatch.setattr(sources,'monotonic',lambda: next(ticks))
     monkeypatch.setattr(sources,'resolve_secret',lambda *_:'fixture')
     async def inspect(*args,**kwargs):
-        return {'price':{'type':'PER_CALL','amount':{'value':.00015,'currency':'USD'}},
+        assert args == ('serpapi', '/google/ads')
+        return {'price':{'type':'PER_CALL','amount':{'value':.015,'currency':'USD'}},
                 'input':{'queryParams':{'properties':{'q':{},'location':{}}}}}
     async def fetch(url,**kwargs):
         calls.append(url)
@@ -279,5 +284,5 @@ def test_monid_pending_deadline_stops_polling_and_keeps_budget(store, monkeypatc
         asyncio.run(sources._monid(get_brand('eufy'),'US',store,budget))
     assert len(calls)==2 and calls[1].endswith('/v1/runs/pending-fixture')
     receipt=budget.receipt()
-    assert receipt['unconfirmed_cost_usd']==.00015
+    assert receipt['unconfirmed_cost_usd']==.015
     assert receipt['breakdown'][0]['status']=='FAILED' and receipt['reserved_cost_usd']==0
