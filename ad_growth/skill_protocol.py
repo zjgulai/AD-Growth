@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import os
+import shlex
 import sys
 from datetime import datetime, timezone
 from typing import Any
 
+from ad_growth.config import settings
+from ad_growth.mcp_catalog_meta import AD_AGENT_KB_MCP_URL, CANONICAL_MCP_URL, DOMAIN_SEPARATION_NOTE
 from ad_growth.runtime_config import runtime_config
 
 from ad_growth import __version__
@@ -92,6 +95,7 @@ def _runtime_context() -> dict[str, Any]:
 def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
     context = _runtime_context()
     registered_tools, registry_source = _registered_or_contract_tools()
+    skill_url = shlex.quote(f"{settings.app_public_origin}{SKILL_PATH}")
     workflows = {
         "category_blitz": {
             "goal": "按钮触发合成演练或预算受控实时证据采集；来源与在投证明区分。",
@@ -178,8 +182,8 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             "fail_closed_when_auth_enabled": True,
         },
         "mcp_standard": {
-            "canonical_mcp_url": "https://aigc.sagegogo.com/mcp",
-            "domain_separation": "aigc.sagegogo.com/mcp = 投放诊断/雷达/合规/数据路由引擎；ad.sagegogo.com/mcp/ = AD-Agent 投放知识库检索，严禁混用。",
+            "canonical_mcp_url": CANONICAL_MCP_URL,
+            "domain_separation": DOMAIN_SEPARATION_NOTE,
             "toolsets_endpoint_tool": "list_available_mcp_toolsets",
             "async_job_tools": {"status": "get_mcp_job_status", "cancel": "cancel_mcp_job"},
             "heavy_handoff_contract": "45s 有界同步；超时返回 ACCEPTED_ASYNC_RUNNING + job_id；用 get_mcp_job_status(job_id, wait_up_to_sec=15.0) 长轮询取终态。",
@@ -190,10 +194,10 @@ def build_skill_manifest(store: Any | None = None) -> dict[str, Any]:
             for workflow_id in ("morning-patrol", "competitor-raid", "voc-counter", "causal-arbitration")
         },
         "one_line_connect_commands": {
-            "cursor": "curl -H 'X-Skill-Token: <SKILL_DISCOVERY_TOKEN>' <BASE_URL>/skills/momcozy-ad-growth/SKILL.md",
-            "claude_code": "curl -H 'Authorization: Bearer <SKILL_DISCOVERY_TOKEN>' <BASE_URL>/skills/momcozy-ad-growth/SKILL.md",
-            "codex": "curl -H 'X-Skill-Token: <SKILL_DISCOVERY_TOKEN>' <BASE_URL>/skills/momcozy-ad-growth/SKILL.md -o momcozy-ad-growth-SKILL.md",
-            "sage": "SAGE skill mount <BASE_URL>/skills/momcozy-ad-growth/SKILL.md --header X-Skill-Token=<SKILL_DISCOVERY_TOKEN>",
+            "cursor": f"curl -H 'X-Skill-Token: <SKILL_DISCOVERY_TOKEN>' {skill_url}",
+            "claude_code": f"curl -H 'Authorization: Bearer <SKILL_DISCOVERY_TOKEN>' {skill_url}",
+            "codex": f"curl -H 'X-Skill-Token: <SKILL_DISCOVERY_TOKEN>' {skill_url} -o momcozy-ad-growth-SKILL.md",
+            "sage": f"SAGE skill mount {skill_url} --header X-Skill-Token=<SKILL_DISCOVERY_TOKEN>",
         },
         "safety": {
             "decision_support_only": True,
@@ -230,7 +234,7 @@ def render_skill_md(store: Any | None = None) -> str:
         "- 禁止 `?token=` query 传凭证；凭证值永远不会写入本协议、API 响应或日志。",
         "- Web 密钥保险箱单向只写：MCP/SKILL.md 不输出明文、掩码或末 4 位；采集必须先 Inspect 估价再 Run。",
         "- AUTH_ENABLED=true 时无有效会话/凭证 fail-closed。",
-        "- Canonical MCP URL 是 `https://aigc.sagegogo.com/mcp`；`https://ad.sagegogo.com/mcp/` 只属于 AD-Agent 知识库检索，严禁混用。",
+        f"- Canonical MCP URL 是 `{CANONICAL_MCP_URL}`；`{AD_AGENT_KB_MCP_URL}` 只属于 AD-Agent 知识库检索，严禁混用。",
         "- 远程 MCP 机器调用使用 `Authorization: Bearer <MCP_OPERATOR_TOKEN>` 或对应角色 Token；SKILL_DISCOVERY_TOKEN 只用于 Skill 发现，不替代 MCP 三角色 RBAC。",
         "",
         "## 长任务异步工单纪律",
@@ -344,11 +348,11 @@ def assert_no_secret_leakage(text: str, store: Any | None = None) -> None:
 def export_agent_skill_md_bundle(base_url: str = "http://127.0.0.1:8100", store: Any | None = None) -> dict[str, Any]:
     markdown = render_skill_md(store)
     manifest = build_skill_manifest(store)
-    base = base_url.rstrip("/")
-    manifest["one_line_connect_commands"] = {key: value.replace("<BASE_URL>", base) for key, value in manifest["one_line_connect_commands"].items()}
+    # Keep the legacy argument callable, but discovery must not trust caller/Host URLs.
+    base = settings.app_public_origin
     result = {
-        "base_url": base_url,
-        "skill_url": base_url.rstrip("/") + SKILL_PATH,
+        "base_url": base,
+        "skill_url": base + SKILL_PATH,
         "skill_markdown": markdown,
         "skill_manifest": manifest,
         "workflows": manifest["workflows"],

@@ -207,6 +207,12 @@ daily_patrol.py                     unattended patrol CLI
 docs/MCP_STANDARD_v1.md             formal EMG-MCP v1.0 protocol specification
 ```
 
+## Isolated deployment behind an existing gateway
+
+Use [the isolated deployment runbook](docs/workflows/isolated-deployment.md) for a **new** host or a second instance. It uses a unique Compose project, an immutable linux/amd64 image, a private bind address and a separate runtime directory. The legacy rollout below requires an existing container/database and is not a first-install script.
+
+`APP_PUBLIC_ORIGIN` is the explicitly configured HTTPS origin used by MCP/Skill discovery; it does not trust the request Host. Keep `SESSION_SECRET` independent, initialize without provider keys, then re-enter approved keys into the new encrypted vault. Do not copy a developer database or overwrite another product's gateway configuration.
+
 ## Tencent Cloud Docker production quickstart
 
 ```bash

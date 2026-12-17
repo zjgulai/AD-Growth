@@ -277,12 +277,14 @@ class HighThroughputAdClassifier:
             self.client_key = key
         return self.client
 
-    async def _classify_one(self, rec: AdRawRecord, sem: asyncio.Semaphore) -> ClassifiedAdRow:
+    async def _classify_one(
+        self, rec: AdRawRecord, sem: asyncio.Semaphore, *, local_only: bool = False
+    ) -> ClassifiedAdRow:
         t0 = time.perf_counter()
         tier = compute_longevity_tier(rec.days_active)
         weight = compute_signal_weight(rec.days_active, rec.variant_count)
 
-        client = self._client()
+        client = None if local_only else self._client()
         if client is not None:
             async with sem:
                 user_prompt = (
@@ -320,7 +322,7 @@ class HighThroughputAdClassifier:
         else:
             await asyncio.sleep(0.002)
             judgement = _deterministic_maternal_fallback(rec)
-            cost = 0.00012
+            cost = 0.0 if local_only else 0.00012
             mode = "smart_deterministic_engine"
 
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -335,15 +337,19 @@ class HighThroughputAdClassifier:
             engine_mode=mode,
         )
 
-    async def classify_batch(self, records: list[AdRawRecord]) -> tuple[list[ClassifiedAdRow], BatchTelemetry]:
+    async def classify_batch(
+        self, records: list[AdRawRecord], *, local_only: bool = False
+    ) -> tuple[list[ClassifiedAdRow], BatchTelemetry]:
         t_start = time.perf_counter()
         unique_records, dedup_saved = deduplicate_creative_variants(records)
         sem = asyncio.Semaphore(settings.max_concurrency)
-        rows = await asyncio.gather(*(self._classify_one(r, sem) for r in unique_records))
+        rows = await asyncio.gather(*(self._classify_one(r, sem, local_only=local_only) for r in unique_records))
         elapsed = max(0.001, time.perf_counter() - t_start)
         total_judgements = len(rows) * 16
         total_cost = round(sum(r.cost_usd for r in rows), 5)
-        mode = rows[0].engine_mode if rows else ("live_proxy" if resolve_live_llm_key() else "smart_deterministic_engine")
+        mode = rows[0].engine_mode if rows else (
+            "live_proxy" if not local_only and resolve_live_llm_key() else "smart_deterministic_engine"
+        )
 
         telemetry = BatchTelemetry(
             total_input_ads=len(records),

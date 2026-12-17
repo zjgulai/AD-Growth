@@ -338,8 +338,10 @@ def test_mcp_async_job_cancellation_role_isolation_and_queue_cap(mcp_auth_env):
     asyncio.run(registry.reset())
     tool = mcp_server.mcp._tool_manager._tools["export_weekly_executive_snapshot"]
     original = tool.fn
+    import threading
+    released = threading.Event()
     def slow_export(output_path: str = "", daily_budget_usd: float = 1500.0, focus_sku: str = "M5", focus_channel: str = "tiktok_shop", report_title: str = "x") -> str:
-        time.sleep(1.0)
+        assert released.wait(30), 'test did not release queued jobs'
         return '{"status":"slow_done"}'
     tool.fn = slow_export
     try:
@@ -360,6 +362,8 @@ def test_mcp_async_job_cancellation_role_isolation_and_queue_cap(mcp_auth_env):
             op_cancel = client.post("/mcp", json=call_tool("cancel_mcp_job", {"job_id": job_ids[0]}, 11), headers=operator)
             assert op_cancel.json()["result"]["isError"] is False
             assert json.loads(tool_text(op_cancel))["status"] == "CANCELLED"
+            released.set()
     finally:
+        released.set()
         tool.fn = original
         asyncio.run(registry.reset())
