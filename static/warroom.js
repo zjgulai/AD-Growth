@@ -28,8 +28,9 @@
     return JSON.stringify(String(s ?? "")).slice(1, -1).replace(/'/g, "\\'").replace(/</g, "\\x3c");
   }
   function pctOrUnmeasured(v) {
+    // 未测或缺省指标统一干净渲染为长横线 —
     const n = Number(v);
-    return !Number.isFinite(n) || n === 0 ? "未测" : `${v}%`;
+    return !Number.isFinite(n) || n === 0 ? "—" : `${v}%`;
   }
   function measuredClass(v, min, invert = false) {
     const n = Number(v);
@@ -48,11 +49,19 @@
     return data;
   }
 
+  let toastTimer = null;
   function showToast(msg) {
     const t = document.getElementById("toast");
+    if (!t) return;
+    clearTimeout(toastTimer);
     t.textContent = msg;
+    t.hidden = false;
     t.classList.add("show");
-    setTimeout(() => t.classList.remove("show"), 2400);
+    toastTimer = setTimeout(() => {
+      t.classList.remove("show");
+      t.hidden = true;
+      t.textContent = "";
+    }, 2400);
   }
 
   // ==================== LIGHT / MATTE DARK THEME ====================
@@ -118,7 +127,7 @@
       kvPairs.forEach(([key, value]) => {
         const box = document.createElement("div"); box.className = "kv-box";
         const label = document.createElement("div"); label.className = "kpi-label"; label.textContent = key;
-        const content = document.createElement("div"); content.className = "drawer-value"; content.textContent = value ?? "未提供";
+        const content = document.createElement("div"); content.className = "drawer-value"; content.textContent = (value === null || value === undefined || value === "") ? "—" : value;
         box.append(label, content); grid.append(box);
       });
       body.append(grid);
@@ -231,14 +240,14 @@
     }
 
     // Visual Ratio Strip
-    document.getElementById("brief-ratio-label").textContent = `${bs.scaling_ratio_pct}% SCALING ($${bs.scaling_80_daily_usd}) · ${bs.testing_ratio_pct}% TESTING ($${bs.testing_20_daily_usd})`;
+    document.getElementById("brief-ratio-label").textContent = `${bs.scaling_ratio_pct}% 放量池 ($${bs.scaling_80_daily_usd}) · ${bs.testing_ratio_pct}% 测新池 ($${bs.testing_20_daily_usd})`;
     document.getElementById("brief-ratio-strip").innerHTML = `
       <div class="ratio-seg" style="width:${bs.scaling_ratio_pct}%;background:var(--ink);"></div>
       <div class="ratio-seg" style="width:${bs.testing_ratio_pct}%;background:var(--action);"></div>
     `;
     document.getElementById("brief-ratio-legend").innerHTML = `
-      <span><strong>● Scaling 放量池 (${bs.scaling_ratio_pct}%)</strong>：日预算 $${bs.scaling_80_daily_usd}，5 天安全放量上限 $${bs.safe_5d_scaling_plus20_usd} (+${bs.safe_5d_scale_step_pct}%)</span>
-      <span><strong style="color:var(--action)">● Testing 测新池 (${bs.testing_ratio_pct}%)</strong>：日预算 $${bs.testing_20_daily_usd}，最大并发 ${sm.max_testing_slots} 条（当前空余 ${sm.open_slots_available} 槽）</span>
+      <span><strong>● 放量主力池 (${bs.scaling_ratio_pct}%)</strong>：日预算 $${bs.scaling_80_daily_usd}，5 天安全放量上限 $${bs.safe_5d_scaling_plus20_usd} (+${bs.safe_5d_scale_step_pct}%)</span>
+      <span><strong style="color:var(--action)">● 测新赛马池 (${bs.testing_ratio_pct}%)</strong>：日预算 $${bs.testing_20_daily_usd}，最大并发 ${sm.max_testing_slots} 条（当前空余 ${sm.open_slots_available} 槽）</span>
     `;
 
     // Today's Top 3 Decisions
@@ -247,34 +256,35 @@
     const topCompetitor = topWs ? ((topWs.dominant_competitors || ["Eufy"])[0]) : "Eufy";
     const d1Cls = topTicket && topTicket.priority.includes("P0") ? "err" : "ok";
     const d2Cls = econ.gate_passed ? "ok" : "err";
+    const hz = s => typeof humanizeText === "function" ? humanizeText(s) : s;
 
     document.getElementById("brief-decisions-grid").innerHTML = `
       <div class="decision-card ${d1Cls}">
         <div>
-          <div class="decision-tag">DECISION 01 · 账户最高优先止损</div>
-          <div class="decision-title" style="margin:6px 0;">${escapeHtml(topTicket ? `${topTicket.ad_id} · ${topTicket.priority}` : "全部广告健康")}</div>
-          <div class="decision-body">${escapeHtml(topTicket ? topTicket.five_part_contract["4_smallest_action"] : "当前无紧急止损工单。")}</div>
+          <div class="decision-tag">止损优先</div>
+          <div class="decision-title" style="margin:6px 0;">${escapeHtml(topTicket ? `${topTicket.ad_id} · ${hz(topTicket.priority)}` : "全部在投广告稳态")}</div>
+          <div class="decision-body">${escapeHtml(topTicket ? hz(topTicket.five_part_contract["4_smallest_action"]) : "当前无紧急止损工单。")}</div>
         </div>
-        <div><button class="btn-pill outline-blue sm" onclick="switchView('tickets')">进入 G0–G8 工单台 →</button></div>
+        <div><button class="btn-pill outline-blue sm" onclick="switchView('tickets')">直达工单</button></div>
       </div>
 
       <div class="decision-card ${d2Cls}">
         <div>
-          <div class="decision-tag">DECISION 02 · 货盘毛利与槽位排期</div>
+          <div class="decision-tag">货盘排期</div>
           <div class="decision-title" style="margin:6px 0;">${econ.gate_passed ? `${econ.sku.sku_code} 放行 · 余 ${sm.open_slots_available} 测试槽位` : `${econ.sku.sku_code} 触发风控拦截`}</div>
-          <div class="decision-body">${escapeHtml(econ.prescribed_pivot)}</div>
+          <div class="decision-body">${escapeHtml(hz(econ.prescribed_pivot))}</div>
         </div>
-        <div><button class="btn-pill outline-blue sm" onclick="switchView('planner')">查看 80/20 赛马排期 →</button></div>
+        <div><button class="btn-pill outline-blue sm" onclick="switchView('planner')">核对排期</button></div>
       </div>
 
       <div class="decision-card">
         <div>
-          <div class="decision-tag">DECISION 03 · 竞品第一心智空白</div>
-          <div class="decision-title" style="margin:6px 0;">${escapeHtml(topWs ? `${topWs.pain_point_cluster} × ${topWs.maternal_persona}` : "点击扫描全品类")}</div>
-          <div class="decision-body">${escapeHtml(topWs ? topWs.strategic_angle : "进入品类情报启动 144 Ads 实时矩阵分析。")}</div>
+          <div class="decision-tag">竞品截流</div>
+          <div class="decision-title" style="margin:6px 0;">${escapeHtml(topWs ? `${hz(topWs.pain_point_cluster)} × ${hz(topWs.maternal_persona)}` : "启动品类矩阵拆解")}</div>
+          <div class="decision-body">${escapeHtml(topWs ? hz(topWs.strategic_angle) : "进入品类情报启动多品类竞品样本拆解。")}</div>
         </div>
         <div style="display:flex;gap:8px;">
-          <button class="btn-pill primary sm" onclick="switchView('category')">查看实时矩阵</button>
+          <button class="btn-pill primary sm" onclick="switchView('category')">拆解竞品</button>
           ${topWs ? `<button class="btn-pill sm" onclick="openBrief('${jsStr(topCompetitor)}','${jsStr(topWs.pain_point_cluster)}')">生成脚本</button>` : ""}
         </div>
       </div>
@@ -313,7 +323,7 @@
         <div class="funnel-strip">
           <div class="f-cell ${measuredClass(fn.hook_3s_pct, p.g5_hook_3s_min_pct)}"><div class="f-lbl">3s Hook</div><div class="f-val">${pctOrUnmeasured(fn.hook_3s_pct)}</div></div>
           <div class="f-cell ${measuredClass(fn.link_ctr_pct, p.g5_link_ctr_min_pct)}"><div class="f-lbl">Link CTR</div><div class="f-val">${pctOrUnmeasured(fn.link_ctr_pct)}</div></div>
-          <div class="f-cell ${measuredClass(fn.freq, p.g5_fatigue_frequency_max, true)}"><div class="f-lbl">Frequency</div><div class="f-val">${Number(fn.freq) === 0 ? '未测' : fn.freq}</div></div>
+          <div class="f-cell ${measuredClass(fn.freq, p.g5_fatigue_frequency_max, true)}"><div class="f-lbl">频次</div><div class="f-val">${Number(fn.freq) === 0 ? '—' : fn.freq}</div></div>
           <div class="f-cell ${measuredClass(fn.lpv_pct, p.g6_lpv_rate_min_pct)}"><div class="f-lbl">LPV 到达</div><div class="f-val">${pctOrUnmeasured(fn.lpv_pct)}</div></div>
           <div class="f-cell ${measuredClass(fn.atc_pct, p.g6_atc_rate_min_pct)}"><div class="f-lbl">ATC 加购</div><div class="f-val">${pctOrUnmeasured(fn.atc_pct)}</div></div>
           <div class="f-cell ${measuredClass(fn.ic_atc_pct, p.g6_ic_to_atc_min_pct)}"><div class="f-lbl">IC / ATC</div><div class="f-val">${pctOrUnmeasured(fn.ic_atc_pct)}</div></div>
@@ -344,7 +354,7 @@
           </div>
           <div class="action-box ${pCls === 'err' ? 'err' : ''}">
             <div class="kpi-label" style="margin-bottom:5px;color:${pCls === 'err' ? 'var(--err-ink)' : 'var(--action)'};">④ 单变量最小执行动作</div>
-            <div style="font-size:14px;font-weight:700;margin-bottom:8px;">${escapeHtml(fp["4_smallest_action"])}</div>
+            <div style="font-size:14px;font-weight:700;margin-bottom:8px;">${escapeHtml(typeof humanizeText === "function" ? humanizeText(fp["4_smallest_action"]) : fp["4_smallest_action"])}</div>
             <div style="font-size:12.5px;color:var(--ink-secondary);"><strong>⑤ 影响预估与 72h 回滚线：</strong>${escapeHtml(fp["5_impact_and_review"])}</div>
             ${currentUserRole !== "guest" ? `<div style="margin-top:10px;"><button class="btn-pill outline-blue sm" data-requires-write="operator" onclick="markTicketExecuted('${jsStr(t.ad_id)}')">标记已执行（写入21列留痕）</button></div>` : ""}
           </div>
@@ -389,8 +399,8 @@
       return `<div class="decision-card" style="padding:14px 16px;">
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-            <strong>${escapeHtml(it.pain_point_cluster)} × ${escapeHtml(it.maternal_persona)}</strong>
-            <span class="pill blue">Opp ${it.opportunity_score} · 本品 ${it.momcozy_share_pct}%</span>
+            <strong>${escapeHtml(typeof humanizeText === "function" ? humanizeText(it.pain_point_cluster) : it.pain_point_cluster)} × ${escapeHtml(typeof humanizeText === "function" ? humanizeText(it.maternal_persona) : it.maternal_persona)}</strong>
+            <span class="pill blue">机会分 ${it.opportunity_score} · 本品 ${it.momcozy_share_pct}%</span>
           </div>
           <div style="font-size:13px;color:var(--ink-secondary);">${escapeHtml(it.strategic_angle)}</div>
         </div>
@@ -420,7 +430,7 @@
     for (const k of ["pain_point_cluster", "hook_archetype", "trust_insurance_lever"]) {
       html += `<div style="margin-bottom:14px;"><div class="tile-hd-mono" style="margin-bottom:7px;">${names[k]}</div>`;
       for (const r of (data.distributions[k] || []).slice(0, 3)) {
-        html += `<div class="bar-row"><div class="bar-head"><span>${escapeHtml(r.label)} (${r.count})</span><strong class="mono">${r.pct}%</strong></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, r.pct)}%"></div></div></div>`;
+        html += `<div class="bar-row"><div class="bar-head"><span>${escapeHtml(typeof humanizeText === "function" ? humanizeText(r.label) : r.label)} (${r.count})</span><strong class="mono">${r.pct}%</strong></div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, r.pct)}%"></div></div></div>`;
       }
       html += `</div>`;
     }
@@ -438,7 +448,7 @@
     callout.className = `decision-card ${econ.gate_passed ? 'ok' : 'err'}`;
     callout.innerHTML = `
       <div>
-        <div class="decision-tag">${econ.gate_passed ? 'GATE PASSED · 货盘毛利与库存双闸放行' : 'GATE LOCKED · 货盘风控强制拦截'}</div>
+        <div class="decision-tag">${econ.gate_passed ? '货盘毛利与库存双闸放行' : '货盘风控强制拦截'}</div>
         <div class="decision-title" style="margin:4px 0;">${escapeHtml(econ.sku.display_name)} · ${escapeHtml(econ.channel_label)}</div>
         <div class="decision-body">${econ.block_reasons.length ? escapeHtml(econ.block_reasons.join(" | ")) + " → " : ""}<strong>${escapeHtml(econ.prescribed_pivot)}</strong></div>
       </div>
@@ -457,8 +467,8 @@
       : latestSlotPlan.recommended_slot_queue.map(q => `
         <div class="decision-card" style="padding:14px 18px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <strong>槽位 #${q.slot_index} · ${escapeHtml(q.pain_point_cluster)} × ${escapeHtml(q.maternal_persona)}</strong>
-            <span class="pill blue">Opp ${q.opportunity_score}</span>
+            <strong>槽位 #${q.slot_index} · ${escapeHtml(typeof humanizeText === "function" ? humanizeText(q.pain_point_cluster) : q.pain_point_cluster)} × ${escapeHtml(typeof humanizeText === "function" ? humanizeText(q.maternal_persona) : q.maternal_persona)}</strong>
+            <span class="pill blue">机会分 ${q.opportunity_score}</span>
           </div>
           <div style="font-size:13px;color:var(--ink-secondary);">迎战产线：<strong>${escapeHtml(q.assigned_sku)}</strong> ｜ 优惠护栏：${escapeHtml(q.offer_guardrail)}</div>
           <div class="mono" style="font-size:12px;color:var(--ink-muted);">${escapeHtml(q.day7_kill_rule)}</div>
@@ -553,8 +563,8 @@
     for (const [, g] of groups.entries()) {
       html += `<div style="margin-bottom:26px;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;">
-          <h3 style="font-size:17px;font-weight:700;letter-spacing:-0.02em;">${escapeHtml(g.title)}</h3>
-          <span class="tile-hd-mono">${g.items.length} TOKENS</span>
+          <h3 style="font-size:15px;font-weight:600;">${escapeHtml(g.title)}</h3>
+          <span class="tile-hd-mono">共 ${g.items.length} 项</span>
         </div>
         <div class="grid-2" style="margin-bottom:0;">
           ${g.items.map(it => {
@@ -576,8 +586,8 @@
               <div style="font-size:13px;color:var(--ink-secondary);"><span class="pill blue" style="margin-right:6px;">口径</span>${escapeHtml(it.caliber)}</div>
               <div class="spec-formula">${escapeHtml(it.formula)}</div>
               <div class="spec-file-bar">
-                <span><span class="file-tag">SOURCE</span>${escapeHtml(it.source)}</span>
-                <span>RANGE [${it.min}, ${it.max}]</span>
+                <span><span class="file-tag">来源</span>${escapeHtml(it.source)}</span>
+                <span>范围 [${it.min}, ${it.max}]</span>
               </div>
             </div>`;
           }).join("")}

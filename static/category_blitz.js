@@ -3,7 +3,7 @@
   "use strict";
   const AWARENESS = [["UNAWARE", "潜伏破冰"], ["PROBLEM_AWARE", "痛点唤醒"], ["SOLUTION_AWARE", "方案择优"], ["PRODUCT_AWARE", "产品核验"], ["MOST_AWARE", "临门促单"]];
   const LABELS = Object.fromEntries(AWARENESS);
-  Object.assign(LABELS, { breast_pump: "吸奶器", nursing_bra: "哺乳内衣", nursing_appliance: "洗消温奶", US: "美国", UK: "英国", DE: "德国", FR: "法国", P0: "核心竞品", P1: "重点竞品", P2: "观察竞品", synthetic_corpus: "合成语料", turbo_corpus: "语料演练" });
+  Object.assign(LABELS, { breast_pump: "吸奶器", nursing_bra: "哺乳内衣", nursing_appliance: "洗消温奶", baby_monitor: "婴儿监视器", custom_category: "拓展品类", US: "美国", UK: "英国", DE: "德国", FR: "法国", P0: "核心竞品", P1: "重点竞品", P2: "观察竞品", synthetic_corpus: "内置全量演练语料", turbo_corpus: "内置全量演练语料" });
   Object.assign(LABELS, { NA: "北美", EU: "欧洲", blocked: "已阻断", manual_review: "等待人工审核", NOT_RUN: "未执行合规审计", duration_sec: "时长（秒）" });
   Object.assign(LABELS, { UNKNOWN: "未核实", unknown: "未核实", live_tri_key: "三键实时采集", live_provider: "实时来源证据", brand_page: "品牌网页", editorial_page: "第三方网页", paid_search_ad: "付费搜索广告", creative_center_ad: "创意中心广告", review_video: "公开评测视频", verified_active: "已核验在投", gemini_json: "Gemini 证据分类", rules_no_key: "Gemini 未启用 · 分类未知", rules_provider_error: "Gemini 失败 · 分类未知", mixed: "分类部分降级", complete: "完成", partial: "部分完成", empty: "无结果", missing_key: "缺少密钥", budget_blocked: "预算阻断", failed: "失败", not_fetched: "未抓取", ok: "成功", collection: "采集中", LLM_KEY_MISSING: "缺少模型密钥", INVALID_MODEL_RESPONSE: "模型回执不合规", aligned: "证据一致", offer_missing: "促销断层", claim_missing: "主张断层" });
   Object.assign(LABELS, { cache_hit: "缓存命中", BUDGET_BLOCKED: "预算阻断", LLM_PROVIDER_ERROR: "模型供应商失败", INVALID_GEMINI_MODEL: "Gemini 模型配置无效", TOKEN_USAGE_UNCONFIRMED: "Token 用量未核实", COLLECTION_STOPPED_TO_PRESERVE_MODEL_BUDGET: "已停止扩采以保留模型预算", LLM_KEY_UNAVAILABLE: "模型密钥不可用", INVALID_PROXY_CONFIG: "模型代理配置无效", INVALID_MODEL_PRICING: "模型价格配置无效" });
@@ -92,7 +92,8 @@
     mount.replaceChildren(card); $("blitz-mode").addEventListener("change", () => { reset(); modeUI(); }); modeUI(); return true;
   }
   async function loadRegistry(generation = state.generation) {
-    const response = await fetch("/api/v5/category-blitz/registry");
+    const cat = typeof window !== "undefined" && window.activeCategoryId && window.activeCategoryId !== "ALL" ? window.activeCategoryId : "";
+    const response = await fetch(cat ? `/api/v5/category-blitz/registry?category_id=${encodeURIComponent(cat)}` : "/api/v5/category-blitz/registry");
     if (!response.ok) throw new Error(`品牌目录请求失败（HTTP ${response.status}）`);
     const data = await response.json();
     if (data.data_source_mode !== "synthetic_corpus" || !Array.isArray(data.supported_modes) || !data.supported_modes.includes("turbo_corpus") || !Array.isArray(data.brands) || !data.brands.length) throw new Error("品牌目录格式异常，请刷新重试");
@@ -270,6 +271,7 @@
       const budget = Number($("blitz-budget").value), brands = Number($("blitz-brand-count").value);
       if (live && (!(budget > 0 && budget <= 5) || !Number.isInteger(brands) || brands < 1 || brands > 32)) throw new Error("实时预算须大于 0 且不超过 5 USD，品牌数须为 1–32 的整数");
       const params = new URLSearchParams({ mode: "turbo_corpus", max_ads: "640", brand_count: "32", ads_per_brand: "20", zone: $("blitz-zone").value, locale: $("blitz-market").value, workspace });
+      if (typeof window !== "undefined" && window.activeCategoryId && window.activeCategoryId !== "ALL") params.set("category_id", window.activeCategoryId);
       const es = live ? liveStream({ mode: "live_tri_key", brand_count: brands, max_ads: 60, max_cost_usd: budget, zone: $("blitz-zone").value, locale: $("blitz-market").value, classifier: "auto" }, workspace) : new EventSource(`/api/v5/category-blitz/stream?${params}`);
       state.es = es; state.startedAt = performance.now(); let initialized = false;
       state.clock = setInterval(telemetry, 250); setStatus("接收样本中 · 0 条"); renderAll();
@@ -335,6 +337,7 @@
     if (!buildShell()) return;
     state.workspace = slot(); renderAll(); const generation = state.generation;
     document.addEventListener("workspace-slot-change", () => { state.readiness = null; state.readinessError = ""; reset(); closeDrawer(); loadReadiness(); });
+    document.addEventListener("adg:category-changed", async () => { state.brands = []; reset(); try { await loadRegistry(); renderHeatmap(); } catch (_) { /* ignore */ } });
     document.addEventListener("drawer-close", () => state.counter?.abort());
     loadReadiness();
     try { await loadRegistry(); if (generation === state.generation) renderHeatmap(); }

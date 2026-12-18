@@ -10,10 +10,10 @@ function renderDataHubSkeleton() {
     <div class="tile-card" id="dh-vault-card">
       <div class="tile-hd">
         <div>
-          <span class="tile-hd-title">第三方供应商 API Key 加密保险箱</span>
+          <span class="tile-hd-title">第三方供应商密钥加密保险箱</span>
           <span class="pill ok" id="dh-vault-count" style="margin-left:8px;">0/9 已就绪</span>
         </div>
-        <span class="tile-hd-mono">WRITE-ONLY · ZERO-ECHO · HOT RELOAD</span>
+        <span class="tile-hd-mono">单向只写 · 零明文回显 · 即时生效</span>
       </div>
       <div class="vault-note" style="margin-bottom:12px;">密钥经 SESSION_SECRET 派生密钥加密后落盘；保存后全站毫秒级热生效。Admin 仅见末 4 位掩码，Operator/Guest 只见状态灯，接口永不回传明文。</div>
       <div class="vault-grid" id="dh-vault-grid"><div class="vault-note">正在读取供应商就绪状态…</div></div>
@@ -23,13 +23,13 @@ function renderDataHubSkeleton() {
       <div class="tile-hd">
         <div>
           <span class="tile-hd-title">全局防烧钱熔断策略</span>
-          <span class="pill blue" id="dh-policy-lock-pill" style="margin-left:8px;">maxCost 未锁定</span>
+          <span class="pill blue" id="dh-policy-lock-pill" style="margin-left:8px;">零成本锁未开启</span>
         </div>
-        <span class="tile-hd-mono">BLOCKED &gt; SILENT-CHARGE · 绝不静默扣费</span>
+        <span class="tile-hd-mono">宁可阻断也不静默扣费</span>
       </div>
       <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;">
         <label style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer;">
-          <input type="checkbox" id="dh-maxcost-zero-lock" /> 🔒 纯白嫖锁 (maxCost = $0.00)
+          <input type="checkbox" id="dh-maxcost-zero-lock" /> 零成本保护锁 ($0.00)
         </label>
         <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer;">
           <input type="checkbox" id="dh-allow-monid-wallet" /> 允许调用 Monid 充值余额 (0-Markup 付费池)
@@ -73,13 +73,14 @@ function renderDataHubSkeleton() {
 renderDataHubSkeleton();
 
 function switchSub05(tab, btn) {
-  ["params", "datahub"].forEach(name => {
+  ["params", "datahub", "catstrategy"].forEach(name => {
     const el = document.getElementById(`sub05-panel-${name}`);
     if (el) el.style.display = name === tab ? "" : "none";
   });
   document.querySelectorAll("#sub-05-seg .seg-item").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
   if (tab === "datahub") refreshDataHubConsole();
+  if (tab === "catstrategy" && typeof window.refreshCategoryStrategyConsole === "function") window.refreshCategoryStrategyConsole();
 }
 
 function setDataHubMarket(market) {
@@ -204,7 +205,7 @@ function renderDataHubPolicy(policy, role) {
   if (purgeBtn) purgeBtn.style.display = role === "guest" ? "none" : "";
   const pill = document.getElementById("dh-policy-lock-pill");
   if (pill) {
-    pill.textContent = policy.max_cost_zero_lock ? "🔒 maxCost = $0.00 已锁定" : "maxCost 未锁定";
+    pill.textContent = policy.max_cost_zero_lock ? "零成本锁已开启 ($0.00)" : "零成本锁未开启";
     pill.className = policy.max_cost_zero_lock ? "pill ok" : "pill blue";
   }
 }

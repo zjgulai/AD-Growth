@@ -7,8 +7,8 @@ JS = (ROOT / "static" / "warroom.js").read_text(encoding="utf-8")
 
 
 def test_v38_gallery_ui_remains_split_and_under_file_budget():
-    assert '<link rel="stylesheet" href="/static/warroom.css?v=5.0.1"' in HTML
-    assert '<script src="/static/warroom.js?v=5.0.1"></script>' in HTML
+    assert '<link rel="stylesheet" href="/static/warroom.css?v=6.0.0a1"' in HTML
+    assert '<script src="/static/warroom.js?v=6.0.0a1"></script>' in HTML
     assert "<style>" not in HTML
     assert len(HTML.splitlines()) < 1000
     assert len(CSS.splitlines()) < 1000
@@ -17,14 +17,14 @@ def test_v38_gallery_ui_remains_split_and_under_file_budget():
 
 def test_v38_apple_gallery_lapis_design_tokens_and_no_neon_gradients():
     for token in [
-        "--canvas: #F5F5F7",
+        "--canvas: #F6F7F9",
         "--surface: #FFFFFF",
-        "--ink: #1D1D1F",
-        "--action: #0066CC",
-        "--lapis-600: #586B9F",
-        "--focus-ring: #586B9F",
+        "--ink: #14161A",
+        "--action: #005CE6",
+        "--lapis-600: #4C639E",
+        "--focus-ring: #4C639E",
         '[data-theme="dark"]',
-        "--action: #2997FF",
+        "--action: #3B82F6",
     ]:
         assert token in CSS
     assert "linear-gradient" not in CSS

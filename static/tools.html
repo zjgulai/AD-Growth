@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>数据工具库 · Momcozy AD-Growth Data & MCP Registry</title>
-<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/warroom.css?v=5.0.1" />
+<meta name="color-scheme" content="light dark" />
+<title>数据工具库 · Momcozy AD-Growth v6.0.0-alpha1</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0a1" />
+  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0a1" />
 <style>
   html, body { margin: 0; padding: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
   .tools-topbar { position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
@@ -72,17 +73,16 @@
 </header>
 
 <main class="tools-wrap">
-  <section class="tools-hero">
-    <div class="field-eyebrow"><span>2026-07 实测定价 · MONID GATEWAY × 直连双轨</span><span>DATA HUB</span></div>
-    <h1>跨境数据采集工具选型中心。</h1>
-    <p>7 大场景 × 24+ 连接器,全部标注实测单价、共享池配额与防烧钱陷阱。Discover / Inspect 永远 $0;执行受 maxCost 硬锁与双重熔断保护,绝不静默扣费。</p>
+  <section class="tools-hero" style="padding:12px 0 18px;">
+    <h1 style="font-size:1.25rem;font-weight:600;margin:0 0 6px;">跨境数据采集工具选型中心</h1>
+    <p>7 大场景 × 24+ 连接器，全部标注实测单价、共享池配额与防烧钱规则。询价永远零扣费，执行受单次与单日双重预算保护。</p>
   </section>
 
 
   <section class="tile-card" id="tools-vault-card">
     <div class="tile-hd">
       <div><span class="tile-hd-title">九键供应商密钥保险箱</span><span class="pill ok" id="tools-vault-count" style="margin-left:8px;">0/9 已就绪</span></div>
-      <span class="tile-hd-mono">WRITE-ONLY · ZERO-ECHO · EXA / MONID / TIKHUB</span>
+      <span class="tile-hd-mono">单向只写 · 零明文回显 · 三源就绪</span>
     </div>
     <div class="empty-note">web_vault &gt; env；Admin 仅见末 4 位掩码，Operator/Guest 零掩码；Exa 默认仅本地格式校验（0 HTTP/0 费用）。</div>
     <div id="tools-vault-grid" class="vault-grid"><div class="empty-note">正在读取供应商就绪状态…</div></div>
@@ -98,7 +98,7 @@
       <div class="mcp-field"><label>岗位预设</label><select id="mcp-preset" onchange="setMcpHubField('preset',this.value)"></select></div>
       <div class="mcp-field"><label>传输方式</label><select id="mcp-transport" onchange="setMcpHubField('transport',this.value)"></select></div>
     </div>
-    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 60 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
+    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 62 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
     <div class="empty-note" id="mcp-domain-note" style="margin-bottom:10px;"></div>
     <div class="mcp-config-box" id="mcp-config-output">加载配置模板中…</div>
     <div class="vault-actions" style="margin-top:10px;">
@@ -169,7 +169,7 @@
   </div>
 </div>
 
-<script src="/static/tools.js?v=5.0.1"></script>
-<script src="/static/mcp_hub.js?v=5.0.1"></script>
+<script src="/static/tools.js?v=6.0.0a1"></script>
+<script src="/static/mcp_hub.js?v=6.0.0a1"></script>
 </body>
 </html>

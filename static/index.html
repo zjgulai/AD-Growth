@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Momcozy AD-Growth v5.0.1 · Live Autopilot 增长工作台</title>
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=5.0.1" />
-  <link rel="stylesheet" href="/static/warroom.css?v=5.0.1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Momcozy AD-Growth v6.0.0-alpha1 · 增长经营工作台</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0a1" />
+  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0a1" />
 </head>
 <body>
 <header class="top-nav">
@@ -14,7 +15,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v5.0.1 Autopilot</div>
+        <div class="brand-ver">v6.0.0-alpha1</div>
       </div>
     </div>
     <div class="segmented slot-switch" id="workspace-slot-seg" aria-label="工作区槽位" title="三槽物理隔离：NA 北美 / EU 欧洲 / 沙盒演练">
@@ -65,14 +66,12 @@
   <section id="view-brief" class="view-section active">
     <div class="field-header">
       <div>
-        <div class="field-eyebrow">
-          <span>AD-GROWTH / FIELD NOTES</span>
-          <span>01 / 05</span>
+        <div class="field-title-row">
+          <h1 class="field-title">今日经营决策</h1>
           <span class="pill ok" id="brief-l0-pill">L0 G2 追踪正常</span>
           <button type="button" class="pill err rollback-alert-pill" id="rollback-alert-pill" style="display:none" onclick="openActionLogTab()">需回滚 0 条</button>
         </div>
-        <h1 class="field-title">今日增长决策总览。</h1>
-        <p class="field-sub">去噪聚焦母婴投放最关键的四个经营数字与三条最高优先级动作。全口径与执行口径一键隔离对账。</p>
+        <p class="field-sub">聚焦母婴投放四项核心经营指标与今日三项最高优先动作，全口径与执行口径一键隔离对账。</p>
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <div class="segmented" title="C1-C23 双口径隔离">
@@ -91,17 +90,17 @@
       <button class="seg-item" onclick="switchSub01('causal', this)">geo-DiD 增量</button>
     </div>
     <div id="sub-01-overview">
-    <div class="grid-4" id="brief-kpi-grid"></div>
+    <div class="kpi-ledger grid-4" id="brief-kpi-grid"></div>
     <div class="tile-card">
       <div class="tile-hd" style="margin-bottom:14px;">
         <span class="tile-hd-title">预算结构与货盘安全比例尺</span>
-        <span class="tile-hd-mono" id="brief-ratio-label">80% SCALING · 20% TESTING</span>
+        <span class="tile-hd-mono" id="brief-ratio-label">80% 放量池 · 20% 测新池</span>
       </div>
       <div class="ratio-strip" id="brief-ratio-strip"></div>
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:13px;color:var(--ink-secondary);" id="brief-ratio-legend"></div>
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:26px 0 14px;">
-      <span class="tile-hd-mono">TODAY'S TOP 3 DECISIONS · 业务立即执行清单</span>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:20px 0 12px;">
+      <h2 class="tile-hd-title">今日必办 (3)</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-pill sm" onclick="proposeKBCard('Eufy')">沉淀 9 字段卡至 AD-Agent</button>
         <button class="btn-pill sm" onclick="triggerWebhookAlert()">预览飞书/钉钉战报</button>
@@ -139,9 +138,8 @@
   <section id="view-tickets" class="view-section">
     <div class="field-header">
       <div>
-        <div class="field-eyebrow"><span>DIAGNOSTICS &amp; L0 RECONCILIATION</span><span>02 / 05</span></div>
-        <h1 class="field-title">诊断与三方对账。</h1>
-        <p class="field-sub">先过 L0 Shopify / Amazon 真实订单差异率（超过配置红线自动 P0-HALT 熔断），再按 G0–G8 漏斗树生成五段式单变量工单。</p>
+        <h1 class="field-title">诊断与三方对账</h1>
+        <p class="field-sub">先过 L0 Shopify / Amazon 真实订单差异率（超过配置红线自动熔断），再按 G0–G8 漏斗树生成五段式单变量工单。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-pill sm" id="btn-p0-sim" onclick="toggleP0Simulation()">演练 L0 熔断</button>
@@ -332,7 +330,7 @@
         <button class="seg-item" onclick="filterTickets('P1', this)">P1 漏斗优化与毕业</button>
         <button class="seg-item" onclick="filterTickets('LOCKED', this)">学习期/冷却期锁定</button>
       </div>
-      <span class="tile-hd-mono">铁律: ONE-VARIABLE 单变量 · 4H / 24H / 72H 回滚门禁</span>
+      <span class="tile-hd-mono">单变量归因 · 4h / 24h / 72h 回滚门禁</span>
     </div>
     <div id="tickets-cards-container"></div>
     </div>
@@ -340,9 +338,8 @@
   <section id="view-category" class="view-section">
     <div class="field-header">
       <div>
-        <div class="field-eyebrow"><span>WHOLE-CATEGORY INTELLIGENCE</span><span>03 / 05</span></div>
-        <h1 class="field-title">Steal the Whole Category.</h1>
-        <p class="field-sub">32 品牌语料演练与按钮触发的实时证据采集。网页、广告、公开视频分开标识；缺少 Gemini 配置时保留原始来源，不伪造分类。</p>
+        <h1 class="field-title">全品类竞品拆解</h1>
+        <p class="field-sub">多品类语料演练与手动触发的实时证据采集；网页、广告、公开视频分开标识，缺少模型密钥时保留原始来源不伪造分类。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-pill outline-blue" id="blitz-reset" onclick="resetCategoryBlitz()">重置沙盘</button>
@@ -360,7 +357,7 @@
         <button class="seg-item" onclick="switchSub03('radar', this)">Entry-C 雷达</button>
         <button class="seg-item" onclick="switchSub03('voc', this)">差评 VoC 直通车</button>
       </div>
-      <span class="tile-hd-mono">TRUSTBRIEF FACTS · INDEPENDENT VETO · HUMAN FINAL REVIEW</span>
+      <span class="tile-hd-mono">事实库核验 · 独立合规否决闸 · 人工终审</span>
     </div>
     <div id="sub-03-matrix">
     <div id="category-blitz-mount"></div>
@@ -382,7 +379,7 @@
       <div class="tile-card" style="margin-bottom:0;">
         <div class="tile-hd">
           <span class="tile-hd-title">空白心智截胡机会矩阵</span>
-          <span class="tile-hd-mono">COMP WEIGHT × (1 - MOMCOZY SHARE)</span>
+          <span class="tile-hd-mono">竞品常青权重 × 本品份额缺口</span>
         </div>
         <div id="intel-ws-box" style="display:flex;flex-direction:column;gap:12px;"></div>
       </div>
@@ -413,7 +410,7 @@
         <div class="tile-hd">
           <div>
             <span class="tile-hd-title">NA/EU 双轨内容工厂：TrustBrief 事实底座 → Hook → 广告 → Listing</span>
-            <span class="pill blue" style="margin-left:8px;">DETERMINISTIC · NO INVENTED PARAMS</span>
+            <span class="pill blue" style="margin-left:8px;">事实底座锁定 · 零虚构参数</span>
           </div>
           <span class="tile-hd-mono">英文 Hook ≤12 词 · 利益点 ≤2 · 机器初筛仅供参考</span>
         </div>
@@ -471,7 +468,7 @@
         <div class="tile-hd">
           <div>
             <span class="tile-hd-title">四道 P0 合规否决闸审计器</span>
-            <span class="pill err" style="margin-left:8px;">VETO CANNOT BE OFFSET</span>
+            <span class="pill err" style="margin-left:8px;">红线一票否决</span>
           </div>
           <span class="tile-hd-mono">G1 事实 · G2 基调 · G3 披露 · G4 医疗/婴儿</span>
         </div>
@@ -546,9 +543,9 @@
         <div class="tile-hd">
           <div>
             <span class="tile-hd-title">Entry-C 微美分两级雷达 &amp; 一拍三剪拓扑</span>
-            <span class="pill blue" id="radar-provider-pill" style="margin-left:8px;">DETERMINISTIC REPLAY</span>
+            <span class="pill blue" id="radar-provider-pill" style="margin-left:8px;">确定性回放</span>
           </div>
-          <span class="tile-hd-mono">STAGE 1 METADATA → EVERGREEN ONLY DEEP DIVE</span>
+          <span class="tile-hd-mono">一级元数据初筛 → 常青样本深拆</span>
         </div>
         <div class="radar-controls">
           <label><span class="radar-control-label">竞品域名 / 品牌</span><input id="radar-target-input" value="eufy.com" /></label>
@@ -560,7 +557,7 @@
           <button class="btn-pill primary" onclick="runEntryCScanUI()">执行两级漏斗扫描</button>
           <button class="btn-pill" onclick="refreshRadarSummary()">刷新最近雷达</button>
           <label class="check-pill radar-write-control"><input type="checkbox" id="radar-persist" /> 持久化常青赢家</label>
-          <span class="pill ok" id="radar-scan-status">READY · ZERO EXTERNAL COST</span>
+          <span class="pill ok" id="radar-scan-status">就绪 · 零外部扣费</span>
         </div>
         <div class="radar-kpi-grid" id="radar-cost-grid"></div>
         <div class="tile-hd" style="margin-top:18px;">
@@ -580,9 +577,9 @@
           <div>
             <span class="tile-hd-title">竞品 1–2 星差评 VoC 直通车</span>
             <span class="pill blue" id="voc-source-pill" style="margin-left:8px;">内置样本基线</span>
-            <span class="pill ok" style="margin-left:8px;">PII REDACTED · TRADEMARK SAFE</span>
+            <span class="pill ok" style="margin-left:8px;">隐私已脱敏 · 商标合规</span>
           </div>
-          <span class="tile-hd-mono">INVENTORY LOCK → 3-CUT PACK → AMAZON 6–8S → P0 GATES</span>
+          <span class="tile-hd-mono">库存门禁 → 一拍三剪 → Amazon 短片 → 合规初筛</span>
         </div>
         <div class="radar-action-row" id="voc-write-controls">
           <label class="file-pill outline-blue voc-write-control">上传差评 CSV<input id="voc-file-input" type="file" accept=".csv" style="display:none" onchange="uploadVocCsvInput(event)" /></label>
@@ -601,9 +598,8 @@
   <section id="view-planner" class="view-section">
     <div class="field-header">
       <div>
-        <div class="field-eyebrow"><span>SKU ECONOMICS &amp; 80/20 SLOT PLANNER</span><span>04 / 05</span></div>
-        <h1 class="field-title">货盘风控与赛马排期。</h1>
-        <p class="field-sub">毛利红线与 90% 安全库存前置拦截，按 TCPL 锚点严控 Testing 并发槽位上限，防止预算碎片化。</p>
+        <h1 class="field-title">货盘风控与赛马排期</h1>
+        <p class="field-sub">毛利红线与 90% 安全库存前置拦截，按 TCPL 锚点严控测新池并发槽位上限，防止预算碎片化。</p>
       </div>
       <button class="btn-pill outline-blue" onclick="switchView('config')">调整货盘参数与公式</button>
     </div>
@@ -750,9 +746,8 @@
   <section id="view-config" class="view-section">
     <div class="field-header">
       <div>
-        <div class="field-eyebrow"><span>DESIGN.MD SPEC · SINGLE SOURCE OF TRUTH</span><span>05 / 05</span></div>
-        <h1 class="field-title">参数、预设与公式口径。</h1>
-        <p class="field-sub">所有输入框默认值即为当前引擎正在运行的实时参数，保存后毫秒级同步至 Web 指挥舱与 60 个 MCP 工具；分段区同时承载数据源路由与密钥保险箱。</p>
+        <h1 class="field-title">参数、预设与品类战略</h1>
+        <p class="field-sub">所有输入框默认值即为当前引擎实时参数，保存后同步至 Web 工作台与 62 个 MCP 工具；同时承载数据源路由、多品类战略与白名单档案。</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn-pill" onclick="resetAllConfigDefaults()">全部恢复默认</button>
@@ -762,6 +757,7 @@
     <div class="segmented" id="sub-05-seg" style="margin-bottom:18px;">
       <button class="seg-item active" onclick="switchSub05('params', this)">参数预设与公式口径</button>
       <button class="seg-item" onclick="switchSub05('datahub', this)">数据源路由与密钥保险箱</button>
+      <button class="seg-item" id="sub05-tab-catstrategy" onclick="switchSub05('catstrategy', this)">品类战略与白名单档案</button>
     </div>
     <div id="sub05-panel-params">
     <div class="tile-card">
@@ -799,7 +795,7 @@
     <div class="tile-card" id="cfg-sku-section" style="margin-top:20px;">
       <div class="tile-hd">
         <span class="tile-hd-title">六、Momcozy 6 大主力 SKU 货盘账本</span>
-        <span class="tile-hd-mono">EFFECTIVE_MARGIN = CHANNEL_MARGIN% - DISCOUNT%</span>
+        <span class="tile-hd-mono">实际净毛利 = 渠道基准毛利% - 促销折扣%</span>
       </div>
       <div style="overflow-x:auto;">
         <table>
@@ -821,6 +817,7 @@
     </div>
     </div>
     <div id="sub05-panel-datahub" style="display:none"></div>
+    <div id="sub05-panel-catstrategy" style="display:none"></div>
   </section>
 </main>
 <div class="save-dock" id="save-dock" hidden>
@@ -833,7 +830,7 @@
     <div class="drawer-hd">
       <div>
         <h2 style="font-size:16px;font-weight:700;letter-spacing:-0.02em;" id="drawer-title">详情检视</h2>
-        <div style="font-size:12.5px;color:var(--ink-muted);" id="drawer-sub">Field Note</div>
+        <div style="font-size:12.5px;color:var(--ink-muted);" id="drawer-sub">取证详情</div>
       </div>
       <div style="display:flex;gap:8px;">
         <button class="btn-pill sm" id="drawer-copy-btn" onclick="copyDrawerRaw()">复制内容</button>
@@ -844,17 +841,18 @@
   </div>
 </div>
 <div class="cmdk-overlay" id="cmdk-overlay" onclick="closeCmdK()"><div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="全局命令面板" onclick="event.stopPropagation()"><input id="cmdk-input" class="cmdk-input" aria-label="搜索命令" placeholder="搜索工作区、SKU、参数或动作…"/><div id="cmdk-results"></div></div></div>
-<div class="toast" id="toast">已保存</div>
-<script src="/static/ui_craft.js?v=5.0.1"></script>
-<script src="/static/warroom.js?v=5.0.1"></script>
-<script src="/static/v4.js?v=5.0.1"></script>
-<script src="/static/content_compliance.js?v=5.0.1"></script>
-<script src="/static/omnichannel.js?v=5.0.1"></script>
-<script src="/static/causal_os.js?v=5.0.1"></script>
-<script src="/static/live_radar.js?v=5.0.1"></script>
-<script src="/static/data_hub.js?v=5.0.1"></script>
-<script src="/static/brand_aff_intel.js?v=5.0.1"></script>
-<script src="/static/cmdk.js?v=5.0.1"></script>
-<script src="/static/category_blitz.js?v=5.0.1"></script>
+<div class="toast" id="toast" hidden></div>
+<script src="/static/ui_craft.js?v=6.0.0a1"></script>
+<script src="/static/warroom.js?v=6.0.0a1"></script>
+<script src="/static/v4.js?v=6.0.0a1"></script>
+<script src="/static/content_compliance.js?v=6.0.0a1"></script>
+<script src="/static/omnichannel.js?v=6.0.0a1"></script>
+<script src="/static/causal_os.js?v=6.0.0a1"></script>
+<script src="/static/live_radar.js?v=6.0.0a1"></script>
+<script src="/static/data_hub.js?v=6.0.0a1"></script>
+<script src="/static/brand_aff_intel.js?v=6.0.0a1"></script>
+<script src="/static/cmdk.js?v=6.0.0a1"></script>
+<script src="/static/category_blitz.js?v=6.0.0a1"></script>
+<script src="/static/category_strategy.js?v=6.0.0a1"></script>
 </body>
 </html>

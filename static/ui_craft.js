@@ -15,28 +15,27 @@ L1_OBSERVE_ONLY=L1 仅观察|L1_KEEP_STEADY=L1 保持稳定|L1_FREEZE_ALL_WRITES
 MATCHES=一致|MISMATCH=不一致|HIGH_FDA_RISK=高 FDA 风险|high_fda_medical_risk=医疗高风险|BREAKS_INSURANCE_PATH=医保路径断裂|BREAKS_OFFER=优惠断裂|BREAKS_PAIN_POINT=痛点不匹配|DEAD_LINK=死链|G2_HEALTHY=L0 G2 正常|G2_P0_HALT_TRIGGERED=L0 熔断|G2_WARNING_WATCH=L0 观察|META_OVER_REPORTING=Meta 高报|META_UNDER_REPORTING=Meta 低报
 VERIFIED_OK=验活通过|AUTH_REJECTED_401_403=鉴权被拒 401/403|FORMAT_INVALID_TOO_SHORT=格式过短|FORMAT_INVALID_WHITESPACE=含空白字符|FORMAT_INVALID_REQUIRES_LOGIN_PASSWORD_COLON=需 login:pass 格式|FORMAT_VALID_NETWORK_OFFLINE=格式有效·网络离线|UNCONFIGURED=未配置|ALLOW_FREE=免费额度内放行|QUOTA_EXHAUSTED_WILL_WATERFALL=配额耗尽·将瀑布降级|WARN_PRICE_TRAP=单价陷阱告警|ALLOW_WITHIN_CAP=熔断上限内放行
 BLOCKED_MAX_COST_ZERO_LOCK=触发 maxCost=$0 硬锁|BLOCKED_MAX_COST_ZERO_QUOTA_REACHED=免费池耗尽·阻止付费降级|BLOCKED_BUDGET_CAP=超预算熔断上限|BLOCKED_PER_RUN_CAP=超单次预算上限|BLOCKED_DAILY_WORKSPACE_CAP=超单日工作区上限|BLOCKED_MAX_COST_CAP=超单次 maxCost 上限|BLOCKED_UPSTREAM_CONTRACT_INVALID=上游回执校验失败|BLOCKED_SSRF_GUARD=SSRF 防护拦截|PAID_SERP_SKIPPED_MAX_COST_ZERO=付费 SERP 已按 $0 硬锁跳过|LIVE_PROVIDER_UNAVAILABLE_NO_PAID_SERP_KEY=未配付费 SERP Key|LIVE_PROVIDER_UNAVAILABLE_REPLAY_ONLY=仅离线回放|BLOCKED_MONID_PAID_WALLET_DISABLED=Monid 付费钱包已关闭|FORMAT_VALID_UNVERIFIED=格式有效·未联网验证|LIVE_PROVIDER_UNAVAILABLE_NO_KEYS=未配置实时提供商密钥|BLOCKED_MONID_SERP_UNCONFIGURED=Monid SERP 参数未配置|BLOCKED_MONID_PAID_WALLET_DISABLED=Monid 付费钱包已关闭
-demo_baseline=内置示例基准|explicit_demo_baseline=内置示例基准|sample_builtin=内置样本基线|deterministic_replay=确定性回放|uploaded_csv=实测上传|uploaded_t6_csv=实测 T6 CSV|derived_from_meta_csv=衍生自 Meta 实测|live_provider=实采上游|live_exa_semantic=Exa 实时语义外链|live_monid_paid_serp=Monid 实时 Google 竞价|live_tikhub_youtube=TikHub YouTube 简介实测|live_exa_contents=Exa 落地页提取|blocked_before_provider_call=预算阻断·未调用 Provider|mcp_csv_path=MCP CSV|GREEN_HEALTHY=健康达标|YELLOW_WATCH=黄色观察|RED_CRITICAL=红色警戒|G0_G2_HEALTHY=L0 G2 健康|HEALTHY_HOLD=健康持有|PACE_GREEN_NORMAL=进度正常|PACE_AMBER_UNDERSPEND=进度偏慢·琥珀预警|PACE_RED_OVERSPEND=进度超支·红色预警|ROI_GREEN_TARGET_MET=ROI 达标|ROI_ORANGE_WATCH=ROI 观察|ROI_RED_BLEEDING=ROI 失血|NA_META_SCALE_M5=NA Meta 放量 M5|NA_META_TEST_M9=NA Meta 测新 M9|NA_TT_SHOP_M5=NA TikTok Shop M5|EU_DE_META_AIR1=EU DE Meta Air1|PUBLISH_OK=可发布|PUBLISH_BLOCKED=禁止发布|RC_AMAZON_HARVEST_TERM=根因·Amazon 收割词|RC_AMAZON_WASTE_OR_CANNIBAL=根因·Amazon 浪费或自蚕食|RC_BRAND_AFF_HIJACK=根因·联盟劫持|RC_BRAND_TM_OR_COPYCAT=根因·商标侵权或仿冒|RC_CAUSAL_APPROVED_SCALE=根因·因果增量通过|RC_CAUSAL_ATTRIBUTION_BUBBLE=根因·归因泡沫|RC_CLICK_FRAUD=根因·点击欺诈|RC_COMPLIANCE_VETO=根因·合规一票否决|RC_CREATOR_ATTRIBUTION_LEAK=根因·达人归因漏单|RC_CREATOR_WHITELIST_SCALE=根因·达人白名单放量|RC_LISTING_HIJACK=根因·未授权跟卖|RC_META_CHANNEL_ROAS_TARGET=根因·渠道 ROI 未达|RC_META_P0_SAFETY=根因·Meta 安全止损|RC_META_SCALING_WINNER=根因·Meta 赢家放量|RC_T4_EXCLUSION_STALE=根因·T4 排除包过期|RC_T4_POSITIVE_PACK_FROZEN=根因·T4 正向包冻结|RC_T6_EFFICIENT_UNDERSPEED=根因·T6 优效欠速|RC_T6_PACE_ANOMALY=根因·T6 进度异常
+demo_baseline=内置示例基准|explicit_demo_baseline=内置示例基准|sample_builtin=内置样本基线|deterministic_replay=确定性回放|uploaded_csv=实测上传|uploaded_t6_csv=实测 T6 CSV|derived_from_meta_csv=衍生自 Meta 实测|live_provider=实采上游|live_exa_semantic=Exa 实时语义外链|live_monid_paid_serp=Monid 实时 Google 竞价|live_tikhub_youtube=TikHub YouTube 简介实测|live_exa_contents=Exa 落地页提取|blocked_before_provider_call=预算阻断·未调用 Provider|mcp_csv_path=MCP CSV|GREEN_HEALTHY=健康达标|YELLOW_WATCH=黄色观察|RED_CRITICAL=红色警戒|G0_G2_HEALTHY=L0 G2 健康|HEALTHY_HOLD=健康持有|PACE_GREEN_NORMAL=进度正常|PACE_AMBER_UNDERSPEND=进度偏慢·琥珀预警|PACE_RED_OVERSPEND=进度超支·红色预警|ROI_GREEN_TARGET_MET=ROI 达标|ROI_ORANGE_WATCH=ROI 观察|ROI_RED_BLEEDING=ROI 失血|NA_META_SCALE_M5=NA Meta 放量 M5|NA_META_TEST_M9=NA Meta 测新 M9|NA_TT_SHOP_M5=NA TikTok Shop M5|EU_DE_META_AIR1=EU DE Meta Air1|PUBLISH_OK=可发布|PUBLISH_BLOCKED=禁止发布|RC_AMAZON_HARVEST_TERM=根因·Amazon 收割词|RC_AMAZON_WASTE_OR_CANNIBAL=根因·Amazon 浪费或自蚕食|RC_BRAND_AFF_HIJACK=根因·联盟劫持|RC_BRAND_TM_OR_COPYCAT=根因·商标侵权或仿冒|RC_CAUSAL_APPROVED_SCALE=根因·因果增量通过|RC_CAUSAL_ATTRIBUTION_BUBBLE=根因·归因泡沫|RC_CLICK_FRAUD=根因·点击欺诈|RC_COMPLIANCE_VETO=根因·合规一票否决|RC_CREATOR_ATTRIBUTION_LEAK=根因·达人归因漏单|RC_CREATOR_WHITELIST_SCALE=根因·达人白名单放量|RC_LISTING_HIJACK=根因·未授权跟卖|RC_META_CHANNEL_ROAS_TARGET=根因·渠道 ROI 未达|RC_META_P0_SAFETY=根因·Meta 安全止损|RC_META_SCALING_WINNER=根因·Meta 赢家放量|RC_T4_EXCLUSION_STALE=根因·T4 排除包过期|RC_T4_POSITIVE_PACK_FROZEN=根因·T4 正向包冻结|RC_T6_EFFICIENT_UNDERSPEED=根因·T6 优效欠速|RC_T6_PACE_ANOMALY=根因·T6 进度异常|cold_shield_heating=冰感热敷护盾|general_breastfeeding=泛母乳喂养人群|bend_over_leakage=弯腰防漏密封|parts_cleaning_nightmare=多零件清洗减负|leaking_spill=防漏密封诉求|cleaning_hassle=快洗省时诉求|noise_discretion=静音隐蔽吸乳|pain_anxiety=柔和无痛吸力|time_poverty=碎片时间解放|leak_protection=弯腰抱娃防漏|assembly_friction=少零件秒装|gift_confidence=母婴礼赠体面|second_time_working=二胎职场背奶妈妈|first_time_expecting=一胎待产准妈妈|gift_buyer=母婴礼赠人群|turbo_corpus=内置全量演练语料|live_tri_key=实时三源采集|synthetic_corpus=内置演练语料
 `.trim().split(/[|\n]+/).map(pair => { const i = pair.indexOf("="); return [pair.slice(0, i).trim(), pair.slice(i + 1).trim()]; }));
 const ENUM_PREFIX = /^(?:ACT_|ANO_|RC_|BLOCKED_|PASS_|HUMAN_|REVISE_|P0_|P1_|P2_|TIER\d|L[123]_|G\d_|SIG\d_|E0\d_|CACHE_|PARTIAL_|FAILED|OK$|UNCONFIGURED|VERIFIED_|AUTH_|FORMAT_|QUOTA_|ALLOW_|WARN_|NO_DATA_|NON_PAID_|CORRUPT_|PAID_SERP_|LIVE_PROVIDER_|UNCLOAK_|UNKNOWN_|UPSTREAM_|NO_ACTION_|SAMPLE_|DEFAULT_)/;
 function fallbackEnum(tok) {
-  if (/^ACT_/.test(tok)) return "执行动作（人工复核）";
-  if (/^ANO_/.test(tok)) return "进度异常（人工复核）";
-  if (/^BLOCKED_/.test(tok)) return "已被风控闸门阻断";
-  if (/^(P0|P1|P2)_/.test(tok)) return tok.slice(0, 2) + " 业务告警";
-  if (/^RC_/.test(tok)) return "根因待核查";
-  if (/^TIER/.test(tok)) return "风险分层";
-  if (/^L[123]_/.test(tok)) return "自动化规范动作";
-  return "待人工复核";
+  if (/^ACT_/.test(tok)) return "执行动作（人工复核）"; if (/^ANO_/.test(tok)) return "进度异常（人工复核）";
+  if (/^BLOCKED_/.test(tok)) return "已被风控闸门阻断"; if (/^(P0|P1|P2)_/.test(tok)) return tok.slice(0, 2) + " 业务告警";
+  if (/^RC_/.test(tok)) return "根因待核查"; if (/^TIER/.test(tok)) return "风险分层";
+  if (/^L[123]_/.test(tok)) return "自动化规范动作"; return "待人工复核";
+}
+function cleanSlopPhrases(s) {
+  return String(s ?? "").replace(/One-Variable Fix on LP ONLY[^.]*\.?/gi, "单变量仅修落地页（勿动在投广告组）：在购买区首屏置顶 60 秒医保资格自查与补贴标识").replace(/\bexplicit demo(?: baseline)?\b/gi, "内置示例基准").replace(/\bdemo_baseline\b/gi, "内置示例基准").replace(/\bhigh_fda_medical_risk\b/gi, "医疗高风险").replace(/—\s*\(未知，不推造\)/g, "—").replace(/\b(cold_shield_heating|general_breastfeeding|bend_over_leakage|parts_cleaning_nightmare|leaking_spill|cleaning_hassle|noise_discretion|pain_anxiety|time_poverty|leak_protection|assembly_friction|gift_confidence|second_time_working|first_time_expecting|gift_buyer|turbo_corpus|live_tri_key|synthetic_corpus)\b/gi, m => ENUM_ZH[m.toLowerCase()] || m);
 }
 function humanizeCode(code) {
   const raw = String(code ?? "").trim();
   if (!raw) return "";
   if (ENUM_ZH[raw]) return ENUM_ZH[raw]; if (ENUM_ZH[raw.toLowerCase()]) return ENUM_ZH[raw.toLowerCase()];
-  const phrase = raw.replace(/\bexplicit demo baseline\b/gi, "内置示例基准").replace(/\bdemo_baseline\b/gi, "内置示例基准").replace(/\bhigh_fda_medical_risk\b/gi, "医疗高风险");
+  const phrase = cleanSlopPhrases(raw);
   return phrase.replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, tok => ENUM_ZH[tok] || ENUM_ZH[tok.toLowerCase()] || fallbackEnum(tok));
 }
 function humanizeText(text, aggressive = false) {
-  const phrase = String(text ?? "").replace(/\bexplicit demo baseline\b/gi, "内置示例基准").replace(/\bdemo_baseline\b/gi, "内置示例基准").replace(/\bhigh_fda_medical_risk\b/gi, "医疗高风险");
+  const phrase = cleanSlopPhrases(text);
   return phrase.replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, tok => (ENUM_ZH[tok] || ENUM_ZH[tok.toLowerCase()] || (SKU_TOKENS.has(tok) ? tok : (aggressive || ENUM_PREFIX.test(tok) ? fallbackEnum(tok) : tok))));
 }
 function craftEl(tag, cls, text) { const el = document.createElement(tag); if (cls) el.className = cls; if (text !== undefined && text !== null) el.textContent = String(text); return el; }
@@ -46,7 +45,7 @@ function validSlot(v) { return ["na_main", "eu_main", "sandbox"].includes(v) ? v
 let workspaceSlot = readSavedSlot(), activeCraftOp = null, craftOpSeq = 0, sanitizeScheduled = false;
 let lastPrescription = { key: "", at: 0 };
 function syncSlotButtons() { document.querySelectorAll("#workspace-slot-seg .seg-item").forEach(btn => btn.classList.toggle("active", btn.dataset.slot === workspaceSlot)); }
-function buildWorkspaceHeaders(base) { const headers = new Headers(base || {}); if (!headers.has("X-ADG-Workspace")) headers.set("X-ADG-Workspace", workspaceSlot); return headers; }
+function buildWorkspaceHeaders(base) { const headers = new Headers(base || {}); if (!headers.has("X-ADG-Workspace")) headers.set("X-ADG-Workspace", workspaceSlot); if (typeof window !== "undefined" && !headers.has("X-ADG-Category")) headers.set("X-ADG-Category", window.activeCategoryId || "ALL"); return headers; }
 function applyDemoBadges(demo) {
   const nodes = document.querySelectorAll("main .pill.err, main .pill.warn");
   if (!demo) { nodes.forEach(el => { if (el.textContent.startsWith("[示例演练] ")) el.textContent = el.textContent.slice(7); }); return; }
@@ -86,7 +85,7 @@ function refreshCurrentViewData() {
   const map = { brief: [["sub-01-overview", "refreshLeftBrain"], ["sub-01-trigger", "refreshTriggerHub"], ["sub-01-causal", "refreshCausalSummary"]],
     tickets: [["sub-02-g0g8", "refreshLeftBrain"], ["sub-02-t6", "refreshT6Monitor"], ["sub-02-preflight", "refreshPreflight"], ["sub-02-actionlog", "refreshActionLogs"], ["sub-02-amazonppc", "refreshAmazonPpc"], ["sub-02-defense", "refreshDefenseSummary"], ["sub-02-brandguard", "refreshBrandGuard"]],
     category: [["sub-03-matrix", "loadCategoryIntel"], ["sub-03-compliance", "refreshComplianceLogs"], ["sub-03-radar", "refreshRadarSummary"], ["sub-03-voc", "refreshVocSummary"]],
-    planner: [["sub-04-slots", "refreshLeftBrain"], ["sub-04-budget", "refreshBudgetConstitution"], ["sub-04-tcpl", "refreshTCPLCalibrator"], ["sub-04-skuhealth", "refreshSkuHealth"], ["sub-04-creators", "refreshCreators"], ["sub-04-competitor-aff", "refreshCompetitorAff"]], config: [["sub05-panel-params", "loadRuntimeConfig"], ["sub05-panel-datahub", "refreshDataHubConsole"]] };
+    planner: [["sub-04-slots", "refreshLeftBrain"], ["sub-04-budget", "refreshBudgetConstitution"], ["sub-04-tcpl", "refreshTCPLCalibrator"], ["sub-04-skuhealth", "refreshSkuHealth"], ["sub-04-creators", "refreshCreators"], ["sub-04-competitor-aff", "refreshCompetitorAff"]], config: [["sub05-panel-params", "loadRuntimeConfig"], ["sub05-panel-datahub", "refreshDataHubConsole"], ["sub05-panel-catstrategy", "refreshCategoryStrategyConsole"]] };
   let fired = false;
   for (const [id, fn] of (map[view] || [])) if (shown(id)) { call(fn); fired = true; }
   if (!fired && ["brief", "tickets", "planner"].includes(view)) call("refreshLeftBrain");
