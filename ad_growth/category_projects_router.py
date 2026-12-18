@@ -39,6 +39,8 @@ class CategoryPatchBody(BaseModel):
 class OfficialPayerBody(BaseModel):
     payer_id: str | None = Field(default=None, max_length=63)
     payer_name: str = Field(min_length=1, max_length=160)
+    payer_name_en: str = Field(default="", max_length=160)
+    registered_location: str = Field(default="", max_length=32)
     platform: str = "ALL"
     authorization_type: str = "OFFICIAL_SELF"
     allowed_domains: list[str] = Field(default_factory=lambda: ["momcozy.com"])
@@ -103,6 +105,7 @@ def build_category_projects_router(default_store: Any) -> APIRouter:
     @router.get("/official-payers")
     async def api_list_official_payers(
         check_payer: str | None = Query(default=None, max_length=160),
+        payer_country: str | None = Query(default=None, max_length=64),
         domain: str | None = Query(default=None, max_length=255),
         platform: str = Query(default="ALL", max_length=20),
     ) -> dict[str, Any]:
@@ -112,9 +115,10 @@ def build_category_projects_router(default_store: Any) -> APIRouter:
         if check_payer is not None:
             out["verification"] = {
                 "payer_name": check_payer,
+                "payer_country": payer_country,
                 "domain": domain,
                 "platform": platform,
-                "is_verified_official": is_verified_official_payer(check_payer, domain=domain, platform=platform, store=st),
+                "is_verified_official": is_verified_official_payer(check_payer, domain=domain, payer_country=payer_country, platform=platform, store=st),
             }
         return out
 

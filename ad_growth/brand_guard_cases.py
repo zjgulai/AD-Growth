@@ -304,7 +304,7 @@ async def execute_9markets_brand_sweep(
                 rows.extend(paid_rows)
                 mode = "live_paid_serp" if paid_rows else mode
     if observations is None and not rows:
-        rows = [{"market": target_mkts[0], "keyword": kw_list[0], "display_domain": "www.momcozy.com", "ad_url": "https://momcozy.com/", "headline": "Momcozy Official Store", "verified_payer_name": "Momcozy Official", "verified_payer_country": "香港"}]
+        rows = [{"market": target_mkts[0], "keyword": kw_list[0], "display_domain": "www.momcozy.com", "ad_url": "https://momcozy.com/", "headline": "Momcozy Official Store", "verified_payer_name": "香港路特科技有限公司", "verified_payer_country": "香港"}]
         rows.extend([{k: d[k] for k in ("market", "keyword", "ad_slot_type", "display_domain", "ad_url", "headline", "price_text", "verified_payer_name", "verified_payer_country")} for d in _demo_benchmark_cases(current_slot()) if d["market"] in target_mkts])
     created, skipped = [], 0
     for item in rows:

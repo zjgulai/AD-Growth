@@ -43,6 +43,7 @@ def register_category_projects_mcp_tools(mcp: Any, store: Any) -> dict[str, Call
         category_id: str = "ALL",
         include_official_payers: bool = True,
         verify_payer_name: str = "",
+        verify_payer_country: str = "",
         verify_domain: str = "momcozy.com",
     ) -> str:
         """Read multi-category dual-camp competitor profiles, BM04 redlines, and official search-ad payer whitelist."""
@@ -61,8 +62,9 @@ def register_category_projects_mcp_tools(mcp: Any, store: Any) -> dict[str, Call
         if verify_payer_name.strip():
             payload["payer_verification"] = {
                 "payer_name": verify_payer_name.strip(),
+                "payer_country": verify_payer_country.strip(),
                 "domain": verify_domain,
-                "is_verified_official": is_verified_official_payer(verify_payer_name, domain=verify_domain, store=st),
+                "is_verified_official": is_verified_official_payer(verify_payer_name, domain=verify_domain, payer_country=verify_payer_country, store=st),
             }
         return _json(payload)
 

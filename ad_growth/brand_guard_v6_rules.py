@@ -264,7 +264,7 @@ def triage_serp_ad_zero_click(store: Any, row: dict[str, Any]) -> dict[str, Any]
 
     fp = scan_v6_fingerprint_chain([ad_url]) if ad_url else extract_v6_affiliate_fingerprint("")
     payer_domain = display_host if is_momcozy_official_host(display_host) else (reg_domain or "momcozy.com")
-    payer_ok = bool(payer_name and is_verified_official_payer(payer_name, platform=platform, domain=payer_domain, store=store))
+    payer_ok = bool(payer_name and is_verified_official_payer(payer_name, platform=platform, domain=payer_domain, payer_country=payer_country, store=store))
     impersonates = is_momcozy_official_host(display_host) or _looks_like_momcozy(display_host) or ("momcozy" in headline.lower() and any(w in headline.lower() for w in ("official", "store", "官网", "旗舰")))
     base_bleed = float(estimate_commission_bleed(keyword, "GB" if market == "UK" else market, row.get("position", 1))["est_monthly_commission_bleed_usd"])
     est_bleed = round(base_bleed * (spec["market_factor"] / (1.0 if market == "US" else max(0.35, spec["market_factor"]))), 2)

@@ -12,14 +12,21 @@ from urllib.parse import urlsplit
 
 import duckdb
 
-from ad_growth.category_registry import COMPETITOR_REGISTRY, MOMCOZY_ANCHOR
+from ad_growth.category_registry import COMPETITOR_REGISTRY
 from ad_growth.config import settings
 from ad_growth.db_lock import DB_WRITE_LOCK
+from ad_growth.official_payers_v6 import (
+    PAYER_TABLE,
+    VALID_AUTH_TYPES,
+    VALID_PLATFORMS,
+    delete_official_payer,
+    ensure_official_payers_table,
+    is_verified_official_payer,
+    list_official_payers,
+    upsert_official_payer,
+)
 
 CATEGORY_TABLE = "category_projects"
-PAYER_TABLE = "official_ad_payers"
-VALID_PLATFORMS = {"ALL", "GOOGLE_ADS", "BING_ADS"}
-VALID_AUTH_TYPES = {"OFFICIAL_SELF", "AUTHORIZED_AGENCY", "AUTHORIZED_RETAIL"}
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,62}$")
 _NORM_RE = re.compile(r"[^a-z0-9\u4e00-\u9fff]+")
 
@@ -158,27 +165,13 @@ def _builtin_category_seeds() -> list[dict[str, Any]]:
     ]
 
 
-def _builtin_payer_seeds() -> list[dict[str, Any]]:
-    domains = [MOMCOZY_ANCHOR["primary_domain"], *MOMCOZY_ANCHOR["eu_domains"]]
-    return [
-        {"payer_id": "momcozy_official", "payer_name": "Momcozy Official", "platform": "ALL", "authorization_type": "OFFICIAL_SELF", "allowed_domains": domains, "notes": "Momcozy 全球官方搜索广告主账户"},
-        {"payer_id": "momcozy_inc", "payer_name": "Momcozy Inc.", "platform": "ALL", "authorization_type": "OFFICIAL_SELF", "allowed_domains": domains, "notes": "北美官方认证付费主体"},
-        {"payer_id": "hk_lute_tech", "payer_name": "Hong Kong Lute Technology", "platform": "ALL", "authorization_type": "OFFICIAL_SELF", "allowed_domains": domains, "notes": "香港路特集团官方广告认证主体"},
-        {"payer_id": "hk_lute_tech_ltd", "payer_name": "Hong Kong Lute Technology Co., Limited", "platform": "ALL", "authorization_type": "OFFICIAL_SELF", "allowed_domains": domains, "notes": "Google Ads 实名认证主体"},
-        {"payer_id": "sz_lute_innovation", "payer_name": "深圳市路特创新科技有限公司", "platform": "ALL", "authorization_type": "OFFICIAL_SELF", "allowed_domains": domains, "notes": "路特创新国内母公司认证主体"},
-        {"payer_id": "lute_innovation_short", "payer_name": "路特创新", "platform": "ALL", "authorization_type": "OFFICIAL_SELF", "allowed_domains": domains, "notes": "路特创新简称别名"},
-    ]
-
-
 def ensure_category_projects_tables(store: Any = None) -> None:
     now = _now()
     with DB_WRITE_LOCK, _connect_root(store) as con:
         con.execute(f"CREATE TABLE IF NOT EXISTS {CATEGORY_TABLE} (category_id VARCHAR PRIMARY KEY, display_name VARCHAR NOT NULL, own_flagship_skus_json VARCHAR NOT NULL, direct_rivals_json VARCHAR NOT NULL, reference_rivals_json VARCHAR NOT NULL, strategy_redlines_json VARCHAR NOT NULL, is_builtin BOOLEAN DEFAULT FALSE, updated_at TIMESTAMP)")
-        con.execute(f"CREATE TABLE IF NOT EXISTS {PAYER_TABLE} (payer_id VARCHAR PRIMARY KEY, payer_name VARCHAR NOT NULL, platform VARCHAR DEFAULT 'ALL', authorization_type VARCHAR NOT NULL, allowed_domains_json VARCHAR NOT NULL, notes VARCHAR, updated_at TIMESTAMP)")
         for item in _builtin_category_seeds():
             con.execute(f"INSERT OR IGNORE INTO {CATEGORY_TABLE} VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [item["category_id"], item["display_name"], json.dumps(item["own_flagship_skus"], ensure_ascii=False), json.dumps(item["direct_rivals"], ensure_ascii=False), json.dumps(item["reference_rivals"], ensure_ascii=False), json.dumps(item["strategy_redlines"], ensure_ascii=False), bool(item["is_builtin"]), now])
-        for payer in _builtin_payer_seeds():
-            con.execute(f"INSERT OR IGNORE INTO {PAYER_TABLE} VALUES (?, ?, ?, ?, ?, ?, ?)", [payer["payer_id"], payer["payer_name"], payer["platform"], payer["authorization_type"], json.dumps(payer["allowed_domains"], ensure_ascii=False), payer["notes"], now])
+    ensure_official_payers_table(store)
 
 
 def _decode_category_row(row: tuple[Any, ...]) -> dict[str, Any]:
@@ -223,68 +216,6 @@ def upsert_category_project(payload: dict[str, Any], store: Any = None) -> dict[
     with DB_WRITE_LOCK, _connect_root(store) as con:
         con.execute(f"INSERT OR REPLACE INTO {CATEGORY_TABLE} VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [cid, display_name, json.dumps(skus, ensure_ascii=False), json.dumps(direct, ensure_ascii=False), json.dumps(reference, ensure_ascii=False), json.dumps(redlines, ensure_ascii=False), is_builtin, _now()])
     return get_category_project(cid, store) or {}
-
-
-def list_official_payers(store: Any = None) -> list[dict[str, Any]]:
-    ensure_category_projects_tables(store)
-    with _connect_root(store) as con:
-        rows = con.execute(f"SELECT payer_id, payer_name, platform, authorization_type, allowed_domains_json, notes, updated_at FROM {PAYER_TABLE} ORDER BY payer_id").fetchall()
-    return [{"payer_id": r[0], "payer_name": r[1], "platform": r[2], "authorization_type": r[3], "allowed_domains": json.loads(r[4] or "[]"), "notes": r[5] or "", "updated_at": r[6].isoformat() if hasattr(r[6], "isoformat") else str(r[6] or "")} for r in rows]
-
-
-def upsert_official_payer(payload: dict[str, Any], store: Any = None) -> dict[str, Any]:
-    ensure_category_projects_tables(store)
-    payer_name = str(payload.get("payer_name") or "").strip()
-    if not payer_name or len(payer_name) > 160:
-        raise ValueError("payer_name is required")
-    raw_id = str(payload.get("payer_id") or re.sub(r"[^a-z0-9]+", "_", payer_name.lower()).strip("_") or "payer")
-    if not _SLUG_RE.match(raw_id):
-        raise ValueError("invalid payer_id")
-    platform = str(payload.get("platform") or "ALL").upper()
-    auth_type = str(payload.get("authorization_type") or "OFFICIAL_SELF").upper()
-    if platform not in VALID_PLATFORMS or auth_type not in VALID_AUTH_TYPES:
-        raise ValueError("invalid platform or authorization_type")
-    domains = [str(d).strip().lower() for d in (payload.get("allowed_domains") or ["momcozy.com"]) if str(d).strip()]
-    if not domains:
-        raise ValueError("allowed_domains must not be empty")
-    notes = str(payload.get("notes") or "").strip()
-    with DB_WRITE_LOCK, _connect_root(store) as con:
-        con.execute(f"INSERT OR REPLACE INTO {PAYER_TABLE} VALUES (?, ?, ?, ?, ?, ?, ?)", [raw_id, payer_name, platform, auth_type, json.dumps(domains, ensure_ascii=False), notes, _now()])
-    return next(p for p in list_official_payers(store) if p["payer_id"] == raw_id)
-
-
-def delete_official_payer(payer_id: str, store: Any = None) -> bool:
-    ensure_category_projects_tables(store)
-    pid = str(payer_id or "").strip().lower()
-    with DB_WRITE_LOCK, _connect_root(store) as con:
-        if not con.execute(f"SELECT 1 FROM {PAYER_TABLE} WHERE payer_id=?", [pid]).fetchone():
-            return False
-        con.execute(f"DELETE FROM {PAYER_TABLE} WHERE payer_id=?", [pid])
-    return True
-
-
-def is_verified_official_payer(payer_name: str, *, domain: str | None = None, platform: str = "ALL", store: Any = None) -> bool:
-    norm_candidate = _norm_text(payer_name)
-    if not norm_candidate:
-        return False
-    req_platform = str(platform or "ALL").upper()
-    host = ""
-    if domain:
-        parsed = urlsplit(domain if "://" in domain else f"https://{domain}")
-        host = (parsed.hostname or "").lower().removeprefix("www.")
-        if not host:
-            return False
-    for payer in list_official_payers(store):
-        if _norm_text(payer["payer_name"]) != norm_candidate:
-            continue
-        if payer["platform"] != "ALL" and req_platform != "ALL" and payer["platform"] != req_platform:
-            continue
-        if host:
-            allowed = [str(d).lower().removeprefix("www.") for d in payer["allowed_domains"]]
-            if not any(host == dom or host.endswith("." + dom) for dom in allowed):
-                continue
-        return True
-    return False
 
 
 def evaluate_category_redlines(text: str, *, category_id: str | None = None, store: Any = None) -> dict[str, Any]:
