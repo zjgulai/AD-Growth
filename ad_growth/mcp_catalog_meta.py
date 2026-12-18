@@ -1,4 +1,4 @@
-"""EMG-MCP v1.0 catalog: 64 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
+"""EMG-MCP v1.0 catalog: 66 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
 from __future__ import annotations
 
 import json
@@ -36,6 +36,7 @@ HEAVY_ASYNC_TOOLS = {
     "monid_live_brand_bidding_serp_sweep",
     "tikhub_harvest_youtube_and_creator_signals",
     "triage_brand_bidding_cases_9markets",
+    "scan_competitor_product_launches",
 }
 
 TOOLSETS: dict[str, dict[str, Any]] = {
@@ -117,6 +118,8 @@ TOOL_METADATA: dict[str, dict[str, Any]] = {
     "upsert_category_profile_and_payer_whitelist": _m("data_hub_admin", "operator", "维护多品类战略红线档案与官方付费主体白名单", False, True, True, False),
     "triage_brand_bidding_cases_9markets": _m("causal_defense", "operator", "九国七平台品牌词零点击初筛与工单抓捕", False, False, False, True),
     "manage_brand_violation_case_and_dossier": _m("causal_defense", "guest", "管理品牌词五态违规工单与英文拒付证据包", False, False, True, False),
+    "analyze_competitor_creative_velocity": _m("creative_compliance", "guest", "分析竞对广告上线量双口径差集与变体集中度", True, False, True, False),
+    "scan_competitor_product_launches": _m("creative_compliance", "operator", "扫描竞对独立站与新落地页双源新品雷达", False, False, True, True),
 }
 
 for _heavy_tool_name in HEAVY_ASYNC_TOOLS:

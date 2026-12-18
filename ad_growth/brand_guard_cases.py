@@ -9,7 +9,7 @@ from typing import Any
 
 from ad_growth import data_hub_store as hub
 from ad_growth.brand_guard_evidence import build_v6_enforcement_dossier, capture_stage2_browser_evidence
-from ad_growth.brand_guard_v6_rules import MARKET_PATROL_CONFIG, MOMCOZY_7_NETWORKS, NINE_MARKETS, normalize_market_code, scan_v6_fingerprint_chain, triage_serp_ad_zero_click
+from ad_growth.brand_guard_v6_rules import MARKET_PATROL_CONFIG, MOMCOZY_7_NETWORKS, MOMCOZY_REGIONAL_PROGRAM_SUB_IDS, NINE_MARKETS, normalize_market_code, scan_v6_fingerprint_chain, triage_serp_ad_zero_click
 from ad_growth.data_router import execute_routed_collection
 from ad_growth.data_router_budget import monthly_budget_exceeded
 from ad_growth.db_lock import DB_WRITE_LOCK
@@ -113,10 +113,11 @@ def _insert_case_row(con: Any, c: dict[str, Any]) -> None:
 def _same_actor(a: dict[str, Any], b: dict[str, Any]) -> bool:
     if a.get("status") == "WHITELIST_DISMISSED" or b.get("status") == "WHITELIST_DISMISSED":
         return False
-    na, pa, sa = str(a.get("network") or "").lower(), str(a.get("publisher_id") or "").lower(), str(a.get("sub_id") or "").lower()
-    nb, pb, sb = str(b.get("network") or "").lower(), str(b.get("publisher_id") or "").lower(), str(b.get("sub_id") or "").lower()
-    if na and pa and na not in {"direct", "shopping 渠道乱价"} and (na, pa, sa) == (nb, pb, sb):
-        return True
+    na, pa, sa = str(a.get("network") or "").lower(), str(a.get("publisher_id") or "").lower(), str(a.get("sub_id") or "").strip()
+    nb, pb, sb = str(b.get("network") or "").lower(), str(b.get("publisher_id") or "").lower(), str(b.get("sub_id") or "").strip()
+    if na and pa and na not in {"direct", "shopping 渠道乱价"} and (na, pa) == (nb, pb):
+        if sa.lower() == sb.lower() or not sa or not sb or sa in MOMCOZY_REGIONAL_PROGRAM_SUB_IDS or sb in MOMCOZY_REGIONAL_PROGRAM_SUB_IDS:
+            return True
     ga, gb = str(a.get("gad_campaign_id") or "").strip(), str(b.get("gad_campaign_id") or "").strip()
     if ga and ga != "—" and ga == gb:
         return True
@@ -167,13 +168,18 @@ async def ingest_ad_observation_to_case(
         "banner_misuse_detected": bool(mfp.get("banner_misuse_detected")), "creative_id": str(mfp.get("creative_id") or ""),
         "repeat_count": 1, "linked_case_ids": [], "est_bleed_usd": float(payload.get("est_bleed_usd") or triage["est_monthly_bleed_usd"] or 420.0),
         "recovered_usd": 0.0, "serp_shot_path": stage2["serp_shot_path"], "transparency_shot_path": stage2["transparency_shot_path"],
-        "evidence": {"triage_reason": triage["triage_reason"], "price_anomaly_note": triage["price_anomaly_note"], "capture_mode": stage2["capture_mode"], "proxy_used": stage2["proxy_used"], "observed_urls": stage2["observed_urls"], "raw_utm_content": mfp.get("raw_utm_content", ""), "note": str(payload.get("note") or triage["triage_reason"])},
+        "evidence": {"triage_reason": triage["triage_reason"], "price_anomaly_note": triage["price_anomaly_note"], "capture_mode": stage2["capture_mode"], "proxy_used": stage2["proxy_used"], "observed_urls": stage2["observed_urls"], "raw_utm_content": mfp.get("raw_utm_content", ""), "program_name": mfp.get("program_name", ""), "oid": mfp.get("oid", ""), "affid": mfp.get("affid", ""), "uid": mfp.get("uid", ""), "note": str(payload.get("note") or triage["triage_reason"])},
     }
     existing = _fetch_persisted_cases(store)
     by_id = {r["case_id"]: r for r in existing if r["case_id"] != case_id and r.get("status") != "WHITELIST_DISMISSED"}
     seed_ids = {cid for cid, r in by_id.items() if _same_actor(case, r)}
-    for cid in list(seed_ids):
-        seed_ids.update(pid for pid in (by_id[cid].get("linked_case_ids") or []) if pid in by_id)
+    frontier = list(seed_ids)
+    while frontier:
+        cur = by_id[frontier.pop()]
+        for pid, peer in by_id.items():
+            if pid not in seed_ids and (pid in (cur.get("linked_case_ids") or []) or _same_actor(cur, peer)):
+                seed_ids.add(pid)
+                frontier.append(pid)
     cluster = [by_id[cid] for cid in seed_ids]
     all_ids = sorted(seed_ids | {case_id})
     case["repeat_count"], case["linked_case_ids"] = len(all_ids), [cid for cid in all_ids if cid != case_id]

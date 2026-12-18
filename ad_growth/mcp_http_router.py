@@ -24,7 +24,7 @@ from ad_growth.mcp_catalog_meta import (
     role_allows,
     selected_tool_names,
 )
-from ad_growth.mcp_jobs import get_job_registry
+from ad_growth.mcp_jobs import DEFAULT_WAIT_BUDGET_SEC, get_job_registry
 from ad_growth.mcp_transport_security import MCPBodyTooLargeError, capped_json_response, jsonrpc_error, principal_rate_key, read_limited_json_body, resource_rate_limited
 from ad_growth.security import rate_limiter
 
@@ -80,6 +80,9 @@ def _dynamic_required_role(tool_name: str, arguments: dict[str, Any]) -> str:
     if tool_name == "manage_brand_violation_case_and_dossier":
         act = str(arguments.get("action") or "list").strip().lower()
         return "guest" if act in {"list", "dossier"} else "operator"
+    if tool_name == "scan_competitor_product_launches":
+        act = str(arguments.get("action") or "summary").strip().lower()
+        return "guest" if act in {"summary", "intercept_keywords"} else "operator"
     if tool_name == "analyze_competitor_affiliate_landscape":
         missing = object()
         raw_cost = arguments.get("max_cost_usd", missing)
@@ -102,11 +105,11 @@ def _wait_budget(request: Request) -> float:
         return 0.0
     raw = request.headers.get("x-mcp-wait-budget-sec", "").strip()
     if not raw:
-        return 45.0
+        return DEFAULT_WAIT_BUDGET_SEC
     try:
         return max(0.0, min(50.0, float(raw)))
     except (TypeError, ValueError):
-        return 45.0
+        return DEFAULT_WAIT_BUDGET_SEC
 
 
 def _sage_context(request: Request) -> dict[str, str]:

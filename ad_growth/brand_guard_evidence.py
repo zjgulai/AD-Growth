@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ad_growth.brand_guard_v6_rules import get_market_patrol_spec, normalize_market_code, scan_v6_fingerprint_chain
+from ad_growth.brand_guard_v6_rules import MOMCOZY_REGIONAL_PROGRAM_SUB_IDS, get_market_patrol_spec, normalize_market_code, scan_v6_fingerprint_chain
 from ad_growth.credential_vault import resolve_secret
 from ad_growth.redirect_uncloaker import uncloak_redirect_chain
 from ad_growth.security import validate_public_http_url
@@ -20,12 +20,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 NETWORK_COMPLIANCE_DESKS: dict[str, dict[str, str]] = {
     "Impact": {"desk": "Impact.com Marketplace Compliance & Traffic Quality Team", "clause": "Insertion Order Paid Search / TM+ Prohibition & Tracking Link Integrity Clause", "ref_label": "Impact Click Reference (im_ref / irclickid)"},
-    "Awin": {"desk": "Awin Global Partner Compliance Desk", "clause": "Awin Code of Conduct — Brand Bidding & Sub-Network Disclosure Rules", "ref_label": "Awin Click Reference (awc / clickref)"},
+    "Awin": {"desk": "Awin Global Partner Compliance Desk", "clause": "Awin Code of Conduct — Brand Bidding & Sub-Network Disclosure Rules", "ref_label": "Awin Click Reference (awc / sscid)"},
     "CJ": {"desk": "CJ Affiliate Network Quality & Compliance", "clause": "CJ Publisher Service Agreement — Search Policy & Trademark Bidding Prohibition", "ref_label": "CJ Event ID (cjevent)"},
     "Rakuten": {"desk": "Rakuten Advertising Network Quality Team", "clause": "Rakuten Paid Search & Brand Trademark Policy", "ref_label": "Rakuten Site/Click ID (ranSiteID)"},
-    "Webgains": {"desk": "Webgains Traffic Quality & Compliance Team", "clause": "Webgains Publisher Terms — PPC Brand Bidding Prohibition", "ref_label": "Webgains Click Reference (clickref / wgcampaignid)"},
-    "Fosho": {"desk": "Fosho Partner Governance & Anti-Fraud Team", "clause": "Fosho Merchant Program Policy — Prohibited SEM Brand Hijacking", "ref_label": "Fosho Click Reference (foshoref / click_id)"},
-    "Recomsale": {"desk": "Recomsale Affiliate Compliance Desk", "clause": "Recomsale Program Terms — Unauthorized Paid Search & Ad Impersonation Ban", "ref_label": "Recomsale Click Reference (rc_ref / click_id)"},
+    "Webgains": {"desk": "Webgains Traffic Quality & Compliance Team", "clause": "Webgains Publisher Terms — PPC Brand Bidding Prohibition", "ref_label": "Webgains Click Reference (wgu / clickref)"},
+    "Fosho": {"desk": "Fosho Partner Governance & Anti-Fraud Team", "clause": "Fosho Merchant Program Policy — Prohibited SEM Brand Hijacking", "ref_label": "Fosho Click Reference (_ef_transaction_id)"},
+    "Recomsale": {"desk": "Recomsale Affiliate Compliance Desk", "clause": "Recomsale Program Terms — Unauthorized Paid Search & Ad Impersonation Ban", "ref_label": "Recomsale Click Reference (rs_ref)"},
 }
 
 
@@ -218,8 +218,15 @@ def build_v6_enforcement_dossier(case: dict[str, Any], *, slot: str | None = Non
     click_ref, gad_cid = str(case.get("click_ref") or "—"), str(case.get("gad_campaign_id") or "—")
     creative_id, banner_misuse = str(case.get("creative_id") or ""), bool(case.get("banner_misuse_detected"))
     repeat_cnt, linked = int(case.get("repeat_count") or 1), (case.get("linked_case_ids") or [])
+    ev = case.get("evidence") or {}
+    regional_prog = MOMCOZY_REGIONAL_PROGRAM_SUB_IDS.get(sub_id) or str(ev.get("program_name") or "").strip()
+    is_regional_sub = bool(sub_id and (sub_id in MOMCOZY_REGIONAL_PROGRAM_SUB_IDS or regional_prog))
+    fosho_meta = f" | Fosho Attribution (oid={ev.get('oid') or '—'}, affid={ev.get('affid') or '—'}, uid={ev.get('uid') or '—'})" if (ev.get("oid") or ev.get("affid") or ev.get("uid")) else ""
+    program_line = f"   - Momcozy Regional Program / Merchant Sub-ID: {sub_id}" + (f" ({regional_prog})" if regional_prog else "") if is_regional_sub else ""
 
     scope_action = (
+        f"FULL PUBLISHER CLAWBACK & REGIONAL PROGRAM REMOVAL: Immediately reverse 100% of pending/approved commissions for Publisher #{pub_id} under Momcozy Regional Program / Merchant Sub-ID: {sub_id} over the trailing 30 days and remove Publisher #{pub_id}."
+        if is_regional_sub else
         f"SURGICAL SUB-ID ACTION REQUIRED: Because Sub-ID '{sub_id}' operates under parent/sub-network Publisher #{pub_id}, "
         f"immediately block Sub-ID '{sub_id}' and void all commissions attributed to ({net}, #{pub_id}, Sub-ID='{sub_id}') without disrupting compliant sub-publishers."
         if sub_id else
@@ -244,7 +251,8 @@ def build_v6_enforcement_dossier(case: dict[str, Any], *, slot: str | None = Non
         f"   - Search Query & Slot: \"{kw}\" (Paid Search Position #{case.get('ad_position') or 1}, Display Domain: {case.get('display_domain') or 'www.momcozy.com'})",
         f"   - Google Verified Advertiser Payer: {payer} ({payer_loc}) — CONFIRMED NOT ON MOMCOZY OFFICIAL PAYER WHITELIST",
         f"   - Affiliate Triple: Network={net} | Publisher ID=#{pub_id} | Sub-ID={sub_id or 'N/A (Direct)'}",
-        f"   - {desk['ref_label']}: {click_ref} | Google Ads Campaign ID (gad_campaignid): {gad_cid}",
+        program_line,
+        f"   - {desk['ref_label']}: {click_ref} | Google Ads Campaign ID (gad_campaignid): {gad_cid}{fosho_meta}",
         f"   - Captured Final Landing URL: {case.get('final_url') or case.get('ad_url') or '—'}",
         banner_block, repeat_block,
         "\n2. REQUESTED ENFORCEMENT ACTIONS (WITHIN 48 BUSINESS HOURS)",

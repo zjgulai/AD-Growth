@@ -235,6 +235,8 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("PUT", "/api/v6/brand-cases"),
     ("PATCH", "/api/v6/brand-cases"),
     ("DELETE", "/api/v6/brand-cases"),
+    ("POST", "/api/v6/velocity"),
+    ("POST", "/api/v6/launch-radar"),
 )
 
 

@@ -25,6 +25,8 @@ CORE_TABLE_TIMESTAMPS: dict[str, str] = {
     "traffic_defense_snapshots": "uploaded_at",
     "brand_bidding_incidents": "uploaded_at",
     "brand_guard_cases": "updated_at",
+    "competitor_ad_snapshots": "uploaded_at",
+    "competitor_launch_events": "detected_at",
     "competitor_aff_snapshots": "uploaded_at",
     "entry_c_radar_runs": "created_at",
     "competitor_voc_snapshots": "uploaded_at",
