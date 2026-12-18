@@ -208,7 +208,7 @@ def test_mcp_64_tools_annotations_and_async_job_handoff_for_9market_triage(tmp_p
     _fresh_store(tmp_path, monkeypatch)
     mcp_server.compose_local_mcp()
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 64
+    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 66
     for name, tool in tools.items():
         ann = tool.annotations
         assert all(isinstance(getattr(ann, k), bool) for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")), name

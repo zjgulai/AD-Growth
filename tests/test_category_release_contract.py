@@ -17,14 +17,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_release_version_and_static_assets_agree():
     client = TestClient(app_module.app)
-    assert client.get('/healthz').json()['version'] == __version__ == '6.0.0-alpha2'
+    assert client.get('/healthz').json()['version'] == __version__ == '6.0.0-beta1'
     soup = BeautifulSoup(client.get('/').text, 'html.parser')
     assert soup.select_one('#category-blitz-mount')
     assert not soup.select('#tile-grid')
     assets = [node['src'] for node in soup.select('script[src]')]
-    assert assets.count('/static/category_blitz.js?v=6.0.0a2') == 1
+    assert assets.count('/static/category_blitz.js?v=6.0.0b1') == 1
     assert len(soup.select('button.nav-link')) == 5
-    for i, count in enumerate((3, 7, 5, 6, 3), start=1):
+    for i, count in enumerate((3, 7, 6, 6, 3), start=1):
         buttons = soup.select(f'#sub-0{i}-seg button.seg-item')
         assert len(buttons) == count
         assert all('hidden' not in b.attrs and 'display:none' not in b.get('style', '') for b in buttons)
@@ -41,7 +41,7 @@ def test_release_version_and_static_assets_agree():
 
 def test_new_mcp_tools_are_registered_and_executable():
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == len(TOOL_METADATA) == 64
+    assert len(tools) == len(TOOL_METADATA) == 66
     for name in ('run_category_blitz_teardown', 'generate_category_whitespace_counter_play'):
         assert name in tools
         ann = tools[name].annotations

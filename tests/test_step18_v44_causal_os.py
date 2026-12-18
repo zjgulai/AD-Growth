@@ -244,7 +244,7 @@ def test_rbac_guest_readonly_vs_operator_uploads_and_10mb_csv_guard(prod_env, tm
 def test_mcp_39_tools_registered_and_v44_tools_functional(tmp_path, monkeypatch):
     st = AdGrowthStore(str(tmp_path / "mcp-v44.duckdb"))
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 64
+    assert len(mcp_server.mcp._tool_manager._tools) == 66
     assert "reset" in inspect.signature(mcp_server.evaluate_geo_did_incrementality_csv).parameters
     assert "reset" in inspect.signature(mcp_server.audit_t4_audience_freshness_and_click_fraud).parameters
 
@@ -293,9 +293,9 @@ def test_v44_preserves_5_step_nav_zero_gradient_and_kander_modularity():
     cmdk = (REPO_ROOT / "static" / "cmdk.js").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") == 13
-    assert 'src="/static/causal_os.js?v=6.0.0a2"' in html
-    assert html.index('src="/static/omnichannel.js?v=6.0.0a2"') < html.index('src="/static/causal_os.js?v=6.0.0a2"') < html.index('src="/static/cmdk.js?v=6.0.0a2"')
+    assert html.count("<script") == 14
+    assert 'src="/static/causal_os.js?v=6.0.0b1"' in html
+    assert html.index('src="/static/omnichannel.js?v=6.0.0b1"') < html.index('src="/static/causal_os.js?v=6.0.0b1"') < html.index('src="/static/cmdk.js?v=6.0.0b1"')
     assert 'id="sub-01-overview"' in html and 'id="sub-01-trigger"' in html and 'id="sub-01-causal"' in html
     assert 'id="sub-02-defense"' in html
     assert "linear-gradient" not in css and "radial-gradient" not in css

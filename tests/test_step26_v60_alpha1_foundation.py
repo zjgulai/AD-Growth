@@ -243,7 +243,7 @@ def test_mcp_62_tools_annotations_kander_line_limits_and_zero_impeccable(tmp_pat
     _setup_store(tmp_path, monkeypatch)
     mcp_server.compose_local_mcp()
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 64
+    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 66
     for name, tool in tools.items():
         ann = tool.annotations
         assert all(isinstance(getattr(ann, k), bool) for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")), name

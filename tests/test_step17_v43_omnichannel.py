@@ -225,7 +225,7 @@ def test_rbac_blocks_guest_uploads_and_enforces_csv_10mb_limit(prod_env, tmp_pat
 def test_mcp_current_tools_registered_and_v43_tools_functional(tmp_path, monkeypatch):
     st = mk_store(tmp_path / "mcp-v43.duckdb")
     monkeypatch.setattr(mcp_server, "store", st)
-    assert len(mcp_server.mcp._tool_manager._tools) == 64
+    assert len(mcp_server.mcp._tool_manager._tools) == 66
     assert "reset" in inspect.signature(mcp_server.analyze_amazon_search_terms_csv).parameters
     assert "reset" in inspect.signature(mcp_server.evaluate_creator_affiliate_detox_csv).parameters
     assert "reset" in inspect.signature(mcp_server.scan_sku_health_sabc_with_degradation).parameters
@@ -254,9 +254,9 @@ def test_v43_preserves_5_step_nav_split_js_and_zero_gradient_contract():
     cmdk = (REPO_ROOT / "static" / "cmdk.js").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") == 13
-    assert 'src="/static/omnichannel.js?v=6.0.0a2"' in html
-    assert html.index('src="/static/omnichannel.js?v=6.0.0a2"') < html.index('src="/static/cmdk.js?v=6.0.0a2"')
+    assert html.count("<script") == 14
+    assert 'src="/static/omnichannel.js?v=6.0.0b1"' in html
+    assert html.index('src="/static/omnichannel.js?v=6.0.0b1"') < html.index('src="/static/cmdk.js?v=6.0.0b1"')
     assert 'id="sub-02-amazonppc"' in html
     assert 'id="sub-04-skuhealth"' in html and 'id="sub-04-creators"' in html
     assert "linear-gradient" not in css and "radial-gradient" not in css
