@@ -7,9 +7,7 @@ no fetch logic is reimplemented here, and no voc_miner clustering/SKU/compliance
 """
 from __future__ import annotations
 
-import math
-import time
-import uuid
+import math, time, uuid
 from datetime import datetime, timezone
 from typing import Any
 
@@ -46,10 +44,8 @@ def discover_connectors(store: Any, scenario: str = "all", tier: str = "all") ->
         "connectors": connectors, "connector_count": len(connectors),
         "policy": policy,
         "sft_social_pool": {**usage, "hourly_cap": SFT_POOL_HOURLY_CAP, "daily_cap": SFT_POOL_DAILY_CAP, "sft_global_daily_cap": SFT_GLOBAL_DAILY_CAP, "note": "六平台共享池:instagram/youtube/tiktok/x/reddit/linkedin"},
-        "spend_today_usd": hub.spend_today_usd(store),
-        "spend_month_usd": hub.spend_month_usd(store),
-        "monid_key_configured": monid_key_configured(),
-        "generated_at": _now_iso(), "cost_usd": 0.0,
+        "spend_today_usd": hub.spend_today_usd(store), "spend_month_usd": hub.spend_month_usd(store),
+        "monid_key_configured": monid_key_configured(), "generated_at": _now_iso(), "cost_usd": 0.0,
     }
 
 
@@ -79,22 +75,14 @@ def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20
         or usage["pool_daily_used"] >= (conn["free_quota_daily"] or 10**9)
         or usage["sft_global_daily_used"] >= SFT_GLOBAL_DAILY_CAP
     )
-    spend_today = hub.spend_today_usd(store)
-    spend_month = hub.spend_month_usd(store)
-    if conn["tier"] == "free_zero":
-        verdict = "QUOTA_EXHAUSTED_WILL_WATERFALL" if pool_exhausted else "ALLOW_FREE"
-    elif ratio >= catalog.PRICE_TRAP_RATIO_THRESHOLD or conn["price_trap_warning"]:
-        verdict = "WARN_PRICE_TRAP"
-    elif policy["max_cost_zero_lock"]:
-        verdict = "BLOCKED_MAX_COST_ZERO_LOCK"
-    elif est > policy["per_run_cap_usd"]:
-        verdict = "BLOCKED_PER_RUN_CAP"
-    elif spend_today + est > policy["daily_workspace_cap_usd"]:
-        verdict = "BLOCKED_DAILY_WORKSPACE_CAP"
-    elif spend_month + est > policy["monthly_workspace_cap_usd"]:
-        verdict = "BLOCKED_MONTHLY_BUDGET_CAP"
-    else:
-        verdict = "ALLOW_WITHIN_CAP"
+    spend_today, spend_month = hub.spend_today_usd(store), hub.spend_month_usd(store)
+    if conn["tier"] == "free_zero": verdict = "QUOTA_EXHAUSTED_WILL_WATERFALL" if pool_exhausted else "ALLOW_FREE"
+    elif ratio >= catalog.PRICE_TRAP_RATIO_THRESHOLD or conn["price_trap_warning"]: verdict = "WARN_PRICE_TRAP"
+    elif policy["max_cost_zero_lock"]: verdict = "BLOCKED_MAX_COST_ZERO_LOCK"
+    elif est > policy["per_run_cap_usd"]: verdict = "BLOCKED_PER_RUN_CAP"
+    elif spend_today + est > policy["daily_workspace_cap_usd"]: verdict = "BLOCKED_DAILY_WORKSPACE_CAP"
+    elif spend_month + est > policy["monthly_workspace_cap_usd"]: verdict = "BLOCKED_MONTHLY_BUDGET_CAP"
+    else: verdict = "ALLOW_WITHIN_CAP"
     return {
         "connector_id": connector_id, "connector": {**conn, "is_configured": catalog.connector_is_configured(conn, store), "config_source": catalog.connector_config_source(conn, store)},
         "planned_calls": planned_calls, "planned_calls_per_country": per_country_calls,

@@ -273,7 +273,7 @@ def test_v42_preserves_5_step_nav_split_js_and_zero_gradient_contract():
     cmdk = (REPO_ROOT / "static" / "cmdk.js").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") == 12
+    assert html.count("<script") == 13
     assert html.index('src="/static/content_compliance.js?v=6.0.0a2"') < html.index('src="/static/cmdk.js?v=6.0.0a2"')
     assert 'id="sub-03-seg"' in html
     assert 'id="sub-03-content"' in html and 'id="sub-03-compliance"' in html

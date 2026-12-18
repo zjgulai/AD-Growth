@@ -288,7 +288,7 @@ def test_mcp_48_tools_registered_and_zero_secret_leakage_in_mcp_and_skill_md(tmp
     assert secret not in readiness_text
     assert "QZ7X" not in readiness_text
     skill_md = render_skill_md(st)
-    assert "mcp_tools_count: 62" in skill_md
+    assert "mcp_tools_count: 64" in skill_md
     assert secret not in skill_md
     assert "QZ7X" not in skill_md
     assert "Data Hub" in skill_md or "data_hub" in skill_md

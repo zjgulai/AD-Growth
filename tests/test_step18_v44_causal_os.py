@@ -293,7 +293,7 @@ def test_v44_preserves_5_step_nav_zero_gradient_and_kander_modularity():
     cmdk = (REPO_ROOT / "static" / "cmdk.js").read_text(encoding="utf-8")
 
     assert html.count('<button class="nav-link') == 5
-    assert html.count("<script") == 12
+    assert html.count("<script") == 13
     assert 'src="/static/causal_os.js?v=6.0.0a2"' in html
     assert html.index('src="/static/omnichannel.js?v=6.0.0a2"') < html.index('src="/static/causal_os.js?v=6.0.0a2"') < html.index('src="/static/cmdk.js?v=6.0.0a2"')
     assert 'id="sub-01-overview"' in html and 'id="sub-01-trigger"' in html and 'id="sub-01-causal"' in html
