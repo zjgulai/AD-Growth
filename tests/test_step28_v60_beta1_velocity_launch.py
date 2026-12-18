@@ -63,7 +63,7 @@ def test_11_momcozy_production_affiliate_links_1_to_1_calibration(tmp_path, monk
     assert scan_v6_fingerprint_chain(["https://momcozy.com/?utm_source=cj&utm_campaign=9901&cjevent=cj1"])["sub_id"] == ""
     assert scan_v6_fingerprint_chain(["https://momcozy.com/?utm_source=rakuten&raneaid=8802&ransiteid=rk1"])["sub_id"] == ""
     for sub_host in MOMCOZY_SUBDOMAINS:
-        tr = triage_serp_ad_zero_click(store, {"market": "US", "keyword": "momcozy", "display_domain": sub_host, "ad_url": f"https://{sub_host}/", "verified_payer_name": "Momcozy Official"})
+        tr = triage_serp_ad_zero_click(store, {"market": "US", "keyword": "momcozy", "display_domain": sub_host, "ad_url": f"https://{sub_host}/", "verified_payer_name": "Hong Kong Lute Technology Co., Limited"})
         assert tr["triage_verdict"] == "OFFICIAL_CLEAN", sub_host
 
 
@@ -241,7 +241,7 @@ def test_mcp_66_tools_complete_4bool_annotations_and_45s_async_job_handoff(tmp_p
     mcp_server.compose_local_mcp()
     tools = mcp_server.mcp._tool_manager._tools
     assert DEFAULT_WAIT_BUDGET_SEC == 45.0
-    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 66
+    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 68
     for name, tool in tools.items():
         ann = tool.annotations
         assert all(isinstance(getattr(ann, k), bool) for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")), name
@@ -285,7 +285,7 @@ def test_stitch_08_2_anti_slop_zero_touch_critical_files_and_line_caps():
         cnt = len((REPO_ROOT / rel).read_text(encoding="utf-8").splitlines())
         assert cnt <= cap, f"{rel} has {cnt} lines > {cap}"
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert html.count("<script") == 14 and "竞对风向与新品雷达" in html
+    assert html.count("<script") == 15 and "竞对风向与新品雷达" in html
     js = (STATIC / "velocity_launch_v6.js").read_text(encoding="utf-8")
     for hook in ("竞对投放变化率与新品雷达", "按周快照", "大促按日", "立即更新快照", "推送选品群", "生成截流词单"):
         assert hook in js

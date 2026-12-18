@@ -19,6 +19,7 @@
       { title: "打开 T4 人群新鲜度锁与反欺诈雷达", subtitle: "02 子标签", action: "sub02:defense", keywords: "t4 audience freshness click fraud listing hijack 人群 反欺诈 跟卖" },
       { title: "打开品牌词违规竞价抓捕 (TM+)", subtitle: "02 子标签", action: "sub02:brandguard", keywords: "brand bidding trademark tm affiliate hijack uncloak clawback 品牌词 商标 联盟 劫持 解包" },
       { title: "打开竞对投放变化率与新品雷达", subtitle: "03 子标签", action: "sub03:velocity", keywords: "creative velocity launch radar shopify sitemap 双口径 变化率 新品雷达 竞对风向" },
+      { title: "打开搜索词池格局与 12 组策略交付舱", subtitle: "03 子标签", action: "sub03:pool", keywords: "keyword planner pool dislocation 12 groups google ads editor ad-agent 词池 错位表 12组词单 策略交付" },
       { title: "打开 NA/EU 双轨内容工厂", subtitle: "03 子标签", action: "sub03:content", keywords: "trustbrief tiktok hook content factory 内容工厂" },
       { title: "打开四道 P0 合规否决闸审计器", subtitle: "03 子标签", action: "sub03:compliance", keywords: "g1 g2 g3 g4 fda ftc gdpr veto 合规" },
       { title: "打开 Entry-C 微美分雷达与一拍三剪拓扑", subtitle: "03 子标签", action: "sub03:radar", keywords: "entry-c radar micro cent one shoot multi cut evergreen 雷达 一拍三剪" },
@@ -125,7 +126,7 @@
   }
   function activateSub03(tab) {
     switchView("category");
-    const order = ["matrix", "velocity", "content", "compliance", "radar", "voc"];
+    const order = ["matrix", "velocity", "pool", "content", "compliance", "radar", "voc"];
     const btn = document.querySelectorAll("#sub-03-seg .seg-item")[order.indexOf(tab)];
     if (typeof switchSub03 === "function") switchSub03(tab, btn);
   }

@@ -66,7 +66,7 @@ def main() -> None:
                         bounds = container.evaluate("b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,overflow:b.scrollWidth>b.clientWidth+1}}")
                         assert not bounds['overflow'], (width, theme, view, bounds)
                         buttons = page.locator(f'#sub-0{index}-seg button.seg-item')
-                        assert buttons.count() == (3, 7, 6, 6, 3)[index - 1]
+                        assert buttons.count() == (3, 7, 7, 6, 3)[index - 1]
                         # Measure every button simultaneously, before Playwright may scroll one into view.
                         for button in buttons.all():
                             geometry = button.evaluate(GEOMETRY)

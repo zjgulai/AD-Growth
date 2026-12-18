@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
-  <title>Momcozy AD-Growth v6.0.0-beta1 · 增长经营工作台</title>
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0b1" />
-  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0b1" />
+  <title>Momcozy AD-Growth v6.0.0-rc1 · 增长经营工作台</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0rc1" />
+  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0rc1" />
 </head>
 <body>
 <header class="top-nav">
@@ -15,7 +15,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v6.0.0-beta1</div>
+        <div class="brand-ver">v6.0.0-rc1</div>
       </div>
     </div>
     <div class="segmented slot-switch" id="workspace-slot-seg" aria-label="工作区槽位" title="三槽物理隔离：NA 北美 / EU 欧洲 / 沙盒演练">
@@ -359,6 +359,7 @@
       <div class="segmented" id="sub-03-seg">
         <button class="seg-item active" data-sub03="matrix" onclick="switchSub03('matrix', this)">语料沙盘与指纹</button>
         <button class="seg-item" data-sub03="velocity" onclick="switchSub03('velocity', this)">竞对风向与新品雷达</button>
+        <button class="seg-item" data-sub03="pool" onclick="switchSub03('pool', this)">词池与策略交付舱</button>
         <button class="seg-item" data-sub03="content" onclick="switchSub03('content', this)">NA/EU 内容工厂</button>
         <button class="seg-item" data-sub03="compliance" onclick="switchSub03('compliance', this)">四道合规否决闸</button>
         <button class="seg-item" data-sub03="radar" onclick="switchSub03('radar', this)">Entry-C 雷达</button>
@@ -414,6 +415,9 @@
     </div>
     <div id="sub-03-velocity" style="display:none;">
       <div id="velocity-launch-v6-mount"></div>
+    </div>
+    <div id="sub-03-pool" style="display:none;">
+      <div id="keyword-strategy-v6-mount"></div>
     </div>
     <div id="sub-03-content" style="display:none;">
       <div class="tile-card">
@@ -852,19 +856,20 @@
 </div>
 <div class="cmdk-overlay" id="cmdk-overlay" onclick="closeCmdK()"><div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="全局命令面板" onclick="event.stopPropagation()"><input id="cmdk-input" class="cmdk-input" aria-label="搜索命令" placeholder="搜索工作区、SKU、参数或动作…"/><div id="cmdk-results"></div></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="/static/ui_craft.js?v=6.0.0b1"></script>
-<script src="/static/warroom.js?v=6.0.0b1"></script>
-<script src="/static/v4.js?v=6.0.0b1"></script>
-<script src="/static/content_compliance.js?v=6.0.0b1"></script>
-<script src="/static/omnichannel.js?v=6.0.0b1"></script>
-<script src="/static/causal_os.js?v=6.0.0b1"></script>
-<script src="/static/live_radar.js?v=6.0.0b1"></script>
-<script src="/static/data_hub.js?v=6.0.0b1"></script>
-<script src="/static/brand_aff_intel.js?v=6.0.0b1"></script>
-<script src="/static/brand_cases_v6.js?v=6.0.0b1"></script>
-<script src="/static/cmdk.js?v=6.0.0b1"></script>
-<script src="/static/category_blitz.js?v=6.0.0b1"></script>
-<script src="/static/category_strategy.js?v=6.0.0b1"></script>
-<script src="/static/velocity_launch_v6.js?v=6.0.0b1"></script>
+<script src="/static/ui_craft.js?v=6.0.0rc1"></script>
+<script src="/static/warroom.js?v=6.0.0rc1"></script>
+<script src="/static/v4.js?v=6.0.0rc1"></script>
+<script src="/static/content_compliance.js?v=6.0.0rc1"></script>
+<script src="/static/omnichannel.js?v=6.0.0rc1"></script>
+<script src="/static/causal_os.js?v=6.0.0rc1"></script>
+<script src="/static/live_radar.js?v=6.0.0rc1"></script>
+<script src="/static/data_hub.js?v=6.0.0rc1"></script>
+<script src="/static/brand_aff_intel.js?v=6.0.0rc1"></script>
+<script src="/static/brand_cases_v6.js?v=6.0.0rc1"></script>
+<script src="/static/cmdk.js?v=6.0.0rc1"></script>
+<script src="/static/category_blitz.js?v=6.0.0rc1"></script>
+<script src="/static/category_strategy.js?v=6.0.0rc1"></script>
+<script src="/static/velocity_launch_v6.js?v=6.0.0rc1"></script>
+<script src="/static/keyword_strategy_v6.js?v=6.0.0rc1"></script>
 </body>
 </html>

@@ -275,7 +275,7 @@ def test_mcp_48_tools_registered_and_zero_secret_leakage_in_mcp_and_skill_md(tmp
     secret = "<test-only-monid-noleak-QZ7X>"
     vault.save_provider_credential(st, "MONID_API_KEY", secret, updated_by="pytest")
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == 66
+    assert len(tools) == 68
     for name in ["list_provider_credentials_readiness", "discover_and_inspect_data_connectors", "execute_budget_guarded_data_collection", "ingest_free_youtube_reddit_voc_to_counter_pack", "calculate_data_stack_unit_economics"]:
         assert callable(getattr(mcp_server, name))
     readiness_text = mcp_server.list_provider_credentials_readiness()
@@ -288,7 +288,7 @@ def test_mcp_48_tools_registered_and_zero_secret_leakage_in_mcp_and_skill_md(tmp
     assert secret not in readiness_text
     assert "QZ7X" not in readiness_text
     skill_md = render_skill_md(st)
-    assert "mcp_tools_count: 66" in skill_md
+    assert "mcp_tools_count: 68" in skill_md
     assert secret not in skill_md
     assert "QZ7X" not in skill_md
     assert "Data Hub" in skill_md or "data_hub" in skill_md

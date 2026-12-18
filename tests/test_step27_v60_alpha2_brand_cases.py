@@ -58,7 +58,7 @@ def test_tian_yu_impact_2501885_banner_2939095_full_forensic_reconstruction(tmp_
 
 def test_zero_click_payer_triage_skips_official_momcozy_without_wasting_clicks(tmp_path, monkeypatch):
     store = _fresh_store(tmp_path, monkeypatch)
-    for payer in ("Momcozy Official", "Hong Kong Lute Technology Co., Limited"):
+    for payer in ("深圳市路特创新科技有限公司", "Hong Kong Lute Technology Co., Limited"):
         row = {"market": "US", "keyword": "momcozy m5", "display_domain": "www.momcozy.com", "ad_url": "https://momcozy.com/products/m5", "headline": "Momcozy Official M5", "verified_payer_name": payer}
         triage = triage_serp_ad_zero_click(store, row)
         assert triage["triage_verdict"] == "OFFICIAL_CLEAN" and triage["zero_click_flagged"] is False and triage["needs_stage2_uncloak"] is False
@@ -72,7 +72,7 @@ def test_shopping_card_unauthorized_reseller_disorderly_pricing_flagged_p1(tmp_p
     tr = triage_serp_ad_zero_click(store, grey)
     assert tr["triage_verdict"] == "P1_UNAUTHORIZED_RESELLER_SHOPPING" and tr["zero_click_flagged"] is True
     assert "高于官方基准" in tr["price_anomaly_note"]
-    clean_shop = {"market": "US", "keyword": "momcozy m5", "ad_slot_type": "shopping_card", "display_domain": "momcozy.com", "ad_url": "https://momcozy.com/products/m5", "verified_payer_name": "Momcozy Official", "price_text": "$199.99"}
+    clean_shop = {"market": "US", "keyword": "momcozy m5", "ad_slot_type": "shopping_card", "display_domain": "momcozy.com", "ad_url": "https://momcozy.com/products/m5", "verified_payer_name": "ROOT INNOVATION TECHNOLOGY CO.,LTD", "price_text": "$199.99"}
     assert triage_serp_ad_zero_click(store, clean_shop)["triage_verdict"] == "OFFICIAL_CLEAN"
 
 
@@ -208,7 +208,7 @@ def test_mcp_64_tools_annotations_and_async_job_handoff_for_9market_triage(tmp_p
     _fresh_store(tmp_path, monkeypatch)
     mcp_server.compose_local_mcp()
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 66
+    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 68
     for name, tool in tools.items():
         ann = tool.annotations
         assert all(isinstance(getattr(ann, k), bool) for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")), name

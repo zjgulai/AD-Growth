@@ -165,13 +165,13 @@ def test_category_blitz_supports_bm04_category_drill_without_breaking_default_64
 
 def test_official_ad_payer_whitelist_matching_rejects_tian_yu_and_passes_official(tmp_path, monkeypatch):
     store = _setup_store(tmp_path, monkeypatch)
-    assert len(list_official_payers(store)) >= 4
+    assert len(list_official_payers(store)) >= 3
     assert is_verified_official_payer("TIAN, YU", domain="momcozy.com", store=store) is False
     assert is_verified_official_payer("Momcozy Official Fake LLC", domain="momcozy.com", store=store) is False
-    assert is_verified_official_payer("Momcozy Official", domain="phishing-momcozy.example", store=store) is False
-    assert is_verified_official_payer("Momcozy Official", domain="momcozy.com", store=store) is True
+    assert is_verified_official_payer("香港路特科技有限公司", domain="phishing-momcozy.example", store=store) is False
+    assert is_verified_official_payer("ROOT INNOVATION TECHNOLOGY CO.,LTD", domain="momcozy.com", store=store) is True
     assert is_verified_official_payer("hong kong lute technology co., limited", domain="https://de.momcozy.com/products/bm04", store=store) is True
-    assert is_verified_official_payer("路特创新", domain="uk.momcozy.com", store=store) is True
+    assert is_verified_official_payer("深圳市路特创新科技有限公司", domain="uk.momcozy.com", store=store) is True
 
 
 def test_design_md_yaml_frontmatter_and_token_completeness():
@@ -243,7 +243,7 @@ def test_mcp_62_tools_annotations_kander_line_limits_and_zero_impeccable(tmp_pat
     _setup_store(tmp_path, monkeypatch)
     mcp_server.compose_local_mcp()
     tools = mcp_server.mcp._tool_manager._tools
-    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 66
+    assert len(tools) == len(TOOL_METADATA) == build_public_manifest()["tool_count"] == 68
     for name, tool in tools.items():
         ann = tool.annotations
         assert all(isinstance(getattr(ann, k), bool) for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")), name
