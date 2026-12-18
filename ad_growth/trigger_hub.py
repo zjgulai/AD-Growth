@@ -382,11 +382,9 @@ def synthesize_cross_domain_trigger_hub(store) -> dict[str, Any]:
             "CAUSAL_INCREMENTALITY_VETOES_PLATFORM_ATTRIBUTION",
             "因果增量证据优先：冻结追加预算，先排除品牌词/自然流蚕食并补足有效 geo pair，禁止按平台自报 ROAS 放量。",
             {
-                "platform_roas": platform_roas,
-                "iroas": geo.get("iroas"),
+                "platform_roas": platform_roas, "iroas": geo.get("iroas"),
                 "attribution_inflation_pct": geo.get("attribution_inflation_pct"),
-                "brand_crowding_out": geo.get("brand_crowding_out"),
-                "organic_cannibalization": geo.get("organic_cannibalization"),
+                "brand_crowding_out": geo.get("brand_crowding_out"), "organic_cannibalization": geo.get("organic_cannibalization"),
             },
         )
     if geo.get("honest_low_sample") and growth_claims:
@@ -400,25 +398,15 @@ def synthesize_cross_domain_trigger_hub(store) -> dict[str, Any]:
 
     conflicts.sort(key=lambda x: (x["conflict_type"], x["sku_code"], x["channel"]))
     return {
-        "status": "ok",
-        "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
-        "scanned_engines": SCANNED_ENGINES,
-        "engine_count": len(SCANNED_ENGINES),
-        "engine_errors": engine_errors,
-        "raw_signal_count": len(signals),
-        "deduplicated_count": len(incidents),
+        "status": "ok", "generated_at": dt.datetime.now().isoformat(timespec="seconds"),
+        "scanned_engines": SCANNED_ENGINES, "engine_count": len(SCANNED_ENGINES), "engine_errors": engine_errors,
+        "raw_signal_count": len(signals), "deduplicated_count": len(incidents),
         "folded_symptom_count": sum(int(x["folded_symptom_count"]) for x in incidents),
         "tier_counts": {tier: sum(1 for x in incidents if x["tier"] == tier) for tier in TIER_ORDER},
         "priority_order": [
-            "TIER1_COMPLIANCE(医疗/合规/隐私/跟卖一票否决)",
-            "TIER2_SAFETY_TRACKING_DEFENSE(L0/T6/点击欺诈/T4过期)",
-            "TIER3_INVENTORY_MARGIN(库存与毛利生命线)",
-            "TIER4_GROWTH_CAUSAL_OPT(增长与因果优化)",
+            "TIER1_COMPLIANCE(医疗/合规/隐私/跟卖一票否决)", "TIER2_SAFETY_TRACKING_DEFENSE(L0/T6/点击欺诈/T4过期)",
+            "TIER3_INVENTORY_MARGIN(库存与毛利生命线)", "TIER4_GROWTH_CAUSAL_OPT(增长与因果优化)",
         ],
-        "incidents": incidents,
-        "strategic_conflict_count": len(conflicts),
-        "conflicts": conflicts,
-        "v6_cockpit": summarize_v6_three_axes(store),
-        "auto_write_allowed": False,
-        "decision_support_only": True,
+        "incidents": incidents, "strategic_conflict_count": len(conflicts), "conflicts": conflicts,
+        "v6_cockpit": summarize_v6_three_axes(store), "auto_write_allowed": False, "decision_support_only": True,
     }
