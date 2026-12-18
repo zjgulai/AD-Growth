@@ -39,6 +39,7 @@ async function refreshToolsData() {
     ]);
     toolsCatalog = catalog;
     toolsCredentials = Object.fromEntries((credentials.credentials || []).map(row => [row.key_name, row]));
+    renderToolsPolicyStrip(catalog);
     renderToolsVault(credentials);
     const badge = document.getElementById("tools-role-badge");
     if (badge && badge.style.display !== "none") badge.textContent = `${toolsUserRole} · Keys ${credentials.configured_count || 0}/${credentials.total_count || 9}`;
@@ -291,6 +292,33 @@ function copySnippet(id) {
 function closeInspectDrawer() {
   toolsOpenConnectorId = "";
   document.getElementById("inspect-drawer-bg").classList.remove("open");
+}
+
+function renderToolsPolicyStrip(catalog) {
+  const p = (catalog && catalog.policy) || {};
+  const mSpend = Number(catalog?.spend_month_usd || 0);
+  const mCap = Number(p.monthly_workspace_cap_usd ?? 220);
+  const pill = document.getElementById("tools-monthly-pill");
+  if (pill) {
+    pill.textContent = `月度消耗 $${mSpend.toFixed(2)} / $${mCap.toFixed(2)}`;
+    pill.className = mSpend >= mCap ? "pill err" : "pill blue";
+  }
+  const fields = [["tools-per-run-cap", p.per_run_cap_usd ?? 0.5], ["tools-daily-cap", p.daily_workspace_cap_usd ?? 5], ["tools-monthly-cap", mCap]];
+  const isAdmin = toolsUserRole === "admin";
+  fields.forEach(([id, val]) => { const el = document.getElementById(id); if (el) { el.value = val; el.disabled = !isAdmin; } });
+  const btn = document.getElementById("tools-policy-save");
+  if (btn) btn.style.display = isAdmin ? "" : "none";
+}
+
+async function saveToolsBudgetPolicy() {
+  const body = {
+    per_run_cap_usd: parseFloat(document.getElementById("tools-per-run-cap")?.value || "0.5"),
+    daily_workspace_cap_usd: parseFloat(document.getElementById("tools-daily-cap")?.value || "5"),
+    monthly_workspace_cap_usd: parseFloat(document.getElementById("tools-monthly-cap")?.value || "220"),
+  };
+  const resp = await fetch("/api/v4/data-hub/policy", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!resp.ok) { alert(resp.status === 403 ? "仅 admin 可调整预算上限" : "预算策略保存失败"); return; }
+  await refreshToolsData();
 }
 
 bootToolsPage();

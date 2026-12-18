@@ -4,9 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="color-scheme" content="light dark" />
-<title>数据工具库 · Momcozy AD-Growth v6.0.0-alpha1</title>
-<link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0a1" />
-  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0a1" />
+<title>数据工具库 · Momcozy AD-Growth v6.0.0-alpha2</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0a2" />
+  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0a2" />
 <style>
   html, body { margin: 0; padding: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
   .tools-topbar { position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
@@ -75,7 +75,20 @@
 <main class="tools-wrap">
   <section class="tools-hero" style="padding:12px 0 18px;">
     <h1 style="font-size:1.25rem;font-weight:600;margin:0 0 6px;">跨境数据采集工具选型中心</h1>
-    <p>7 大场景 × 24+ 连接器，全部标注实测单价、共享池配额与防烧钱规则。询价永远零扣费，执行受单次与单日双重预算保护。</p>
+    <p>7 大场景 × 24+ 连接器，全部标注实测单价、共享池配额与防烧钱规则。询价永远零扣费，执行受单次、单日与 $220 月度三重硬预算熔断保护。</p>
+  </section>
+
+  <section class="tile-card" id="tools-policy-strip">
+    <div class="tile-hd">
+      <div><span class="tile-hd-title">工作区预算熔断策略条</span><span class="pill blue" id="tools-monthly-pill" style="margin-left:8px;">月度消耗 $0.00 / $220.00</span></div>
+      <span class="tile-hd-mono">超月度上限硬熔断拦截</span>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+      <label style="font-size:12.5px;color:var(--ink-secondary);">单次上限 ($)<br/><input type="number" id="tools-per-run-cap" step="0.05" min="0" value="0.50" style="width:105px;margin-top:4px;" /></label>
+      <label style="font-size:12.5px;color:var(--ink-secondary);">单日上限 ($)<br/><input type="number" id="tools-daily-cap" step="0.5" min="0" value="5.00" style="width:105px;margin-top:4px;" /></label>
+      <label style="font-size:12.5px;color:var(--ink-secondary);">月度硬上限 ($)<br/><input type="number" id="tools-monthly-cap" step="5" min="0" value="220.00" style="width:115px;margin-top:4px;" /></label>
+      <button class="btn-pill primary sm" id="tools-policy-save" onclick="saveToolsBudgetPolicy()">更新预算上限</button>
+    </div>
   </section>
 
 
@@ -98,7 +111,7 @@
       <div class="mcp-field"><label>岗位预设</label><select id="mcp-preset" onchange="setMcpHubField('preset',this.value)"></select></div>
       <div class="mcp-field"><label>传输方式</label><select id="mcp-transport" onchange="setMcpHubField('transport',this.value)"></select></div>
     </div>
-    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 62 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
+    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 64 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
     <div class="empty-note" id="mcp-domain-note" style="margin-bottom:10px;"></div>
     <div class="mcp-config-box" id="mcp-config-output">加载配置模板中…</div>
     <div class="vault-actions" style="margin-top:10px;">
@@ -169,7 +182,7 @@
   </div>
 </div>
 
-<script src="/static/tools.js?v=6.0.0a1"></script>
-<script src="/static/mcp_hub.js?v=6.0.0a1"></script>
+<script src="/static/tools.js?v=6.0.0a2"></script>
+<script src="/static/mcp_hub.js?v=6.0.0a2"></script>
 </body>
 </html>

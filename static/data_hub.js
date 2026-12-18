@@ -35,7 +35,8 @@ function renderDataHubSkeleton() {
           <input type="checkbox" id="dh-allow-monid-wallet" /> 允许调用 Monid 充值余额 (0-Markup 付费池)
         </label>
         <label style="font-size:12.5px;color:var(--ink-secondary);">单次上限 ($)<br /><input type="number" id="dh-per-run-cap" step="0.01" min="0" style="width:110px;margin-top:4px;" /></label>
-        <label style="font-size:12.5px;color:var(--ink-secondary);">单日上限 ($)<br /><input type="number" id="dh-daily-cap" step="0.1" min="0" style="width:110px;margin-top:4px;" /></label>
+        <label style="font-size:12.5px;color:var(--ink-secondary);">单日上限 ($)<br /><input type="number" id="dh-daily-cap" step="0.1" min="0" style="width:105px;margin-top:4px;" /></label>
+        <label style="font-size:12.5px;color:var(--ink-secondary);">月度硬上限 ($)<br /><input type="number" id="dh-monthly-cap" step="5" min="0" style="width:110px;margin-top:4px;" /></label>
         <label style="font-size:12.5px;color:var(--ink-secondary);">缓存 TTL (天)<br /><input type="number" id="dh-cache-ttl" step="1" min="1" max="90" style="width:90px;margin-top:4px;" /></label>
         <button class="btn-pill primary sm" id="dh-policy-save" onclick="saveDataHubPolicy()">保存策略</button>
         <button class="btn-pill sm" id="dh-purge-btn" onclick="purgeDataHubCache()">立即清理过期缓存</button>
@@ -197,8 +198,10 @@ function renderDataHubPolicy(policy, role) {
   if (wallet) wallet.checked = !!policy.allow_monid_paid_wallet;
   perRun.value = policy.per_run_cap_usd;
   daily.value = policy.daily_workspace_cap_usd;
+  const monthly = document.getElementById("dh-monthly-cap");
+  if (monthly) monthly.value = policy.monthly_workspace_cap_usd ?? 220;
   ttl.value = policy.cache_ttl_days;
-  [lock, wallet, perRun, daily, ttl].forEach(el => { if (el) el.disabled = !isAdmin; });
+  [lock, wallet, perRun, daily, monthly, ttl].forEach(el => { if (el) el.disabled = !isAdmin; });
   const saveBtn = document.getElementById("dh-policy-save");
   if (saveBtn) saveBtn.style.display = isAdmin ? "" : "none";
   const purgeBtn = document.getElementById("dh-purge-btn");
@@ -264,6 +267,7 @@ async function saveDataHubPolicy() {
     allow_monid_paid_wallet: !!document.getElementById("dh-allow-monid-wallet")?.checked,
     per_run_cap_usd: parseFloat(document.getElementById("dh-per-run-cap").value || "0.5"),
     daily_workspace_cap_usd: parseFloat(document.getElementById("dh-daily-cap").value || "5"),
+    monthly_workspace_cap_usd: parseFloat(document.getElementById("dh-monthly-cap")?.value || "220"),
     cache_ttl_days: parseInt(document.getElementById("dh-cache-ttl").value || "7", 10),
   };
   const resp = await fetch("/api/v4/data-hub/policy", {

@@ -286,8 +286,8 @@ def test_competitor_aff_scan_uses_parallel_live_sweep_and_reports_cost(store, mo
 
 def test_mcp_58_tools_annotations_async_handoff_and_zero_secret_leakage():
     manifest = build_public_manifest()
-    assert manifest["tool_count"] == 62 and len(TOOL_METADATA) == 62
-    assert len(mcp_server.mcp._tool_manager._tools) == 62
+    assert manifest["tool_count"] == 64 and len(TOOL_METADATA) == 64
+    assert len(mcp_server.mcp._tool_manager._tools) == 64
     for name, meta in TOOL_METADATA.items():
         ann = meta["annotations"]
         assert all(isinstance(ann[k], bool) for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"))

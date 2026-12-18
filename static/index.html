@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
-  <title>Momcozy AD-Growth v6.0.0-alpha1 · 增长经营工作台</title>
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0a1" />
-  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0a1" />
+  <title>Momcozy AD-Growth v6.0.0-alpha2 · 增长经营工作台</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0a2" />
+  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0a2" />
 </head>
 <body>
 <header class="top-nav">
@@ -15,7 +15,7 @@
       <div class="brand-dot">M</div>
       <div>
         <div class="brand-title">Momcozy AD-Growth</div>
-        <div class="brand-ver">v6.0.0-alpha1</div>
+        <div class="brand-ver">v6.0.0-alpha2</div>
       </div>
     </div>
     <div class="segmented slot-switch" id="workspace-slot-seg" aria-label="工作区槽位" title="三槽物理隔离：NA 北美 / EU 欧洲 / 沙盒演练">
@@ -282,7 +282,13 @@
         </div>
       </div>
     </div>
-    <div id="sub-02-brandguard" style="display:none;"><div id="brandguard-panel-mount"></div></div>
+    <div id="sub-02-brandguard" style="display:none;">
+      <div id="brandcases-v6-mount"></div>
+      <details style="margin-top:12px;">
+        <summary style="font-size:12.5px;color:var(--ink-secondary);cursor:pointer;padding:6px 2px;">展开单次 SERP 原始快照与 CSV 导入调试台</summary>
+        <div id="brandguard-panel-mount" style="margin-top:8px;"></div>
+      </details>
+    </div>
     <div id="sub-02-g0g8">
     <div class="grid-2">
       <div class="drop-tray" id="meta-dropzone">
@@ -842,17 +848,18 @@
 </div>
 <div class="cmdk-overlay" id="cmdk-overlay" onclick="closeCmdK()"><div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="全局命令面板" onclick="event.stopPropagation()"><input id="cmdk-input" class="cmdk-input" aria-label="搜索命令" placeholder="搜索工作区、SKU、参数或动作…"/><div id="cmdk-results"></div></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="/static/ui_craft.js?v=6.0.0a1"></script>
-<script src="/static/warroom.js?v=6.0.0a1"></script>
-<script src="/static/v4.js?v=6.0.0a1"></script>
-<script src="/static/content_compliance.js?v=6.0.0a1"></script>
-<script src="/static/omnichannel.js?v=6.0.0a1"></script>
-<script src="/static/causal_os.js?v=6.0.0a1"></script>
-<script src="/static/live_radar.js?v=6.0.0a1"></script>
-<script src="/static/data_hub.js?v=6.0.0a1"></script>
-<script src="/static/brand_aff_intel.js?v=6.0.0a1"></script>
-<script src="/static/cmdk.js?v=6.0.0a1"></script>
-<script src="/static/category_blitz.js?v=6.0.0a1"></script>
-<script src="/static/category_strategy.js?v=6.0.0a1"></script>
+<script src="/static/ui_craft.js?v=6.0.0a2"></script>
+<script src="/static/warroom.js?v=6.0.0a2"></script>
+<script src="/static/v4.js?v=6.0.0a2"></script>
+<script src="/static/content_compliance.js?v=6.0.0a2"></script>
+<script src="/static/omnichannel.js?v=6.0.0a2"></script>
+<script src="/static/causal_os.js?v=6.0.0a2"></script>
+<script src="/static/live_radar.js?v=6.0.0a2"></script>
+<script src="/static/data_hub.js?v=6.0.0a2"></script>
+<script src="/static/brand_aff_intel.js?v=6.0.0a2"></script>
+<script src="/static/brand_cases_v6.js?v=6.0.0a2"></script>
+<script src="/static/cmdk.js?v=6.0.0a2"></script>
+<script src="/static/category_blitz.js?v=6.0.0a2"></script>
+<script src="/static/category_strategy.js?v=6.0.0a2"></script>
 </body>
 </html>

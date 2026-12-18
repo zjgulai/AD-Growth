@@ -43,6 +43,7 @@ function switchSub02(tab, btn) {
   if (tab === "amazonppc" && typeof refreshAmazonPpc === "function") refreshAmazonPpc();
   if (tab === "defense" && typeof refreshDefenseSummary === "function") refreshDefenseSummary();
   if (tab === "brandguard" && typeof refreshBrandGuard === "function") refreshBrandGuard();
+  if (tab === "brandguard" && typeof window.refreshBrandCasesV6 === "function") window.refreshBrandCasesV6();
   if (tab === "t6") refreshT6Monitor();
   if (tab === "preflight") { refreshPreflight(); refreshMetaRules(); }
 }
