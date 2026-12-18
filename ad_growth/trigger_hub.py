@@ -10,6 +10,7 @@ from ad_growth.budget_constitution import derive_t6_channels_from_meta_ads, run_
 from ad_growth.causal_service import causal_summary, defense_summary
 from ad_growth.decision_engine import generate_8gate_five_part_tickets
 from ad_growth.omnichannel_service import amazon_ppc_summary, creator_summary, sku_health_summary
+from ad_growth.v6_cockpit_bridge import build_v6_trigger_hub_signals, summarize_v6_three_axes
 
 TIER_ORDER = {
     "TIER1_COMPLIANCE": 1,
@@ -282,6 +283,8 @@ def synthesize_cross_domain_trigger_hub(store) -> dict[str, Any]:
     def collect_brand_guard() -> None:
         for item in brand_guard_trigger_rows(brand_guard_summary(store)):
             add(**item)
+        for v6_item in build_v6_trigger_hub_signals(store):
+            add(**v6_item)
 
     for engine, collector in [
         ("compliance_gate", collect_compliance), ("l0_reconciliation", collect_l0), ("meta_8gate", collect_meta_tickets),
@@ -415,6 +418,7 @@ def synthesize_cross_domain_trigger_hub(store) -> dict[str, Any]:
         "incidents": incidents,
         "strategic_conflict_count": len(conflicts),
         "conflicts": conflicts,
+        "v6_cockpit": summarize_v6_three_axes(store),
         "auto_write_allowed": False,
         "decision_support_only": True,
     }

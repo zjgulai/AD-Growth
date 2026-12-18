@@ -260,8 +260,37 @@
     }
   };
 
+  window.jumpToV6Axis = function (view, switchFn, tab, panelId) {
+    if (typeof jumpFromTriggerHub === "function") {
+      jumpFromTriggerHub("", "", "", `${view}:${switchFn}:${tab}:${panelId}`);
+    }
+  };
+
+  window.renderV6CockpitStrip = function (cockpit) {
+    const strip = document.getElementById("v6-cockpit-strip");
+    if (!strip || !cockpit || !Array.isArray(cockpit.axes)) return;
+    strip.innerHTML = cockpit.axes.map(ax => {
+      const r = ax.route || {};
+      const cls = ax.severity === "P0" ? "err" : (ax.severity === "P1" ? "warn" : "ok");
+      return `<div class="decision-card ${cls}">
+        <div>
+          <div class="decision-tag">${esc(ax.badge)}</div>
+          <div class="decision-title" style="margin:6px 0;">${esc(ax.title)}</div>
+          <div class="decision-body">${esc(ax.summary)}</div>
+        </div>
+        <div><button type="button" class="btn-pill outline-blue sm" onclick="jumpToV6Axis('${esc(r.view)}','${esc(r.switch_fn)}','${esc(r.tab)}','${esc(r.panel_id)}')">${esc(r.button_label || "直达处置")}</button></div>
+      </div>`;
+    }).join("");
+  };
+
   installSub03Bridge();
   renderShell();
-  document.addEventListener("adg:category-changed", () => { if (isVisible()) window.refreshVelocityLaunchV6(); });
-  document.addEventListener("workspace-slot-change", () => { if (isVisible()) window.refreshVelocityLaunchV6(); });
+  document.addEventListener("adg:category-changed", () => {
+    if (isVisible()) window.refreshVelocityLaunchV6();
+    if (typeof refreshTriggerHub === "function" && document.getElementById("view-brief")?.classList.contains("active")) refreshTriggerHub();
+  });
+  document.addEventListener("workspace-slot-change", () => {
+    if (isVisible()) window.refreshVelocityLaunchV6();
+    if (typeof refreshTriggerHub === "function" && document.getElementById("view-brief")?.classList.contains("active")) refreshTriggerHub();
+  });
 })();

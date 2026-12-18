@@ -26,6 +26,7 @@ async function refreshTriggerHub() {
   if (!box) return;
   const r = await readJsonOrToast(await fetch("/api/v4/trigger-hub"), "读取跨域 Trigger Hub");
   if (!r) return;
+  if (typeof window.renderV6CockpitStrip === "function" && r.v6_cockpit) window.renderV6CockpitStrip(r.v6_cockpit);
   const counts = r.tier_counts || {};
   const strip = document.getElementById("trigger-flow-strip");
   if (strip) strip.textContent = `原始异常信号 ${r.raw_signal_count || 0} 条 → 同根因折叠后 ${r.deduplicated_count || 0} 条 · 战略冲突 ${r.strategic_conflict_count || 0} 项`;
@@ -59,7 +60,7 @@ async function refreshTriggerHub() {
         <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;"><span class="pill ${cls(x.severity)}">${escapeHtml(x.severity)}</span><span class="pill blue">${escapeHtml(tierShort[x.tier] || humanizeCode(x.tier))}</span><span class="mono incident-root">${escapeHtml(humanizeText(x.root_cause, true))}</span></div>
         <div class="incident-title">${escapeHtml(x.title)}</div>
         <div class="incident-evidence">${(x.evidence_items || []).slice(0, 2).map(e => escapeHtml(humanizeText(e))).join("<br/>")}</div>
-        <div style="margin-top:8px;"><button type="button" class="btn-pill outline-blue sm trigger-jump-btn" onclick="jumpFromTriggerHub('${jsStr((x.source_engines || [])[0] || "")}', '${jsStr(x.root_cause || "")}', '')">直达处置 →</button></div>
+        <div style="margin-top:8px;"><button type="button" class="btn-pill outline-blue sm trigger-jump-btn" onclick="jumpFromTriggerHub('${jsStr((x.source_engines || [])[0] || "")}', '${jsStr(x.root_cause || "")}', '', '${jsStr(x.details?.route ? `${x.details.route.view}:${x.details.route.switch_fn}:${x.details.route.tab}:${x.details.route.panel_id}` : "")}')">${escapeHtml(x.details?.route?.button_label || "直达处置")} →</button></div>
       </div>
       <div class="incident-side"><span class="mono">${x.folded_symptom_count}x</span><span>折叠</span></div>
     </div>`).join("") || `<div class="decision-card ok"><div class="decision-body">暂无跨域异常。</div></div>`;
@@ -181,16 +182,22 @@ setTimeout(() => {
   refreshTriggerHub();
 }, 850);
 
-function triggerJumpTarget(engine, rootCause, conflictType) {
+function triggerJumpTarget(engine, rootCause, conflictType, routeSpec = "") {
+  if (routeSpec && routeSpec.includes(":")) {
+    const [view, switchFn, tab, panelId] = routeSpec.split(":");
+    if (view && switchFn && tab) return { view, switchFn, tab, panelId: panelId || `sub-03-${tab}` };
+  }
   const eng = String(engine || ""), rc = String(rootCause || ""), ct = String(conflictType || "");
   if (ct) {
     if (/INVENTORY|MARGIN/i.test(ct)) return { view: "planner", switchFn: "switchSub04", tab: "skuhealth", panelId: "sub-04-skuhealth" };
     return { view: "brief", switchFn: "switchSub01", tab: "causal", panelId: "sub-01-causal" };
   }
+  if (/竞对真新片|velocity/i.test(rc) || /velocity/i.test(eng)) return { view: "category", switchFn: "switchSub03", tab: "velocity", panelId: "sub-03-velocity" };
+  if (/搜索词池|词池|strategy/i.test(rc)) return { view: "category", switchFn: "switchSub03", tab: "pool", panelId: "sub-03-pool" };
   if (/compliance/i.test(eng) || rc.startsWith("RC_COMPLIANCE")) return { view: "category", switchFn: "switchSub03", tab: "compliance", panelId: "sub-03-compliance" };
   if (/t6/i.test(eng)) return { view: "tickets", switchFn: "switchSub02", tab: "t6", panelId: "sub-02-t6" };
   if (/amazon/i.test(eng)) return { view: "tickets", switchFn: "switchSub02", tab: "amazonppc", panelId: "sub-02-amazonppc" };
-  if (/brand/i.test(eng)) return { view: "tickets", switchFn: "switchSub02", tab: "brandguard", panelId: "sub-02-brandguard" };
+  if (/brand/i.test(eng) || /品牌词/i.test(rc)) return { view: "tickets", switchFn: "switchSub02", tab: "brandguard", panelId: "sub-02-brandguard" };
   if (/defense/i.test(eng)) return { view: "tickets", switchFn: "switchSub02", tab: "defense", panelId: "sub-02-defense" };
   if (/creator/i.test(eng)) return { view: "planner", switchFn: "switchSub04", tab: "creators", panelId: "sub-04-creators" };
   if (/sku_health/i.test(eng)) return { view: "planner", switchFn: "switchSub04", tab: "skuhealth", panelId: "sub-04-skuhealth" };
@@ -198,8 +205,8 @@ function triggerJumpTarget(engine, rootCause, conflictType) {
   if (/l0|meta_8gate/i.test(eng) || rc.startsWith("RC_L0") || rc.startsWith("RC_META")) return { view: "tickets", switchFn: "switchSub02", tab: "g0g8", panelId: "sub-02-g0g8" };
   return { view: "brief", switchFn: "switchSub01", tab: "trigger", panelId: "sub-01-trigger" };
 }
-function jumpFromTriggerHub(engine, rootCause, conflictType) {
-  const target = triggerJumpTarget(engine, rootCause, conflictType);
+function jumpFromTriggerHub(engine, rootCause, conflictType, routeSpec = "") {
+  const target = triggerJumpTarget(engine, rootCause, conflictType, routeSpec);
   const segIds = { brief: "sub-01-seg", tickets: "sub-02-seg", category: "sub-03-seg", planner: "sub-04-seg", config: "sub-05-seg" };
   if (typeof switchView === "function") switchView(target.view);
   const btn = [...document.querySelectorAll(`#${segIds[target.view]} > button.seg-item`)].find(b => (b.getAttribute("onclick") || "").includes(`'${target.tab}'`));
