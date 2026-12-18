@@ -167,7 +167,7 @@ def test_index_and_tools_html_enforce_cache_busting_and_no_cache_headers():
         refs = re.findall(r'(?:href|src)="(/static/[^"]+\.(?:css|js))(?:\?[^"]*)?"', html)
         assert refs, name
         for ref in refs:
-            assert f'{ref}?v=6.0.0rc1' in html, f"{name} missing cache busting for {ref}"
+            assert f'{ref}?v=6.0.0' in html, f"{name} missing cache busting for {ref}"
         assert "ui_craft.js" in html if name == "index.html" else "tools.js" in html
     script = (REPO_ROOT / "scripts" / "measure_craft_baseline.py").read_text(encoding="utf-8")
     assert len(script.splitlines()) <= 180 and "/api/v4/workspace-status" in script

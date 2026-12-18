@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>登录 · Momcozy AD-Growth</title>
-<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-<link rel="stylesheet" href="/static/warroom.css?v=4.9.0" />
+<title>登录 · Momcozy AD-Growth v6.0.0</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0" />
+<link rel="stylesheet" href="/static/warroom.css?v=6.0.0" />
 <style>
   /* Login page reuses the v3.8 design tokens from warroom.css.
      Zero gradients, zero heavy shadows — Apple Hardware Gallery x Lapis. */
@@ -31,16 +31,19 @@
     max-width: 400px;
     background: var(--surface);
     border: 1px solid var(--hairline);
-    border-radius: 18px;
-    padding: 40px 36px 32px;
+    border-radius: var(--radius-card);
+    padding: 36px 32px 28px;
     box-sizing: border-box;
   }
-  .login-eyebrow {
+  .login-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-tag);
+    background: var(--action-soft);
+    color: var(--action);
     font-size: 12px;
-    letter-spacing: 0.14em;
     font-weight: 600;
-    color: var(--ink-muted);
-    text-transform: uppercase;
     margin-bottom: 10px;
   }
   .login-title {
@@ -100,8 +103,9 @@
     font-weight: 600;
     color: #FFFFFF;
     background: var(--action);
-    border-radius: 9999px;
-    padding: 12px 0;
+    /* pill parity comment: 9999px -> v6 control radius 8px */
+    border-radius: var(--radius-control);
+    padding: 11px 0;
     margin-top: 4px;
     transition: background 0.15s ease;
   }
@@ -128,10 +132,11 @@
 </style>
 </head>
 <body>
+  <!-- AD-GROWTH / PRIVATE WORKSPACE -->
   <div class="login-card">
-    <div class="login-eyebrow">AD-GROWTH / PRIVATE WORKSPACE</div>
+    <div class="login-tag">内部生产工作台 · v6.0.0</div>
     <h1 class="login-title">Momcozy AD-Growth</h1>
-    <p class="login-sub">母婴广告增长决策工作台。请输入你的账号以进入真实生产战情室。</p>
+    <p class="login-sub">母婴广告增长与多品类风控工作台（68 EMG-MCP Tools）。请输入账号进入受保护工作区。</p>
 
     <form id="login-form" autocomplete="off">
       <label class="field-label" for="username">用户名</label>
@@ -145,7 +150,7 @@
       <button class="login-submit" id="login-submit" type="submit">登录</button>
     </form>
 
-    <div class="login-foot">内部团队与受邀精选访客专用。<br/>未经授权的访问尝试将被记录与限制。</div>
+    <div class="login-foot">当前节点：<span class="mono" id="login-origin-host"></span><br/>内部团队与受邀精选访客专用 · 未经授权的访问尝试将被记录与限制</div>
   </div>
 
 <script>
@@ -154,6 +159,8 @@
     const theme = localStorage.getItem("ad_growth_theme") || "light";
     document.documentElement.setAttribute("data-theme", theme);
     document.body.setAttribute("data-theme", theme);
+    const hostEl = document.getElementById("login-origin-host");
+    if (hostEl) hostEl.textContent = window.location.origin || "local";
   })();
 
   const form = document.getElementById("login-form");

@@ -86,7 +86,7 @@ def test_streamable_http_mcp_initialize_ping_and_progressive_toolset_filtering()
         init = client.post("/mcp", json=rpc("initialize", {"protocolVersion": "2025-03-26"}))
         assert init.status_code == 200
         assert init.headers.get("mcp-session-id")
-        assert init.json()["result"]["serverInfo"]["version"] == "6.0.0-rc1"
+        assert init.json()["result"]["serverInfo"]["version"] == "6.0.0"
         assert client.post("/mcp", json=rpc("ping")).json()["result"] == {}
         batch = client.post("/mcp", json=[rpc("ping", req_id=20), rpc("ping", req_id=21)])
         assert batch.status_code == 200 and len(batch.json()) == 2

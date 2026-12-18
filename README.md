@@ -1,4 +1,10 @@
-# AD-Growth v6.0.0-rc1
+# AD-Growth v6.0.0
+
+## v6.0.0 GA 正式版：驾驶舱与高管周报三大主轴合龙、宿主机分层定时巡检与独立网关隔离升级套件
+
+- **`01 今日决策` 与 A4 高管周报三大主轴合龙**（`ad_growth/v6_cockpit_bridge.py`）：按 `(workspace_slot, category_id)` 实时聚合 ① 九国品牌词五态工单与香港/美国/深圳 3 家路特官方法人排己止血摘要、② 竞对去重真新片 `>50%` 激增 / 单页 `20+` 变体与双源新品摘要、③ 搜索词池搜投错位 / 老机换购池与自有素材漏讲卖点摘要，零裸露英文枚举并支持一键直达对应子舱。
+- **宿主机受控分层定时巡检 CLI**（`patrol_v6.py`）：Web 进程保持零后台自动采集循环（首启 `0` 外呼），由宿主机 Crontab 按 `T0_US_NIGHT / T1_CORE / T2_EXT / ALL` 执行受 `$220` 月度硬熔断锁、单日锁与 `$0` Zero-Lock 保护的分层巡检，自动清理过期原始缓存并遵循 `0 / 1 / 2` 退出码契约。
+- **动态公开域名与 `know.luteos.com` 独立网关隔离升级套件**（`deploy/rollout_know_luteos_v60.sh` & `docs/V6_RELEASE_RUNBOOK.md`）：锁定 **68 EMG-MCP tools**（含 **15 heavy async tools**）与 **15 外部脚本**；`/tools` 与登录页动态优先取服务端 `APP_PUBLIC_ORIGIN`（如 `https://know.luteos.com/mcp`，严禁与独立知识库 `https://ad.sagegogo.com/mcp/` 混用）；升级脚本强制校验完整 40 位 `ADG_RELEASE_SHA`、独立 `ad-growth-know` Compose 项目、多槽 DuckDB 冷备与 `sandbox` `$0` 契约自检。
 
 ## v6.0.0-rc1 三大官方 Google 实名付费法人、BM04 词池格局与 12 组策略交付舱
 
@@ -29,7 +35,7 @@
 - Gemini通过保险箱`PROXY_API_KEY`及HTTPS `PROXY_BASE_URL`调用OpenAI兼容JSON接口，每批≤30、并发≤8。无Key/无效输出时保留来源、六维显示未核实，不假称Gemini完成。
 - 费用受请求/单次/单日预约控制；API报告值和token×配置单价估算分开。未知失败/取消成本保守留账，供应商超报价会记录并停止后续调用；本地预算不是供应商退款或绝对扣费上限保证。
 - 只对至多3个已返回广告落地页抓取有界文本，所有跳转经SSRF防护；不是浏览器首屏截图或完整LP审计。没有证据的转化漏损率为空。
-- 周边SKU事实、ERP库存和人工终审边界保持不变；v6.0.0-rc1 扩展至 68 tools。
+- 周边SKU事实、ERP库存和人工终审边界保持不变；v6.0.0 正式版锁定 68 tools（含 15 个异步工单重型工具）。
 
 ## 可重复浏览器回归
 
@@ -64,16 +70,16 @@ uv pip install --python .venv/bin/python '.[browser-test]'
 
 ## v4.7 EMG-MCP standard
 
-1. **Canonical production URL**: `https://aigc.sagegogo.com/mcp` (`product_slug: ad_growth`, display name `AD-Growth 双脑增长与数据枢纽`).
-2. **Hard domain separation**: `aigc.sagegogo.com/mcp` is the 投放诊断/雷达/合规/数据路由引擎; `https://ad.sagegogo.com/mcp/` is the separate AD-Agent advertising knowledge-base retrieval service. Do not mix or overwrite either endpoint.
-3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools (58); v5.0 adds two category-blitz tools (60); v6.0.0-alpha1 adds two multi-category strategic profile & payer whitelist tools (62); v6.0.0-alpha2 adds two 9-market Brand Guard case & dossier tools (64); v6.0.0-beta1 adds two Creative Velocity & Product Launch Radar tools (66); v6.0.0-rc1 adds two Category Search Pool Dislocation & 12-Group Strategy Delivery tools for **68 tools**. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
+1. **Canonical production URL**: Dynamically controlled by `APP_PUBLIC_ORIGIN` (e.g. `https://know.luteos.com/mcp` on the isolated `ad-growth-know` gateway, or `https://aigc.sagegogo.com/mcp`; `product_slug: ad_growth`, display name `AD-Growth 双脑增长与数据枢纽`).
+2. **Hard domain separation**: `<APP_PUBLIC_ORIGIN>/mcp` is the 投放诊断/雷达/合规/数据路由引擎; `https://ad.sagegogo.com/mcp/` is the separate AD-Agent advertising knowledge-base retrieval service. Do not mix or overwrite either endpoint.
+3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools (58); v5.0 adds two category-blitz tools (60); v6.0.0-alpha1 adds two multi-category strategic profile & payer whitelist tools (62); v6.0.0-alpha2 adds two 9-market Brand Guard case & dossier tools (64); v6.0.0-beta1 adds two Creative Velocity & Product Launch Radar tools (66); v6.0.0-rc1 & **v6.0.0 GA** lock two Category Search Pool Dislocation & 12-Group Strategy Delivery tools for **68 tools**. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
 4. **Six job toolsets**: clients can reduce context exposure with `?toolsets=` or `X-MCP-Toolsets`; the three core meta/job tools remain visible in every explicit bundle.
 5. **Three-role RBAC**: `guest`, `operator`, and `admin` tokens are independent operational credentials. They are never mixed into the eight external provider keys in the Web Credential Vault.
 6. **Dual transport**: production uses in-process Streamable HTTP `/mcp`; workstations can use a zero-local-DuckDB stdio thin proxy or the local offline stdio server.
 7. **Async heavy-job handoff**: v4.7 used bounded synchronous execution for seven heavy tools; v4.8 adds the two intelligence scans for a current total of nine. The default wait budget is 45 seconds; timeout returns `ACCEPTED_ASYNC_RUNNING` plus a `job_id` while the shielded task continues in the background.
 8. **Resources and prompts**: six zero-secret `adgrowth://` resources and four SOP prompts are exposed through both HTTP MCP and the local FastMCP composition root.
 
-## Current v6.0.0-rc1 toolsets
+## Current v6.0.0 GA toolsets
 
 | Toolset | Count | Primary user | Scope |
 |---|---:|---|---|
@@ -89,7 +95,7 @@ Use `list_available_mcp_toolsets` for the machine-readable exact mapping. Explic
 
 ## Async job contract
 
-Heavy tools (12): `run_entry_c_micro_cent_radar`, `execute_budget_guarded_data_collection`, `ingest_free_youtube_reddit_voc_to_counter_pack`, `ingest_and_analyze_ads`, `enrich_video_or_image_ad`, `export_weekly_executive_snapshot`, `mine_competitor_negative_reviews_to_counter_pack`, `scan_offsite_brand_bidding_violations`, `analyze_competitor_affiliate_landscape`, `exa_discover_competitor_affiliates_and_gaps`, `monid_live_brand_bidding_serp_sweep`, and `tikhub_harvest_youtube_and_creator_signals`.
+Heavy tools (15): `analyze_competitor_affiliate_landscape`, `enrich_video_or_image_ad`, `exa_discover_competitor_affiliates_and_gaps`, `execute_budget_guarded_data_collection`, `export_weekly_executive_snapshot`, `ingest_and_analyze_ads`, `ingest_free_youtube_reddit_voc_to_counter_pack`, `mine_competitor_negative_reviews_to_counter_pack`, `monid_live_brand_bidding_serp_sweep`, `run_category_blitz_teardown`, `run_entry_c_micro_cent_radar`, `scan_competitor_product_launches`, `scan_offsite_brand_bidding_violations`, `tikhub_harvest_youtube_and_creator_signals`, and `triage_brand_bidding_cases_9markets`.
 
 1. Default wait budget: `45.0` seconds.
 2. `X-MCP-Prefer-Async: true` forces immediate async acceptance.

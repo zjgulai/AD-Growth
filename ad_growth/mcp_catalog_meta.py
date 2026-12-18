@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
 from typing import Any
 
@@ -248,10 +249,13 @@ def build_public_manifest() -> dict[str, Any]:
         "display_name": PRODUCT_DISPLAY_NAME,
         "version": PROTOCOL_VERSION,
         "mcp_protocol_version": MCP_PROTOCOL_VERSION,
+        "app_public_origin": settings.app_public_origin,
+        "origin_explicitly_configured": bool(os.getenv("APP_PUBLIC_ORIGIN", "").strip()) or settings.app_public_origin != "https://aigc.sagegogo.com",
         "canonical_mcp_url": CANONICAL_MCP_URL,
         "well_known_url": f"{settings.app_public_origin}/.well-known/mcp.json",
         "domain_separation": DOMAIN_SEPARATION_NOTE,
         "tool_count": len(TOOL_METADATA),
+        "heavy_tool_count": len(HEAVY_ASYNC_TOOLS),
         "resource_count": len(RESOURCE_DEFINITIONS),
         "prompt_count": len(PROMPT_DEFINITIONS),
         "toolsets": list_toolsets_payload()["toolsets"],

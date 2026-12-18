@@ -147,7 +147,7 @@ def test_skill_md_protocol_auth_header_and_zero_secret_leakage(prod_env):
         assert bearer_resp.status_code == 200
         manifest_resp = client.get("/api/v4/skill-manifest", headers={"X-Skill-Token": "v45-skill-token-secret-991"})
         assert manifest_resp.status_code == 200
-        assert manifest_resp.json()["protocol_version"] == "6.0.0-rc1"
+        assert manifest_resp.json()["protocol_version"] == "6.0.0"
         assert manifest_resp.json()["mcp_tool_count"] == 68
         for workflow in ["morning-patrol", "competitor-raid", "voc-counter", "causal-arbitration"]:
             resp = client.get(f"/skills/momcozy-ad-growth/workflows/{workflow}.md", headers={"X-Skill-Token": "v45-skill-token-secret-991"})

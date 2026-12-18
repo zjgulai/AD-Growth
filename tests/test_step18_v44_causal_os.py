@@ -294,8 +294,8 @@ def test_v44_preserves_5_step_nav_zero_gradient_and_kander_modularity():
 
     assert html.count('<button class="nav-link') == 5
     assert html.count("<script") == 15
-    assert 'src="/static/causal_os.js?v=6.0.0rc1"' in html
-    assert html.index('src="/static/omnichannel.js?v=6.0.0rc1"') < html.index('src="/static/causal_os.js?v=6.0.0rc1"') < html.index('src="/static/cmdk.js?v=6.0.0rc1"')
+    assert 'src="/static/causal_os.js?v=6.0.0"' in html
+    assert html.index('src="/static/omnichannel.js?v=6.0.0"') < html.index('src="/static/causal_os.js?v=6.0.0"') < html.index('src="/static/cmdk.js?v=6.0.0"')
     assert 'id="sub-01-overview"' in html and 'id="sub-01-trigger"' in html and 'id="sub-01-causal"' in html
     assert 'id="sub-02-defense"' in html
     assert "linear-gradient" not in css and "radial-gradient" not in css

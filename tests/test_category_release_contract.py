@@ -17,12 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_release_version_and_static_assets_agree():
     client = TestClient(app_module.app)
-    assert client.get('/healthz').json()['version'] == __version__ == '6.0.0-rc1'
+    assert client.get('/healthz').json()['version'] == __version__ == '6.0.0'
     soup = BeautifulSoup(client.get('/').text, 'html.parser')
     assert soup.select_one('#category-blitz-mount')
     assert not soup.select('#tile-grid')
     assets = [node['src'] for node in soup.select('script[src]')]
-    assert assets.count('/static/category_blitz.js?v=6.0.0rc1') == 1
+    assert assets.count('/static/category_blitz.js?v=6.0.0') == 1
     assert len(soup.select('button.nav-link')) == 5
     for i, count in enumerate((3, 7, 7, 6, 3), start=1):
         buttons = soup.select(f'#sub-0{i}-seg button.seg-item')

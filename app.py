@@ -88,7 +88,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v6.0.0-rc1 Tactical Workbench",
+    title="AD-Growth v6.0.0 Tactical Workbench",
     version=__version__,
     lifespan=lifespan,
 )

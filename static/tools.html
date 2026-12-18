@@ -4,9 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="color-scheme" content="light dark" />
-<title>数据工具库 · Momcozy AD-Growth v6.0.0-rc1</title>
-<link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0rc1" />
-  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0rc1" />
+<title>数据工具库 · Momcozy AD-Growth v6.0.0</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=6.0.0" />
+  <link rel="stylesheet" href="/static/warroom.css?v=6.0.0" />
 <style>
   html, body { margin: 0; padding: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-display); -webkit-font-smoothing: antialiased; }
   .tools-topbar { position: sticky; top: 0; z-index: 30; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
@@ -103,7 +103,7 @@
 
   <section class="tile-card" id="mcp-hub-card">
     <div class="tile-hd">
-      <span class="tile-hd-title">EMG-MCP v1.0 多宿主接入与岗位分包生成器</span>
+      <div><span class="tile-hd-title">EMG-MCP v1.0 多宿主接入与岗位分包生成器</span><span class="pill ok" id="mcp-origin-pill" style="margin-left:8px;">68 Tools · 15 Heavy Async</span></div>
       <span class="tile-hd-mono" id="mcp-manifest-status">manifest loading…</span>
     </div>
     <div class="mcp-grid">
@@ -111,7 +111,7 @@
       <div class="mcp-field"><label>岗位预设</label><select id="mcp-preset" onchange="setMcpHubField('preset',this.value)"></select></div>
       <div class="mcp-field"><label>传输方式</label><select id="mcp-transport" onchange="setMcpHubField('transport',this.value)"></select></div>
     </div>
-    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 64 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
+    <div class="mcp-meta-strip"><span class="pill blue" id="mcp-selection-summary">已选 0 / 68 工具</span><span class="mono" id="mcp-toolset-detail"></span></div>
     <div class="empty-note" id="mcp-domain-note" style="margin-bottom:10px;"></div>
     <div class="mcp-config-box" id="mcp-config-output">加载配置模板中…</div>
     <div class="vault-actions" style="margin-top:10px;">
@@ -182,7 +182,7 @@
   </div>
 </div>
 
-<script src="/static/tools.js?v=6.0.0rc1"></script>
-<script src="/static/mcp_hub.js?v=6.0.0rc1"></script>
+<script src="/static/tools.js?v=6.0.0"></script>
+<script src="/static/mcp_hub.js?v=6.0.0"></script>
 </body>
 </html>

@@ -282,7 +282,7 @@ def main() -> None:
         parser.add_argument('--' + key, type=Path, required=True)
     parser.add_argument('--bind-ip', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=18100)
-    parser.add_argument('--version', default='5.0.1-live-collection')
+    parser.add_argument('--version', default='6.0.0')
     try:
         print(json.dumps(release(parser.parse_args()), ensure_ascii=False))
     except (ReleaseError, OSError, ValueError, KeyError) as error:

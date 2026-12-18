@@ -26,9 +26,19 @@ function mcpUniqueSelectedCount() {
 }
 
 function mcpTokenSavings() {
-  const total = Number(mcpManifest?.tool_count || 58);
+  const total = Number(mcpManifest?.tool_count || 68);
   const used = mcpUniqueSelectedCount();
   return Math.max(0, Math.round((1 - used / Math.max(total, 1)) * 100));
+}
+
+function resolveEffectivePublicOrigin() {
+  if (mcpManifest?.origin_explicitly_configured && mcpManifest?.app_public_origin) {
+    return String(mcpManifest.app_public_origin).replace(/\/+$/, "");
+  }
+  if (typeof window !== "undefined" && /^https?:\/\//i.test(window.location?.origin || "")) {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+  return String(mcpManifest?.app_public_origin || "https://aigc.sagegogo.com").replace(/\/+$/, "");
 }
 
 function mcpToolsetSummary() {
@@ -42,7 +52,7 @@ function mcpToolsetSummary() {
 function buildMcpConfigSnippet() {
   if (!mcpManifest) return "加载 manifest 中…";
   const toolsets = MCP_PRESETS[mcpHubState.preset].toolsets.join(",");
-  const url = mcpManifest.canonical_mcp_url;
+  const url = `${resolveEffectivePublicOrigin()}/mcp`;
   const host = mcpHubState.host;
   if (mcpHubState.transport === "streamable_http") {
     const headers = {
@@ -105,11 +115,16 @@ function renderMcpHub() {
     transportSel.value = mcpHubState.transport;
   }
   const used = mcpUniqueSelectedCount();
-  const total = Number(mcpManifest?.tool_count || 58);
+  const total = Number(mcpManifest?.tool_count || 68);
+  const heavyCnt = Number(mcpManifest?.heavy_tool_count || mcpManifest?.async_job_tools?.heavy_tools?.length || 15);
+  const effOrigin = resolveEffectivePublicOrigin();
+  const effMcpUrl = `${effOrigin}/mcp`;
   document.getElementById("mcp-selection-summary").textContent = `已选 ${used} / ${total} 工具 · 节省 ${mcpTokenSavings()}% 上下文 Token`;
   document.getElementById("mcp-toolset-detail").textContent = mcpManifest ? mcpToolsetSummary() : "manifest 未加载";
   document.getElementById("mcp-config-output").textContent = buildMcpConfigSnippet();
-  document.getElementById("mcp-domain-note").textContent = mcpManifest?.domain_separation || "等待服务器域名配置；manifest 加载前不生成可用连接地址。";
+  document.getElementById("mcp-domain-note").textContent = `${effMcpUrl} = 投放诊断/雷达/合规/数据路由引擎；https://ad.sagegogo.com/mcp/ = AD-Agent 投放知识库检索，严禁混用。`;
+  const originPill = document.getElementById("mcp-origin-pill");
+  if (originPill) originPill.textContent = `${effOrigin} · ${total} Tools / ${heavyCnt} Heavy Async`;
 }
 
 function setMcpHubField(kind, value) {
@@ -123,7 +138,7 @@ async function loadMcpManifest() {
     const resp = await fetch("/api/v4/mcp-manifest");
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     mcpManifest = await resp.json();
-    if (status) status.textContent = `manifest v${mcpManifest.version} · ${mcpManifest.tool_count} tools`;
+    if (status) status.textContent = `manifest v${mcpManifest.version} · ${mcpManifest.tool_count} tools · ${mcpManifest.heavy_tool_count || (mcpManifest.async_job_tools?.heavy_tools || []).length || 15} heavy`;
     renderMcpHub();
   } catch (err) {
     if (status) status.textContent = `manifest 读取失败:${err.message}`;
@@ -143,7 +158,7 @@ async function testMcpHandshake() {
   const toolsets = MCP_PRESETS[mcpHubState.preset].toolsets.join(",");
   try {
     const headers = { "Content-Type": "application/json", "X-MCP-Toolsets": toolsets };
-    const init = await fetch("/mcp", { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "tools-page-selftest", version: "4.9.0" } } }) });
+    const init = await fetch("/mcp", { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "tools-page-selftest", version: "6.0.0" } } }) });
     if (!init.ok) throw new Error(`initialize HTTP ${init.status}`);
     const initPayload = await init.json();
     const list = await fetch(`/mcp?toolsets=${encodeURIComponent(toolsets)}`, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }) });
