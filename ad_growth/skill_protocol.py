@@ -62,12 +62,10 @@ V49_MCP_TOOLS = [
 ]
 V50_MCP_TOOLS = ["run_category_blitz_teardown", "generate_category_whitespace_counter_play"]
 V60_MCP_TOOLS = [
-    "list_category_strategic_profiles",
-    "upsert_category_profile_and_payer_whitelist",
-    "triage_brand_bidding_cases_9markets",
-    "manage_brand_violation_case_and_dossier",
-    "analyze_competitor_creative_velocity",
-    "scan_competitor_product_launches",
+    "list_category_strategic_profiles", "upsert_category_profile_and_payer_whitelist",
+    "triage_brand_bidding_cases_9markets", "manage_brand_violation_case_and_dossier",
+    "analyze_competitor_creative_velocity", "scan_competitor_product_launches",
+    "analyze_category_search_pool_and_dislocation", "export_category_12group_wordlist_and_strategy",
 ]
 ALL_MCP_TOOLS = BASE_MCP_TOOLS + V45_MCP_TOOLS + V46_MCP_TOOLS + V47_MCP_TOOLS + V48_MCP_TOOLS + V49_MCP_TOOLS + V50_MCP_TOOLS + V60_MCP_TOOLS
 _SECRET_ENV_KEYS = ("SKILL_DISCOVERY_TOKEN", "SESSION_SECRET", "PROXY_API_KEY", "SCRAPECREATORS_API_KEY", "TIKHUB_API_KEY", "MONID_API_KEY", "EXA_API_KEY", "APIFY_API_TOKEN", "FIRECRAWL_API_KEY", "DATAFORSEO_API_KEY", "LITESCRAPE_API_KEY", "MCP_ADMIN_TOKEN", "MCP_OPERATOR_TOKEN", "MCP_GUEST_TOKEN", "AD_GROWTH_MCP_TOKEN")

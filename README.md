@@ -1,4 +1,9 @@
-# AD-Growth v6.0.0-beta1
+# AD-Growth v6.0.0-rc1
+
+## v6.0.0-rc1 三大官方 Google 实名付费法人、BM04 词池格局与 12 组策略交付舱
+
+- 根库 `official_ad_payers` 幂等种子化香港路特科技（`Hong Kong Lute Technology Co., Limited` · `HK`）、美国路特创新科技（`ROOT INNOVATION TECHNOLOGY CO.,LTD` · `US`）、深圳路特创新科技（`Shenzhen Root Innovation Technology Co., Ltd.` · `CN`）3 家官方 Google Ads 实名认证法人主体，自动退役旧虚拟占位并支持中英公司后缀归一化与注册地双锚点交叉核验。
+- 新增 `BM04` 级搜索词池格局引擎（零摩擦解码 Google Keyword Planner 原生 `UTF-16LE + Tab` / `UTF-8-BOM` 词表与搜索词 CSV、12 个月季节双波峰、Google 月搜 vs Meta 在投错位表、老机塌方换购池）与 `2.1.3` 归一化 LP 去重 5 漏斗打标、自有素材卖点缺口审计、12 组 Google Ads Editor 词单导出（含 P0 合规禁词与跨款导流精准否定墙）及 AD-Agent `staging` 草案推送（Stitch `08.3`），总工具数升至 **68 tools**。
 
 ## v6.0.0-beta1 Momcozy 七大联盟生产真值校准、竞对双口径变化率与双源新品雷达
 
@@ -24,7 +29,7 @@
 - Gemini通过保险箱`PROXY_API_KEY`及HTTPS `PROXY_BASE_URL`调用OpenAI兼容JSON接口，每批≤30、并发≤8。无Key/无效输出时保留来源、六维显示未核实，不假称Gemini完成。
 - 费用受请求/单次/单日预约控制；API报告值和token×配置单价估算分开。未知失败/取消成本保守留账，供应商超报价会记录并停止后续调用；本地预算不是供应商退款或绝对扣费上限保证。
 - 只对至多3个已返回广告落地页抓取有界文本，所有跳转经SSRF防护；不是浏览器首屏截图或完整LP审计。没有证据的转化漏损率为空。
-- 周边SKU事实、ERP库存和人工终审边界保持不变；v6.0.0-beta1 扩展至 66 tools。
+- 周边SKU事实、ERP库存和人工终审边界保持不变；v6.0.0-rc1 扩展至 68 tools。
 
 ## 可重复浏览器回归
 
@@ -61,24 +66,24 @@ uv pip install --python .venv/bin/python '.[browser-test]'
 
 1. **Canonical production URL**: `https://aigc.sagegogo.com/mcp` (`product_slug: ad_growth`, display name `AD-Growth 双脑增长与数据枢纽`).
 2. **Hard domain separation**: `aigc.sagegogo.com/mcp` is the 投放诊断/雷达/合规/数据路由引擎; `https://ad.sagegogo.com/mcp/` is the separate AD-Agent advertising knowledge-base retrieval service. Do not mix or overwrite either endpoint.
-3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools (58); v5.0 adds two category-blitz tools (60); v6.0.0-alpha1 adds two multi-category strategic profile & payer whitelist tools (62); v6.0.0-alpha2 adds two 9-market Brand Guard case & dossier tools (64); v6.0.0-beta1 adds two Creative Velocity & Product Launch Radar tools for **66 tools**. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
+3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools (58); v5.0 adds two category-blitz tools (60); v6.0.0-alpha1 adds two multi-category strategic profile & payer whitelist tools (62); v6.0.0-alpha2 adds two 9-market Brand Guard case & dossier tools (64); v6.0.0-beta1 adds two Creative Velocity & Product Launch Radar tools (66); v6.0.0-rc1 adds two Category Search Pool Dislocation & 12-Group Strategy Delivery tools for **68 tools**. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
 4. **Six job toolsets**: clients can reduce context exposure with `?toolsets=` or `X-MCP-Toolsets`; the three core meta/job tools remain visible in every explicit bundle.
 5. **Three-role RBAC**: `guest`, `operator`, and `admin` tokens are independent operational credentials. They are never mixed into the eight external provider keys in the Web Credential Vault.
 6. **Dual transport**: production uses in-process Streamable HTTP `/mcp`; workstations can use a zero-local-DuckDB stdio thin proxy or the local offline stdio server.
 7. **Async heavy-job handoff**: v4.7 used bounded synchronous execution for seven heavy tools; v4.8 adds the two intelligence scans for a current total of nine. The default wait budget is 45 seconds; timeout returns `ACCEPTED_ASYNC_RUNNING` plus a `job_id` while the shielded task continues in the background.
 8. **Resources and prompts**: six zero-secret `adgrowth://` resources and four SOP prompts are exposed through both HTTP MCP and the local FastMCP composition root.
 
-## Current v6.0.0-beta1 toolsets
+## Current v6.0.0-rc1 toolsets
 
 | Toolset | Count | Primary user | Scope |
 |---|---:|---|---|
 | `core` | 11 | every host | toolset discovery, async jobs, runtime read models, multi-category strategic profiles, L0 reconciliation status |
 | `meta_ops` | 10 | Meta buyer | Meta CSV import, G0-G8, TCPL, budget constitution, action ledger |
-| `creative_compliance` | 13 | creative/compliance | competitor creative velocity & dual-source launch radar, synthetic category sandbox, inventory-checked counter drafts, LP mismatch, content packs |
+| `creative_compliance` | 15 | creative/compliance | category search pool dislocation & 12-group strategy delivery, competitor creative velocity & dual-source launch radar, synthetic category sandbox, inventory-checked counter drafts, LP mismatch, content packs |
 | `omnichannel` | 9 | Amazon/creator operator | Amazon PPC, creator detox, SKU health, profit/inventory gates |
 | `causal_defense` | 9 | growth director | 9-market Brand Guard 5-state cases & clawback dossiers, geo-DiD, Hill marginal ROAS, T4/fraud defense, executive snapshot |
 | `data_hub_admin` | 14 | data/admin | Entry-C radar, data router, VoC ingest, category/payer whitelist mutation, runtime mutation, notification, AD-Agent bridge |
-| **Total** | **66** |  |  |
+| **Total** | **68** |  |  |
 
 Use `list_available_mcp_toolsets` for the machine-readable exact mapping. Explicit bundles always keep `list_available_mcp_toolsets`, `get_mcp_job_status`, and `cancel_mcp_job` visible.
 

@@ -1,2 +1,2 @@
 """Momcozy AD-Growth package metadata."""
-__version__ = "6.0.0-beta1"
+__version__ = "6.0.0-rc1"

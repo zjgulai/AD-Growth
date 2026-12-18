@@ -32,6 +32,7 @@ def compose_local_mcp(store: Any = None, classifier: Any = None, enricher: Any =
     from ad_growth.brand_aff_mcp_tools import register_brand_aff_mcp_tools
     from ad_growth.brand_guard_cases_mcp import register_brand_guard_cases_mcp_tools
     from ad_growth.velocity_launch_mcp import register_velocity_launch_mcp_tools
+    from ad_growth.strategy_pool_mcp import register_strategy_pool_mcp_tools
     from ad_growth.category_blitz_mcp import register_category_blitz_mcp_tools
     from ad_growth.category_projects_mcp import register_category_projects_mcp_tools
     from ad_growth.causal_mcp_tools import register_causal_mcp_tools
@@ -70,6 +71,7 @@ def compose_local_mcp(store: Any = None, classifier: Any = None, enricher: Any =
         register_category_projects_mcp_tools(local_mcp, local_store),
         register_brand_guard_cases_mcp_tools(local_mcp, local_store),
         register_velocity_launch_mcp_tools(local_mcp, local_store),
+        register_strategy_pool_mcp_tools(local_mcp, local_store),
     ):
         globals().update(registrar)
     register_catalog_capabilities(local_mcp, local_store)

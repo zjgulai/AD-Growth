@@ -237,6 +237,8 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("DELETE", "/api/v6/brand-cases"),
     ("POST", "/api/v6/velocity"),
     ("POST", "/api/v6/launch-radar"),
+    ("POST", "/api/v6/keyword-pool"),
+    ("POST", "/api/v6/strategy-delivery"),
 )
 
 

@@ -83,6 +83,11 @@ def _dynamic_required_role(tool_name: str, arguments: dict[str, Any]) -> str:
     if tool_name == "scan_competitor_product_launches":
         act = str(arguments.get("action") or "summary").strip().lower()
         return "guest" if act in {"summary", "intercept_keywords"} else "operator"
+    if tool_name == "analyze_category_search_pool_and_dislocation":
+        return "operator" if bool(arguments.get("persist")) else "guest"
+    if tool_name == "export_category_12group_wordlist_and_strategy":
+        act = str(arguments.get("action") or "summary").strip().lower()
+        return "guest" if act in {"summary", "export_csv"} else "operator"
     if tool_name == "analyze_competitor_affiliate_landscape":
         missing = object()
         raw_cost = arguments.get("max_cost_usd", missing)

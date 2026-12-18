@@ -1,4 +1,4 @@
-"""EMG-MCP v1.0 catalog: 66 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
+"""EMG-MCP v1.0 catalog: 68 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
 from __future__ import annotations
 
 import json
@@ -120,6 +120,8 @@ TOOL_METADATA: dict[str, dict[str, Any]] = {
     "manage_brand_violation_case_and_dossier": _m("causal_defense", "guest", "管理品牌词五态违规工单与英文拒付证据包", False, False, True, False),
     "analyze_competitor_creative_velocity": _m("creative_compliance", "guest", "分析竞对广告上线量双口径差集与变体集中度", True, False, True, False),
     "scan_competitor_product_launches": _m("creative_compliance", "operator", "扫描竞对独立站与新落地页双源新品雷达", False, False, True, True),
+    "analyze_category_search_pool_and_dislocation": _m("creative_compliance", "guest", "分析品类搜索词池季节曲线与Google-Meta搜投错位矩阵", False, False, True, False),
+    "export_category_12group_wordlist_and_strategy": _m("creative_compliance", "guest", "导出12组Google投放词单与分价位双路径策略及AD-Agent草案", False, False, True, False),
 }
 
 for _heavy_tool_name in HEAVY_ASYNC_TOOLS:
