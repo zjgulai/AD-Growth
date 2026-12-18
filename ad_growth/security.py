@@ -231,6 +231,10 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("POST", "/api/v6/official-payers"),
     ("PUT", "/api/v6/official-payers"),
     ("DELETE", "/api/v6/official-payers"),
+    ("POST", "/api/v6/brand-cases"),
+    ("PUT", "/api/v6/brand-cases"),
+    ("PATCH", "/api/v6/brand-cases"),
+    ("DELETE", "/api/v6/brand-cases"),
 )
 
 

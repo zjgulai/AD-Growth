@@ -58,6 +58,19 @@ def release_paid_daily_budget(token: str | None) -> None:
             _PAID_RESERVATIONS.pop(token, None)
 
 
+def monthly_budget_exceeded(store: Any, amount_usd: float, monthly_cap_usd: float | None = None) -> bool:
+    """Return True if projected 30-day cumulative spend + in-flight reservations exceed monthly_workspace_cap_usd."""
+    amount = round(float(amount_usd or 0.0), 6)
+    if amount <= 0.0:
+        return False
+    cap = float(hub.get_policy(store).get("monthly_workspace_cap_usd", 220.0) if monthly_cap_usd is None else monthly_cap_usd)
+    workspace = _workspace_key(store)
+    with _RESERVATION_LOCK:
+        in_flight = sum(cost for key, cost in _PAID_RESERVATIONS.values() if key == workspace)
+        projected = round(hub.spend_month_usd(store) + in_flight + amount, 6)
+        return projected > round(cap, 6)
+
+
 def paid_wallet_allowed(store: Any) -> bool:
     policy = hub.get_policy(store)
     return (not bool(policy.get("max_cost_zero_lock"))) and bool(policy.get("allow_monid_paid_wallet"))

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from ad_growth import __version__
 from ad_growth.category_blitz_router import router as category_blitz_router
 from ad_growth.category_projects_router import build_category_projects_router
+from ad_growth.brand_guard_cases_router import build_brand_guard_cases_router
 from ad_growth.action_log import evaluate_pending_action_logs, export_action_logs_csv, record_ticket_execution
 from ad_growth.budget_constitution import parse_t6_pacing_csv
 from ad_growth.brand_aff_router import build_brand_aff_router
@@ -85,7 +86,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v6.0.0-alpha1 Tactical Workbench",
+    title="AD-Growth v6.0.0-alpha2 Tactical Workbench",
     version=__version__,
     lifespan=lifespan,
 )
@@ -97,6 +98,7 @@ app.include_router(build_data_hub_router(store))
 app.include_router(build_brand_aff_router(store))
 app.include_router(build_workspace_router(store))
 app.include_router(build_category_projects_router(store))
+app.include_router(build_brand_guard_cases_router(store))
 app.include_router(build_mcp_http_router(mcp_server_module.compose_local_mcp(store=store, classifier=classifier, enricher=enricher, notifier=notifier), store))
 app.include_router(category_blitz_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")

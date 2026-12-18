@@ -77,6 +77,9 @@ def _dynamic_required_role(tool_name: str, arguments: dict[str, Any]) -> str:
         return "operator"
     if tool_name == "uncloak_and_attribute_suspicious_ad_url" and bool(arguments.get("allow_network")):
         return "operator"
+    if tool_name == "manage_brand_violation_case_and_dossier":
+        act = str(arguments.get("action") or "list").strip().lower()
+        return "guest" if act in {"list", "dossier"} else "operator"
     if tool_name == "analyze_competitor_affiliate_landscape":
         missing = object()
         raw_cost = arguments.get("max_cost_usd", missing)

@@ -17,7 +17,7 @@ from ad_growth import data_catalog as catalog
 from ad_growth import data_hub_store as hub
 from ad_growth.credential_vault import resolve_secret
 from ad_growth.live_radar import _REPLAY_ADS, _target_is_forbidden
-from ad_growth.data_router_budget import paid_wallet_allowed, release_paid_daily_budget, reserve_paid_daily_budget, validated_execution_inputs
+from ad_growth.data_router_budget import monthly_budget_exceeded, paid_wallet_allowed, release_paid_daily_budget, reserve_paid_daily_budget, validated_execution_inputs
 from ad_growth.data_router_voc import _REPLAY_SOCIAL_VOC, ingest_free_youtube_reddit_to_voc_pack, normalize_social_voc_rows
 from ad_growth.provider_clients import (
     MonidRunError, fetch_dataforseo_amazon_reviews, fetch_dataforseo_serp, fetch_firecrawl_markdown,
@@ -47,6 +47,7 @@ def discover_connectors(store: Any, scenario: str = "all", tier: str = "all") ->
         "policy": policy,
         "sft_social_pool": {**usage, "hourly_cap": SFT_POOL_HOURLY_CAP, "daily_cap": SFT_POOL_DAILY_CAP, "sft_global_daily_cap": SFT_GLOBAL_DAILY_CAP, "note": "六平台共享池:instagram/youtube/tiktok/x/reddit/linkedin"},
         "spend_today_usd": hub.spend_today_usd(store),
+        "spend_month_usd": hub.spend_month_usd(store),
         "monid_key_configured": monid_key_configured(),
         "generated_at": _now_iso(), "cost_usd": 0.0,
     }
@@ -79,6 +80,7 @@ def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20
         or usage["sft_global_daily_used"] >= SFT_GLOBAL_DAILY_CAP
     )
     spend_today = hub.spend_today_usd(store)
+    spend_month = hub.spend_month_usd(store)
     if conn["tier"] == "free_zero":
         verdict = "QUOTA_EXHAUSTED_WILL_WATERFALL" if pool_exhausted else "ALLOW_FREE"
     elif ratio >= catalog.PRICE_TRAP_RATIO_THRESHOLD or conn["price_trap_warning"]:
@@ -89,6 +91,8 @@ def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20
         verdict = "BLOCKED_PER_RUN_CAP"
     elif spend_today + est > policy["daily_workspace_cap_usd"]:
         verdict = "BLOCKED_DAILY_WORKSPACE_CAP"
+    elif spend_month + est > policy["monthly_workspace_cap_usd"]:
+        verdict = "BLOCKED_MONTHLY_BUDGET_CAP"
     else:
         verdict = "ALLOW_WITHIN_CAP"
     return {
@@ -98,12 +102,13 @@ def inspect_connector_run(store: Any, connector_id: str, planned_calls: int = 20
         "eu_countries": countries, "eu_country_fanout_multiplier": fanout,
         "estimated_data_api_cost_usd": est, "pricing_model": conn["pricing_model"],
         "price_trap_ratio_vs_cheapest": ratio, "verdict": verdict,
-        "pool_state": usage, "spend_today_usd": spend_today, "policy": policy,
+        "pool_state": usage, "spend_today_usd": spend_today, "spend_month_usd": spend_month, "policy": policy,
         "verdict_notes": {
             "ALLOW_FREE": "$0 配额内,可直接执行", "QUOTA_EXHAUSTED_WILL_WATERFALL": "共享池耗尽,执行时将瀑布降级",
             "WARN_PRICE_TRAP": f"单价为同场景最低价的 {ratio}x,超过 8x 工程阈值",
             "BLOCKED_MAX_COST_ZERO_LOCK": "纯白嫖锁开启,任何估价>0 的连接器硬拦截",
             "BLOCKED_PER_RUN_CAP": "预估超单次熔断上限", "BLOCKED_DAILY_WORKSPACE_CAP": "预估超单日工作区熔断上限",
+            "BLOCKED_MONTHLY_BUDGET_CAP": f"预估超月度硬预算熔断上限 (${policy['monthly_workspace_cap_usd']})",
             "ALLOW_WITHIN_CAP": "熔断上限内,可执行",
         }.get(verdict, ""),
         "generated_at": _now_iso(), "cost_usd": 0.0,
@@ -261,6 +266,8 @@ async def execute_routed_collection(store: Any, scenario: str, target_query: str
             if not configured:
                 trace.append({"step": step, "connector_id": conn["connector_id"], "event": "key_missing_skip"})
                 continue
+            if monthly_budget_exceeded(store, est, policy["monthly_workspace_cap_usd"]):
+                return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_MONTHLY_BUDGET_CAP", "charged_data_api_cost_usd": 0.0, "blocker": f"monthly_workspace_cap_usd (${policy['monthly_workspace_cap_usd']}) would be exceeded", "waterfall_trace": trace, "generated_at": _now_iso()}
             reservation_token = reserve_paid_daily_budget(store, est, policy["daily_workspace_cap_usd"])
             if reservation_token is None:
                 return {"run_id": run_id, "scenario": scenario, "status": "BLOCKED_BUDGET_CAP", "charged_data_api_cost_usd": 0.0, "blocker": "daily_workspace_cap_usd would be exceeded", "waterfall_trace": trace, "generated_at": _now_iso()}

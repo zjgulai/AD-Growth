@@ -1,10 +1,16 @@
-# AD-Growth v6.0.0-alpha1
+# AD-Growth v6.0.0-alpha2
+
+## v6.0.0-alpha2 九国七平台品牌词执法工单闭环与 $220 月度硬熔断
+
+- 支持 `US` (T0 夜间/周末加巡)、`UK/DE/FR/CA` (T1)、`AU/PL/IT/ES` (T2 本土 `gl/hl`) **9 国三层巡检**与 `Impact/Awin/CJ/Rakuten/Webgains/Fosho/Recomsale` **7 大在用联盟 + Sub-ID 防误封母号 + 盗用展示横幅链洗白竞价识别**。
+- 第一阶 Google 实名付费方零点击排己初筛（防误点自家广告省 85% 代理费）+ 第二阶按国路由住宅代理无头 Chrome 并行追踪双截图留证，按槽隔离建设五态 Case 工单台与一键英文官方拒付清退证据包。
+- `data_hub_policy` 新增 `monthly_workspace_cap_usd = 220.0` 月度累计硬预算熔断（超上限确定性返回 `BLOCKED_MONTHLY_BUDGET_CAP`），新增 `triage_brand_bidding_cases_9markets`（接入 `mcp_jobs` 异步工单保护）与 `manage_brand_violation_case_and_dossier`，总工具数升至 **64 tools**。
 
 ## v6.0.0-alpha1 多品类战略底座与反 AI Slop 战术工作台
 
 - 落仓 `.stitch/DESIGN.md` 官方设计系统真值，全站统一 `4px` 只读徽章 / `8px` 交互控件 / `12px` 业务面板与水平账本指标条，清零大写英文眉标、标题句号与内部枚举泄露。
 - 根库 `category_projects` 预置 `pump_core`、`intimate_bra`、`feeding_gear`、`baby_monitor_bm04` 四大战略档案（含 `BM04` 6+3 双阵营、`1080P` 参数避短锁、`BM08` 跨款导流规则与 `prevent SIDS` P0 否决词）及 `official_ad_payers` 官方搜索广告认证付费主体白名单。
-- 挂载 `/api/v6/categories` 与 `/api/v6/official-payers`（`guest` 只读，`operator/admin` 可写），新增 `list_category_strategic_profiles` 与 `upsert_category_profile_and_payer_whitelist` 两个 EMG-MCP 工具，总工具数升至 **62 tools**。
+- 挂载 `/api/v6/categories`、`/api/v6/official-payers` 与 `/api/v6/brand-cases/*`（`guest` 只读，`operator/admin` 可写），总工具数升至 **64 tools**。
 
 ## v5.0.1 实时采集边界
 
@@ -13,7 +19,7 @@
 - Gemini通过保险箱`PROXY_API_KEY`及HTTPS `PROXY_BASE_URL`调用OpenAI兼容JSON接口，每批≤30、并发≤8。无Key/无效输出时保留来源、六维显示未核实，不假称Gemini完成。
 - 费用受请求/单次/单日预约控制；API报告值和token×配置单价估算分开。未知失败/取消成本保守留账，供应商超报价会记录并停止后续调用；本地预算不是供应商退款或绝对扣费上限保证。
 - 只对至多3个已返回广告落地页抓取有界文本，所有跳转经SSRF防护；不是浏览器首屏截图或完整LP审计。没有证据的转化漏损率为空。
-- 周边SKU事实、ERP库存和人工终审边界保持不变；v6.0.0-alpha1 扩展至 62 tools。
+- 周边SKU事实、ERP库存和人工终审边界保持不变；v6.0.0-alpha2 扩展至 64 tools。
 
 ## 可重复浏览器回归
 
@@ -50,14 +56,14 @@ uv pip install --python .venv/bin/python '.[browser-test]'
 
 1. **Canonical production URL**: `https://aigc.sagegogo.com/mcp` (`product_slug: ad_growth`, display name `AD-Growth 双脑增长与数据枢纽`).
 2. **Hard domain separation**: `aigc.sagegogo.com/mcp` is the 投放诊断/雷达/合规/数据路由引擎; `https://ad.sagegogo.com/mcp/` is the separate AD-Agent advertising knowledge-base retrieval service. Do not mix or overwrite either endpoint.
-3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools (58); v5.0 adds two category-blitz tools (60); v6.0.0-alpha1 adds two multi-category strategic profile & payer whitelist tools for **62 tools**. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
+3. **Tool catalog growth**: v4.7 exposed 51 annotated tools; v4.8 added four Brand Guard / Competitor Aff tools and v4.9 adds three live-autopilot tools (58); v5.0 adds two category-blitz tools (60); v6.0.0-alpha1 adds two multi-category strategic profile & payer whitelist tools (62); v6.0.0-alpha2 adds two 9-market Brand Guard case & dossier tools for **64 tools**. Every tool carries `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`.
 4. **Six job toolsets**: clients can reduce context exposure with `?toolsets=` or `X-MCP-Toolsets`; the three core meta/job tools remain visible in every explicit bundle.
 5. **Three-role RBAC**: `guest`, `operator`, and `admin` tokens are independent operational credentials. They are never mixed into the eight external provider keys in the Web Credential Vault.
 6. **Dual transport**: production uses in-process Streamable HTTP `/mcp`; workstations can use a zero-local-DuckDB stdio thin proxy or the local offline stdio server.
 7. **Async heavy-job handoff**: v4.7 used bounded synchronous execution for seven heavy tools; v4.8 adds the two intelligence scans for a current total of nine. The default wait budget is 45 seconds; timeout returns `ACCEPTED_ASYNC_RUNNING` plus a `job_id` while the shielded task continues in the background.
 8. **Resources and prompts**: six zero-secret `adgrowth://` resources and four SOP prompts are exposed through both HTTP MCP and the local FastMCP composition root.
 
-## Current v6.0.0-alpha1 toolsets
+## Current v6.0.0-alpha2 toolsets
 
 | Toolset | Count | Primary user | Scope |
 |---|---:|---|---|
@@ -65,9 +71,9 @@ uv pip install --python .venv/bin/python '.[browser-test]'
 | `meta_ops` | 10 | Meta buyer | Meta CSV import, G0-G8, TCPL, budget constitution, action ledger |
 | `creative_compliance` | 11 | creative/compliance | competitor creative analysis, synthetic category sandbox, inventory-checked counter drafts, LP mismatch, content packs |
 | `omnichannel` | 9 | Amazon/creator operator | Amazon PPC, creator detox, SKU health, profit/inventory gates |
-| `causal_defense` | 7 | growth director | geo-DiD, Hill marginal ROAS, T4/fraud defense, executive snapshot |
+| `causal_defense` | 9 | growth director | 9-market Brand Guard 5-state cases & clawback dossiers, geo-DiD, Hill marginal ROAS, T4/fraud defense, executive snapshot |
 | `data_hub_admin` | 14 | data/admin | Entry-C radar, data router, VoC ingest, category/payer whitelist mutation, runtime mutation, notification, AD-Agent bridge |
-| **Total** | **62** |  |  |
+| **Total** | **64** |  |  |
 
 Use `list_available_mcp_toolsets` for the machine-readable exact mapping. Explicit bundles always keep `list_available_mcp_toolsets`, `get_mcp_job_status`, and `cancel_mcp_job` visible.
 

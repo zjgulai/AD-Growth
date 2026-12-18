@@ -11,7 +11,7 @@ from ad_growth import data_hub_store as hub
 from ad_growth.config import settings
 from ad_growth.credential_vault import resolve_secret
 from ad_growth.data_hub_store import get_policy
-from ad_growth.data_router_budget import paid_wallet_allowed, release_paid_daily_budget, reserve_paid_daily_budget
+from ad_growth.data_router_budget import monthly_budget_exceeded, paid_wallet_allowed, release_paid_daily_budget, reserve_paid_daily_budget
 from ad_growth.exa_client import search_editorial_and_affiliate_pages
 from ad_growth.monid_client import run_monid_endpoint_and_wait
 from ad_growth.paid_serp_normalize import normalize_paid_serp_item
@@ -118,6 +118,8 @@ async def execute_monid_brand_guard_serp(
         return {"status": "BLOCKED_MAX_COST_CAP", "rows": [], "cost_usd": 0.0, "errors": [{"status": "BLOCKED_MAX_COST_CAP", "estimated_cost_usd": est_total, "max_cost_usd": max_cost_usd}]}
     if est_total > float(policy.get("per_run_cap_usd") or 0.0):
         return {"status": "BLOCKED_BUDGET_CAP", "rows": [], "cost_usd": 0.0, "errors": [{"status": "BLOCKED_BUDGET_CAP", "blocker": "per_run_cap_usd exceeded"}]}
+    if monthly_budget_exceeded(store, est_total, float(policy.get("monthly_workspace_cap_usd") or 220.0)):
+        return {"status": "BLOCKED_MONTHLY_BUDGET_CAP", "rows": [], "cost_usd": 0.0, "errors": [{"status": "BLOCKED_MONTHLY_BUDGET_CAP", "blocker": "monthly_workspace_cap_usd would be exceeded"}]}
     token = reserve_paid_daily_budget(store, est_total, float(policy.get("daily_workspace_cap_usd") or 5.0), enforce_positive=True)
     if token is None:
         return {"status": "BLOCKED_BUDGET_CAP", "rows": [], "cost_usd": 0.0, "errors": [{"status": "BLOCKED_BUDGET_CAP", "blocker": "daily_workspace_cap_usd would be exceeded"}]}
@@ -209,6 +211,8 @@ async def execute_competitor_aff_live_sweep(
         return {"status": "BLOCKED_MAX_COST_CAP", "touchpoints": [], "cost_usd": 0.0, "errors": [{"status": "BLOCKED_MAX_COST_CAP", "estimated_cost_usd": est_total, "max_cost_usd": max_cost_usd}]}
     if est_total > float(policy.get("per_run_cap_usd") or 0.0):
         return {"status": "BLOCKED_BUDGET_CAP", "touchpoints": [], "cost_usd": 0.0, "errors": [{"status": "BLOCKED_BUDGET_CAP"}]}
+    if monthly_budget_exceeded(store, est_total, float(policy.get("monthly_workspace_cap_usd") or 220.0)):
+        return {"status": "BLOCKED_MONTHLY_BUDGET_CAP", "touchpoints": [], "cost_usd": 0.0, "errors": [{"status": "BLOCKED_MONTHLY_BUDGET_CAP"}]}
 
     cache_key = hub.scoped_cache_key("competitor_aff", ",".join(competitors), market, slot=current_slot(), connector_id="exa_tikhub_live", params={"exa": has_exa, "tikhub": has_tikhub})
     cached = _cached_rows(store, cache_key)

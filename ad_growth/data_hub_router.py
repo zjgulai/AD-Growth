@@ -35,6 +35,7 @@ class PolicyPatchRequest(BaseModel):
     allow_monid_paid_wallet: bool | None = None
     per_run_cap_usd: StrictFloat | None = Field(default=None, ge=0.0, le=1000.0)
     daily_workspace_cap_usd: StrictFloat | None = Field(default=None, ge=0.0, le=10000.0)
+    monthly_workspace_cap_usd: StrictFloat | None = Field(default=None, ge=0.0, le=100000.0)
     cache_ttl_days: StrictInt | None = Field(default=None, ge=1, le=90)
 
 
@@ -120,7 +121,8 @@ def build_data_hub_router(store: Any) -> APIRouter:
 
     @router.get("/api/v4/data-hub/policy")
     async def api_data_hub_policy_get() -> dict[str, Any]:
-        return {**hub.get_policy(active_store()), "cost_summary": hub.cost_summary(active_store())}
+        s = active_store()
+        return {**hub.get_policy(s), "spend_today_usd": hub.spend_today_usd(s), "spend_month_usd": hub.spend_month_usd(s), "cost_summary": hub.cost_summary(s)}
 
     @router.put("/api/v4/data-hub/policy")
     async def api_data_hub_policy_put(req: PolicyPatchRequest) -> dict[str, Any]:

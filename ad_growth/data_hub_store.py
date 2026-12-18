@@ -19,7 +19,11 @@ from ad_growth.db_lock import DB_WRITE_LOCK
 POLICY_TABLE = "data_hub_policy"
 LEDGER_TABLE = "data_hub_quota_ledger"
 CACHE_TABLE = "data_hub_md_cache"
-DEFAULT_POLICY = {"max_cost_zero_lock": False, "allow_monid_paid_wallet": False, "per_run_cap_usd": 0.50, "daily_workspace_cap_usd": 5.00, "cache_ttl_days": 7}
+DEFAULT_POLICY = {
+    "max_cost_zero_lock": False, "allow_monid_paid_wallet": False,
+    "per_run_cap_usd": 0.50, "daily_workspace_cap_usd": 5.00,
+    "monthly_workspace_cap_usd": 220.0, "cache_ttl_days": 7,
+}
 
 
 def _env_paid_wallet_default() -> bool:
@@ -53,7 +57,9 @@ def ensure_data_hub_tables(store: Any) -> None:
             CREATE TABLE IF NOT EXISTS {POLICY_TABLE} (
                 policy_id INTEGER PRIMARY KEY, max_cost_zero_lock BOOLEAN,
                 allow_monid_paid_wallet BOOLEAN DEFAULT FALSE,
-                per_run_cap_usd DOUBLE, daily_workspace_cap_usd DOUBLE, cache_ttl_days INTEGER, updated_at VARCHAR
+                per_run_cap_usd DOUBLE, daily_workspace_cap_usd DOUBLE,
+                monthly_workspace_cap_usd DOUBLE DEFAULT 220.0,
+                cache_ttl_days INTEGER, updated_at VARCHAR
             );
             CREATE TABLE IF NOT EXISTS {LEDGER_TABLE} (
                 run_id VARCHAR, connector_id VARCHAR, ts VARCHAR, status VARCHAR,
@@ -69,17 +75,20 @@ def ensure_data_hub_tables(store: Any) -> None:
         columns = {str(r[1]) for r in con.execute(f"PRAGMA table_info('{POLICY_TABLE}')").fetchall()}
         if "allow_monid_paid_wallet" not in columns:
             con.execute(f"ALTER TABLE {POLICY_TABLE} ADD COLUMN allow_monid_paid_wallet BOOLEAN DEFAULT FALSE")
+        if "monthly_workspace_cap_usd" not in columns:
+            con.execute(f"ALTER TABLE {POLICY_TABLE} ADD COLUMN monthly_workspace_cap_usd DOUBLE DEFAULT 220.0")
 
 
 def get_policy(store: Any) -> dict[str, Any]:
     ensure_data_hub_tables(store)
     with _hub_conn(store) as con:
         row = con.execute(
-            f"SELECT max_cost_zero_lock,allow_monid_paid_wallet,per_run_cap_usd,daily_workspace_cap_usd,cache_ttl_days,updated_at FROM {POLICY_TABLE} WHERE policy_id=1"
+            f"SELECT max_cost_zero_lock,allow_monid_paid_wallet,per_run_cap_usd,daily_workspace_cap_usd,monthly_workspace_cap_usd,cache_ttl_days,updated_at FROM {POLICY_TABLE} WHERE policy_id=1"
         ).fetchone()
     if not row:
         return {**DEFAULT_POLICY, "allow_monid_paid_wallet": _env_paid_wallet_default(), "updated_at": "", "source": "env_default"}
-    return {"max_cost_zero_lock": bool(row[0]), "allow_monid_paid_wallet": bool(row[1]), "per_run_cap_usd": float(row[2]), "daily_workspace_cap_usd": float(row[3]), "cache_ttl_days": int(row[4]), "updated_at": str(row[5] or ""), "source": "duckdb_policy"}
+    monthly_val = 220.0 if row[4] is None else float(row[4])
+    return {"max_cost_zero_lock": bool(row[0]), "allow_monid_paid_wallet": bool(row[1]), "per_run_cap_usd": float(row[2]), "daily_workspace_cap_usd": float(row[3]), "monthly_workspace_cap_usd": monthly_val, "cache_ttl_days": int(row[5]), "updated_at": str(row[6] or ""), "source": "duckdb_policy"}
 
 
 def update_policy(store: Any, patch: dict[str, Any]) -> dict[str, Any]:
@@ -87,14 +96,15 @@ def update_policy(store: Any, patch: dict[str, Any]) -> dict[str, Any]:
     merged = {**current, **{k: v for k, v in patch.items() if k in DEFAULT_POLICY}}
     merged["per_run_cap_usd"] = max(0.0, float(merged["per_run_cap_usd"]))
     merged["daily_workspace_cap_usd"] = max(0.0, float(merged["daily_workspace_cap_usd"]))
+    merged["monthly_workspace_cap_usd"] = max(0.0, float(merged["monthly_workspace_cap_usd"]))
     merged["cache_ttl_days"] = max(1, int(merged["cache_ttl_days"]))
     merged["max_cost_zero_lock"] = bool(merged["max_cost_zero_lock"])
     merged["allow_monid_paid_wallet"] = bool(merged["allow_monid_paid_wallet"])
     ensure_data_hub_tables(store)
     with DB_WRITE_LOCK, _hub_conn(store) as con:
         con.execute(
-            f"INSERT OR REPLACE INTO {POLICY_TABLE} (policy_id,max_cost_zero_lock,allow_monid_paid_wallet,per_run_cap_usd,daily_workspace_cap_usd,cache_ttl_days,updated_at) VALUES (1,?,?,?,?,?,?)",
-            [merged["max_cost_zero_lock"], merged["allow_monid_paid_wallet"], merged["per_run_cap_usd"], merged["daily_workspace_cap_usd"], merged["cache_ttl_days"], _now().isoformat()],
+            f"INSERT OR REPLACE INTO {POLICY_TABLE} (policy_id,max_cost_zero_lock,allow_monid_paid_wallet,per_run_cap_usd,daily_workspace_cap_usd,monthly_workspace_cap_usd,cache_ttl_days,updated_at) VALUES (1,?,?,?,?,?,?,?)",
+            [merged["max_cost_zero_lock"], merged["allow_monid_paid_wallet"], merged["per_run_cap_usd"], merged["daily_workspace_cap_usd"], merged["monthly_workspace_cap_usd"], merged["cache_ttl_days"], _now().isoformat()],
         )
     return get_policy(store)
 
@@ -140,6 +150,15 @@ def spend_today_usd(store: Any) -> float:
     with _hub_conn(store) as con:
         val = con.execute(
             f"SELECT COALESCE(SUM(cost_usd),0) FROM {LEDGER_TABLE} WHERE ts>=? AND cost_usd>0", [_since_iso(24)]
+        ).fetchone()[0]
+    return round(float(val or 0.0), 6)
+
+
+def spend_month_usd(store: Any) -> float:
+    ensure_data_hub_tables(store)
+    with _hub_conn(store) as con:
+        val = con.execute(
+            f"SELECT COALESCE(SUM(cost_usd),0) FROM {LEDGER_TABLE} WHERE ts>=? AND cost_usd>0", [_since_iso(24 * 30)]
         ).fetchone()[0]
     return round(float(val or 0.0), 6)
 
