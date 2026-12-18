@@ -32,7 +32,7 @@ def register_category_blitz_mcp_tools(mcp: Any, store: Any) -> dict[str, Callabl
     async def run_category_blitz_teardown(
         brand_count: int = 32, ads_per_brand: int = 20, max_ads: int = 640,
         mode: str = "turbo_corpus", locale: str | None = None, market: str | None = None,
-        zone: str = "all", max_cost_usd: float = 0.05, classifier: str = "auto",
+        zone: str = "all", category_id: str = "ALL", max_cost_usd: float = 0.05, classifier: str = "auto",
     ) -> str:
         """Run synthetic examples or explicitly requested budgeted live evidence collection."""
         try:
@@ -42,7 +42,7 @@ def register_category_blitz_mcp_tools(mcp: Any, store: Any) -> dict[str, Callabl
                                brand_count=brand_count, max_ads=max_ads, max_cost_usd=max_cost_usd, classifier=classifier)
                 return json.dumps(await run_live(LiveRequest.model_validate(payload), active), ensure_ascii=False, allow_nan=False)
             options = BlitzRequest.model_validate(dict(brand_count=brand_count, ads_per_brand=ads_per_brand, max_ads=max_ads,
-                                                       mode=mode, locale=locale, market=market, zone=zone))
+                                                       mode=mode, locale=locale, market=market, zone=zone, category_id=category_id))
             return json.dumps(await run_blitz(options), ensure_ascii=False, allow_nan=False)
         except Exception as exc:
             return _error(exc)

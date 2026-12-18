@@ -34,12 +34,17 @@ class BlitzRequest(BaseModel):
     brand_count: int = Field(32, ge=1, le=32, strict=True)
     ads_per_brand: int = Field(20, ge=1, le=100, strict=True)
     max_ads: int = Field(640, ge=1, le=640, strict=True)
-    zone: Literal["all", "breast_pump", "nursing_bra", "nursing_appliance"] = "all"
+    zone: Literal["all", "breast_pump", "nursing_bra", "nursing_appliance", "baby_monitor", "custom_category"] = "all"
+    category_id: str = Field("ALL", min_length=1, max_length=64)
     locale: Literal["US", "UK", "DE", "FR"] | None = None
     market: Literal["NA", "EU"] | None = None
 
     @model_validator(mode="after")
     def resolve_region(self) -> BlitzRequest:
+        raw_cat = self.category_id.strip()
+        self.category_id = "ALL" if not raw_cat or raw_cat.upper() == "ALL" else raw_cat.lower()
+        if self.category_id != "ALL":
+            competitor_brands(self.category_id)
         self.locale = self.locale or ("UK" if self.market == "EU" else "US")
         inferred = "NA" if self.locale == "US" else "EU"
         if self.market and self.market != inferred:
@@ -72,7 +77,7 @@ class CategoryBlitzEngine:
         self._cache_lock = Lock()
 
     def remember(self, options: BlitzRequest, result: dict[str, Any]) -> None:
-        key = (result["workspace_slot"], options.mode, options.locale, options.zone)
+        key = (result["workspace_slot"], options.mode, options.locale, options.zone, options.category_id)
         with self._cache_lock:
             self._latest[key] = copy.deepcopy(result)
             self._latest.move_to_end(key)
@@ -81,13 +86,13 @@ class CategoryBlitzEngine:
 
     def latest(self, options: BlitzRequest) -> dict[str, Any] | None:
         with self._cache_lock:
-            return copy.deepcopy(self._latest.get((current_slot(), options.mode, options.locale, options.zone)))
+            return copy.deepcopy(self._latest.get((current_slot(), options.mode, options.locale, options.zone, options.category_id)))
 
-    async def classify_batch(self, ads: list[dict[str, Any]], market: str = "NA") -> AsyncGenerator[dict[str, Any], None]:
+    async def classify_batch(self, ads: list[dict[str, Any]], market: str = "NA", category_id: str = "ALL") -> AsyncGenerator[dict[str, Any], None]:
         for ad in ads:
             # Cooperative scheduling is for cancellation, not simulated progress or latency.
             await asyncio.sleep(0)
-            entry = get_brand(ad["brand"])
+            entry = get_brand(ad["brand"], category_id=category_id)
             index = int(ad["ad_id"].rsplit("-", 1)[-1])
             seed = entry["rank"] + index
             benefit = EXAMPLE_BENEFITS[entry["zone"]][seed % 4]
@@ -107,7 +112,7 @@ class CategoryBlitzEngine:
                     "lp_delivered_summary": "示例首屏：" + ("对应信息完整" if not mismatch else "缺少对应信息，待真实页面核对"),
                     "est_cvr_leak_pct": None,
                 },
-                "region_valid": validate_regional_lp_url(entry, ad["lp_url"], market, locale),
+                "region_valid": validate_regional_lp_url(entry, ad["lp_url"], market, locale, category_id=category_id),
                 "data_source_mode": DATA_SOURCE_MODE, "cost_usd": 0,
             }
 
@@ -116,11 +121,13 @@ engine = CategoryBlitzEngine()
 
 
 async def stream_blitz(options: BlitzRequest) -> AsyncGenerator[dict[str, Any], None]:
-    selected = [b for b in competitor_brands() if options.zone in {"all", b["zone"]}][:options.brand_count]
+    brands = competitor_brands(options.category_id)
+    selected = [b for b in brands if options.zone in {"all", b["zone"]}][:options.brand_count]
     total = min(options.max_ads, len(selected) * options.ads_per_brand)
     started, slot = time.perf_counter(), current_slot()
     common = {"mode": options.mode, "locale": options.locale, "market": options.market,
-              "zone": options.zone, "workspace_slot": slot, "data_source_mode": DATA_SOURCE_MODE}
+              "zone": options.zone, "category_id": options.category_id, "workspace_slot": slot,
+              "data_source_mode": DATA_SOURCE_MODE}
     processed: list[dict[str, Any]] = []
     batch: list[dict[str, Any]] = []
     yield {"type": "init", "total_ads": total, "cost_receipt": cost_receipt(), **common}
@@ -130,8 +137,8 @@ async def stream_blitz(options: BlitzRequest) -> AsyncGenerator[dict[str, Any], 
             if not remaining:
                 break
             count = min(remaining, options.ads_per_brand)
-            ads = generate_mock_ad_data(brand, count, options.market, options.locale)
-            async for item in engine.classify_batch(ads, options.market):
+            ads = generate_mock_ad_data(brand, count, options.market, options.locale, category_id=options.category_id)
+            async for item in engine.classify_batch(ads, options.market, category_id=options.category_id):
                 processed.append(item)
                 batch.append(item)
                 if len(batch) == 32:

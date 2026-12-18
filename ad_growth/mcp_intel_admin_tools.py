@@ -189,11 +189,11 @@ def register_intel_admin_tools(mcp: Any, store: Any, classifier: Any, enricher: 
             return _json({"status": "error", "error": str(exc)})
 
     @mcp.tool()
-    def audit_creative_four_stage_veto_gate(text: str, market: str = "NA", sku_code: str = "M5", is_creator_ugc: bool = False, infant_on_camera: bool = False, visual_notes: str = "") -> str:
-        """Audit creative text through the four independent P0 veto gates G1-G4."""
+    def audit_creative_four_stage_veto_gate(text: str, market: str = "NA", sku_code: str = "M5", is_creator_ugc: bool = False, infant_on_camera: bool = False, visual_notes: str = "", category_id: str = "ALL") -> str:
+        """Audit creative text through the independent P0 veto gates G1-G4 plus optional category redlines."""
         from ad_growth.compliance_gate import audit_creative_compliance
         try:
-            return _json(audit_creative_compliance(text, market=market, sku_code=sku_code, asset_type="paid_ad_script", is_creator_ugc=is_creator_ugc, infant_on_camera=infant_on_camera, visual_notes=visual_notes))
+            return _json(audit_creative_compliance(text, market=market, sku_code=sku_code, asset_type="paid_ad_script", is_creator_ugc=is_creator_ugc, infant_on_camera=infant_on_camera, visual_notes=visual_notes, category_id=category_id, store=st()))
         except ValueError as exc:
             return _json({"status": "error", "error": str(exc)})
 

@@ -1,4 +1,4 @@
-"""EMG-MCP v1.0 catalog: 60 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
+"""EMG-MCP v1.0 catalog: 62 tools, 6 job toolsets, resources, prompts and host manifest metadata."""
 from __future__ import annotations
 
 import json
@@ -112,6 +112,8 @@ TOOL_METADATA: dict[str, dict[str, Any]] = {
     "delete_custom_preset": _m("data_hub_admin", "admin", "删除自定义经营预设", False, True, True, False),
     "push_feishu_dingtalk_alert": _m("data_hub_admin", "admin", "推送飞书/钉钉告警", False, True, False, True),
     "propose_winning_card_to_ad_agent_staging": _m("data_hub_admin", "admin", "投递 AD-Agent staging 知识卡", False, True, False, True),
+    "list_category_strategic_profiles": _m("core", "guest", "读取多品类双阵营战略档案与官方付费主体白名单", True, False, True, False),
+    "upsert_category_profile_and_payer_whitelist": _m("data_hub_admin", "operator", "维护多品类战略红线档案与官方付费主体白名单", False, True, True, False),
 }
 
 for _heavy_tool_name in HEAVY_ASYNC_TOOLS:
@@ -247,7 +249,7 @@ def build_public_manifest() -> dict[str, Any]:
         "toolsets": list_toolsets_payload()["toolsets"],
         "async_job_tools": {"status": "get_mcp_job_status", "cancel": "cancel_mcp_job", "heavy_tools": sorted(HEAVY_ASYNC_TOOLS), "wait_budget_default_sec": 45.0, "max_running_jobs": 4},
         "authentication": {"schemes": ["Authorization: Bearer <MCP_*_TOKEN>", "X-MCP-Token", "ad_growth_session cookie"], "query_token_allowed": False, "roles": ["guest", "operator", "admin"]},
-        "context_headers": ["X-Sage-Actor", "X-Sage-Workspace"],
+        "context_headers": ["X-Sage-Actor", "X-Sage-Workspace", "X-ADG-Category"],
         "transports": {"streamable_http": CANONICAL_MCP_URL, "stdio_proxy": f"ad-growth-mcp-proxy --remote {shlex.quote(CANONICAL_MCP_URL)}", "local_stdio": "ad-growth-mcp"},
         "hosts": host_config_templates(),
         "zero_secret_echo": True,

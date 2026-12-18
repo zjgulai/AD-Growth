@@ -250,6 +250,8 @@ def audit_creative_compliance(
     is_creator_ugc: bool = False,
     infant_on_camera: bool = False,
     visual_notes: str = "",
+    category_id: str | None = None,
+    store: Any = None,
 ) -> dict[str, Any]:
     """Runs G1-G4 as independent serial vetoes; no persuasive score can offset a P0 block."""
     market = (market or "NA").upper()
@@ -367,6 +369,33 @@ def audit_creative_compliance(
         ] if infant_escalation else [],
     )
 
+    category_redlines: dict[str, Any] = {"category_id": None, "veto_hits": [], "routing_hits": []}
+    if category_id and str(category_id).strip().upper() != "ALL":
+        from ad_growth.category_projects import evaluate_category_redlines
+
+        category_redlines = evaluate_category_redlines(source_text + " " + source_visual, category_id=category_id, store=store)
+        if category_redlines.get("category_id"):
+            cat_vetoes = list(category_redlines.get("veto_hits") or [])
+            cat_routes = list(category_redlines.get("routing_hits") or [])
+            route_terms = [t for r in cat_routes for t in (r.get("matched_terms") or [])]
+            if cat_vetoes:
+                g5_status = "BLOCKED"
+                g5_hint = f"命中【{category_redlines.get('display_name')}】品类 P0 禁词（{', '.join(cat_vetoes)}），请立即删除相关医疗或防猝死承诺。"
+            elif cat_routes:
+                g5_status = "REVISE"
+                g5_hint = "；".join(f"建议跨款导流至 {r['target_sku']}：{r['rule_note']}" for r in cat_routes)
+            else:
+                g5_status = "PASS"
+                g5_hint = "品类专属红线锁与跨款导流规则核验通过。"
+            gates["G5_CATEGORY_REDLINES"] = _gate(
+                "G5_CATEGORY_REDLINES",
+                g5_status,
+                list(dict.fromkeys(cat_vetoes + route_terms)),
+                g5_hint,
+                category_id=category_redlines["category_id"],
+                routing_suggestions=cat_routes,
+            )
+
     blocking_gates = [gid for gid, gate in gates.items() if gate["status"] == "BLOCKED"]
     revise_gates = [gid for gid, gate in gates.items() if gate["status"] == "REVISE"]
     escalate_gates = [gid for gid, gate in gates.items() if gate["status"] == "ESCALATE"]
@@ -401,4 +430,13 @@ def audit_creative_compliance(
             "safe_rewrite_direction": "remove competitor trademarks and attacks; compare category-level pain points with measured facts instead",
         },
         "snippet": re.sub(r"\s+", " ", source_text).strip()[:280],
+        **(
+            {
+                "category_id": category_redlines["category_id"],
+                "category_veto_matches": category_redlines.get("veto_hits", []),
+                "category_routing_suggestions": category_redlines.get("routing_hits", []),
+            }
+            if category_redlines.get("category_id")
+            else {}
+        ),
     }

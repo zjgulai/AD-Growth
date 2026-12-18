@@ -253,13 +253,19 @@ COMPETITOR_REGISTRY: dict[str, CompetitorConfig] = {
 }
 
 ZONE_BY_BATTLEGROUND = {
-    "PUMP_CORE": "breast_pump", "INTIMATE_BRA": "nursing_bra", "FEEDING_GEAR": "nursing_appliance",
+    "PUMP_CORE": "breast_pump", "INTIMATE_BRA": "nursing_bra",
+    "FEEDING_GEAR": "nursing_appliance", "BABY_MONITOR": "baby_monitor",
+    "CUSTOM_CATEGORY": "custom_category",
 }
 ZONE_ANCHORS = {
-    "breast_pump": "breast pump", "nursing_bra": "nursing bra", "nursing_appliance": "bottle warmer",
+    "breast_pump": "breast pump", "nursing_bra": "nursing bra",
+    "nursing_appliance": "bottle warmer", "baby_monitor": "baby monitor",
+    "custom_category": "maternal baby",
 }
 ZONE_LABELS = {
-    "breast_pump": "吸奶器主战场", "nursing_bra": "哺乳与吸奶内衣", "nursing_appliance": "温奶·洗消·保冷周边",
+    "breast_pump": "吸奶器主战场", "nursing_bra": "哺乳与吸奶内衣",
+    "nursing_appliance": "温奶·洗消·保冷周边", "baby_monitor": "婴儿监视器",
+    "custom_category": "自定义拓展品类",
 }
 
 # A commercial display line is not a stocked SKU. Keep the legacy stock anchor auditable.
@@ -269,3 +275,11 @@ for _entry in COMPETITOR_REGISTRY.values():
         else _entry["momcozy_counter_line"]
     )
 del _entry
+
+
+def resolve_competitor_registry(category_id: str | None = None, store: object = None) -> dict[str, dict]:
+    if not category_id or str(category_id).strip().upper() == "ALL":
+        return dict(COMPETITOR_REGISTRY)
+    from ad_growth.category_projects import category_blitz_brands
+
+    return {item["brand_id"]: item for item in category_blitz_brands(str(category_id), store=store)}

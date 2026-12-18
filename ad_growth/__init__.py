@@ -1,2 +1,2 @@
-"""AD-Growth v5.0.1-live-collection: Tri-key Exa/Monid/TikHub live data router, Brand Guard & Competitor Aff."""
-__version__ = "5.0.1-live-collection"
+"""AD-Growth v6.0.0-alpha1: Anti-AI-Slop tactical workbench, multi-category strategic profiles & official payer whitelist."""
+__version__ = "6.0.0-alpha1"

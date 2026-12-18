@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from ad_growth import __version__
 from ad_growth.category_blitz_router import router as category_blitz_router
+from ad_growth.category_projects_router import build_category_projects_router
 from ad_growth.action_log import evaluate_pending_action_logs, export_action_logs_csv, record_ticket_execution
 from ad_growth.budget_constitution import parse_t6_pacing_csv
 from ad_growth.brand_aff_router import build_brand_aff_router
@@ -84,7 +85,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="AD-Growth v5.0.1 Category Blitz",
+    title="AD-Growth v6.0.0-alpha1 Tactical Workbench",
     version=__version__,
     lifespan=lifespan,
 )
@@ -95,6 +96,7 @@ app.include_router(build_live_radar_router(store))
 app.include_router(build_data_hub_router(store))
 app.include_router(build_brand_aff_router(store))
 app.include_router(build_workspace_router(store))
+app.include_router(build_category_projects_router(store))
 app.include_router(build_mcp_http_router(mcp_server_module.compose_local_mcp(store=store, classifier=classifier, enricher=enricher, notifier=notifier), store))
 app.include_router(category_blitz_router)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -411,6 +413,7 @@ class ComplianceAuditRequest(BaseModel):
     is_creator_ugc: bool = False
     infant_on_camera: bool = False
     visual_notes: str = ""
+    category_id: str | None = None
     save_log: bool = False
 
 
@@ -550,6 +553,7 @@ async def api_v4_compliance_audit(req: ComplianceAuditRequest, request: Request)
     if len(req.text) > 50000 or len(req.visual_notes) > 10000:
         return JSONResponse({"error": "text must be <=50000 chars and visual_notes <=10000 chars"}, status_code=400)
     try:
+        active_cat = req.category_id or request.headers.get("X-ADG-Category")
         verdict = audit_creative_compliance(
             req.text,
             market=req.market,
@@ -558,6 +562,8 @@ async def api_v4_compliance_audit(req: ComplianceAuditRequest, request: Request)
             is_creator_ugc=req.is_creator_ugc,
             infant_on_camera=req.infant_on_camera,
             visual_notes=req.visual_notes,
+            category_id=active_cat,
+            store=store,
         )
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)

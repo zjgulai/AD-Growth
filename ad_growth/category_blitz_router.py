@@ -27,6 +27,7 @@ def blitz_options(
     ads_per_brand: int = Query(20, ge=1, le=100),
     max_ads: int = Query(640, ge=1, le=640),
     zone: str = Query("all", max_length=32),
+    category_id: str = Query("ALL", max_length=64),
     locale: str | None = Query(None, max_length=2),
     market: str | None = Query(None, max_length=2),
 ) -> BlitzRequest:
@@ -34,14 +35,19 @@ def blitz_options(
         raise HTTPException(422, "live_tri_key requires an explicit POST /api/v5/category-blitz/live request")
     try:
         return BlitzRequest.model_validate(dict(mode=mode, brand_count=brand_count, ads_per_brand=ads_per_brand,
-                                               max_ads=max_ads, zone=zone, locale=locale, market=market))
+                                               max_ads=max_ads, zone=zone, category_id=category_id,
+                                               locale=locale, market=market))
     except ValidationError as exc:
         raise HTTPException(422, exc.errors(include_url=False, include_context=False, include_input=False)) from exc
 
 
 @router.get("/registry")
-async def registry() -> dict[str, Any]:
-    return {"brands": competitor_brands(), "momcozy_anchor": MOMCOZY_ANCHOR,
+async def registry(category_id: str = Query("ALL", max_length=64)) -> dict[str, Any]:
+    try:
+        brands = competitor_brands(category_id)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"brands": brands, "category_id": category_id, "momcozy_anchor": MOMCOZY_ANCHOR,
             "data_source_mode": DATA_SOURCE_MODE, "supported_modes": ["turbo_corpus", "live_tri_key"], "locales": list(LOCALES)}
 
 

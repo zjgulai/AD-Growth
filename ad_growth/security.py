@@ -226,6 +226,11 @@ OPERATOR_OR_ADMIN_ENDPOINTS = (
     ("POST", "/api/v4/competitor-aff/scan"),
     ("POST", "/api/v4/competitor-aff/upload-csv"),
     ("POST", "/api/v4/competitor-aff/reset"),
+    ("POST", "/api/v6/categories"),
+    ("PUT", "/api/v6/categories"),
+    ("POST", "/api/v6/official-payers"),
+    ("PUT", "/api/v6/official-payers"),
+    ("DELETE", "/api/v6/official-payers"),
 )
 
 

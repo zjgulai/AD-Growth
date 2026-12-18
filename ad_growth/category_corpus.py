@@ -31,8 +31,12 @@ def _view(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def competitor_brands() -> list[dict[str, Any]]:
-    return [_view(entry) for entry in sorted(COMPETITOR_REGISTRY.values(), key=lambda entry: entry["rank"])]
+def competitor_brands(category_id: str = "ALL", store: Any = None) -> list[dict[str, Any]]:
+    if not category_id or str(category_id).strip().upper() == "ALL":
+        return [_view(entry) for entry in sorted(COMPETITOR_REGISTRY.values(), key=lambda entry: entry["rank"])]
+    from ad_growth.category_projects import category_blitz_brands
+
+    return category_blitz_brands(str(category_id), store=store)
 
 
 # Existing imports remain supported; metadata itself is authored only in category_registry.
@@ -40,12 +44,12 @@ COMPETITOR_BRANDS = competitor_brands()
 BRANDS = [entry["name"] for entry in COMPETITOR_BRANDS]
 
 
-def get_brand(brand: str | dict[str, Any]) -> dict[str, Any]:
+def get_brand(brand: str | dict[str, Any], category_id: str = "ALL", store: Any = None) -> dict[str, Any]:
     raw = (brand.get("brand_id") or brand.get("id") or brand.get("name")) if isinstance(brand, dict) else brand
     if not isinstance(raw, str) or not raw.strip() or len(raw) > 120:
         raise ValueError("unknown competitor brand")
     key = raw.strip().lower().lstrip("#")
-    for entry in competitor_brands():
+    for entry in competitor_brands(category_id, store=store):
         if key in {entry["id"], entry["brand_id"], entry["name"].lower(), entry["domain"].lower()}:
             return entry
     raise ValueError("unknown competitor brand")
@@ -65,15 +69,18 @@ def live_search_terms(market: str = "NA") -> list[str]:
     return [build_search_query(entry, market) for entry in competitor_brands() if market in entry["markets"]]
 
 
-def validate_regional_lp_url(brand: str | dict[str, Any], url: str, market: str = "NA", locale: str | None = None) -> bool:
+def validate_regional_lp_url(
+    brand: str | dict[str, Any], url: str, market: str = "NA", locale: str | None = None, category_id: str = "ALL",
+) -> bool:
     if market not in {"NA", "EU"}:
         raise ValueError("unsupported market")
     try:
-        entry = get_brand(brand)
+        entry = get_brand(brand, category_id=category_id)
     except ValueError:
         return False
     locales = (locale,) if locale else (("US",) if market == "NA" else ("UK", "DE", "FR"))
-    return any((loc == "US") == (market == "NA") and is_authorized_brand_landing_domain(url, entry["brand_id"], loc) for loc in locales)
+    target = entry["brand_id"] if str(category_id).upper() == "ALL" else entry
+    return any((loc == "US") == (market == "NA") and is_authorized_brand_landing_domain(url, target, loc) for loc in locales)
 
 
 def exa_include_domains() -> list[str]:
@@ -96,17 +103,22 @@ EXAMPLE_BENEFITS = {
     "breast_pump": ("穿戴贴合", "清洗步骤说明", "办公便携场景", "噪声参数核对"),
     "nursing_bra": ("无钢圈支撑", "尺码适配说明", "亲肤面料", "哺乳开合演示"),
     "nursing_appliance": ("清洗流程说明", "温控使用步骤", "外出保冷场景", "奶瓶兼容性核对"),
+    "baby_monitor": ("分屏画面说明", "安全区域提醒设置", "双模连接步骤", "省电续航与夜视核对"),
+    "custom_category": ("使用场景说明", "规格与适配核对", "日常清洁步骤", "退换与质保条款"),
 }
 
 
-def generate_mock_ad_data(brand: str | dict[str, Any], count: int = 20, market: str = "NA", locale: str | None = None) -> list[dict[str, Any]]:
+def generate_mock_ad_data(
+    brand: str | dict[str, Any], count: int = 20, market: str = "NA", locale: str | None = None, category_id: str = "ALL",
+) -> list[dict[str, Any]]:
     if type(count) is not int or not 1 <= count <= 640:
         raise ValueError("count must be between 1 and 640")
     locale = locale or ("US" if market == "NA" else "UK")
     if market not in {"NA", "EU"} or locale not in LOCALES or (locale == "US") != (market == "NA"):
         raise ValueError("locale and market conflict")
-    entry = get_brand(brand)
-    clusters = regional_clusters(entry["brand_id"], locale)
+    entry = get_brand(brand, category_id=category_id)
+    target = entry["brand_id"] if str(category_id).upper() == "ALL" else entry
+    clusters = regional_clusters(target, locale)
     # A missing localized site stays visible as invalid; no guessed hostname or fetched page.
     host = (clusters or (entry["domain"],))[0]
     terms = LOCALES[locale][entry["battleground"]]

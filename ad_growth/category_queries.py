@@ -11,21 +11,29 @@ LOCALES = {
         "PUMP_CORE": ("wearable breast pump hands free", "insurance covered breast pump", "hospital grade portable breast pump"),
         "INTIMATE_BRA": ("hands free pumping and nursing bra", "seamless jelly strip wireless maternity nursing bra"),
         "FEEDING_GEAR": ("countertop baby bottle washer sterilizer dryer", "portable wireless breast milk bottle warmer travel", "breastmilk chiller cooler travel"),
+        "BABY_MONITOR": ("split screen video baby monitor no wifi subscription", "dual mode 5 inch baby monitor camera long battery"),
+        "CUSTOM_CATEGORY": ("ergonomic maternal baby gear", "portable family care routine"),
     },
     "UK": {
         "PUMP_CORE": ("hands free wearable breast pump UK", "quiet discreet electric breast pump midwife"),
         "INTIMATE_BRA": ("hands free pumping bra seamless nursing bra UK", "maternity sleep nursing bra"),
         "FEEDING_GEAR": ("portable baby bottle warmer travel UK", "baby bottle washer steam steriliser dryer"),
+        "BABY_MONITOR": ("video baby monitor split screen UK no subscription", "dual mode baby camera monitor"),
+        "CUSTOM_CATEGORY": ("maternal baby care essentials UK", "portable nursery gear"),
     },
     "DE": {
         "PUMP_CORE": ("tragbare Milchpumpe kabellos Test", "elektrische Milchpumpe freihändig leise Erfahrungen"),
         "INTIMATE_BRA": ("Still-BH ohne Bügel nahtlos", "Pump-BH freihändig Abpumpen Still-BH Test"),
         "FEEDING_GEAR": ("Flaschenwärmer unterwegs kabellos Akku", "Babyflaschen Spülmaschine Sterilisator Trockner Test"),
+        "BABY_MONITOR": ("Babyphone mit Kamera Splitscreen ohne Abo", "Video Babyphone 5 Zoll Monitor Reichweite"),
+        "CUSTOM_CATEGORY": ("Babyausstattung Alltag Test", "Mutter Kind Zubehör"),
     },
     "FR": {
         "PUMP_CORE": ("tire-lait portable mains libres sans fil avis", "tire-lait électrique silencieux comparatif"),
         "INTIMATE_BRA": ("soutien-gorge allaitement et tire-lait mains libres", "soutien-gorge maternité sans couture"),
         "FEEDING_GEAR": ("chauffe-biberon nomade sans fil portable", "lave-biberon automatique stérilisateur sèche-biberon"),
+        "BABY_MONITOR": ("babyphone vidéo écran partagé sans abonnement", "caméra bébé double mode autonomie"),
+        "CUSTOM_CATEGORY": ("équipement puériculture quotidien", "accessoire maternité"),
     },
 }
 _REGION_PATHS = {
@@ -84,18 +92,20 @@ def _region(host: str, path: str) -> str | None:
     return None
 
 
-def regional_clusters(brand_id: str, locale: str) -> tuple[str, ...]:
-    entry = COMPETITOR_REGISTRY.get(brand_id)
+def regional_clusters(brand_id: str | dict[str, Any], locale: str) -> tuple[str, ...]:
+    entry = brand_id if isinstance(brand_id, dict) else COMPETITOR_REGISTRY.get(brand_id)
     if not entry or locale not in LOCALES:
         return ()
     market = "NA" if locale == "US" else "EU"
-    if market not in entry["markets"].split("+"):
+    raw_markets = entry["markets"]
+    markets = raw_markets if isinstance(raw_markets, (tuple, list, set)) else str(raw_markets).split("+")
+    if market not in markets:
         return ()
-    clusters = (entry["primary_domain"],) if locale == "US" else entry["eu_domains"]
+    clusters = (entry["primary_domain"],) if locale == "US" else tuple(entry.get("eu_domains") or ())
     return tuple(c for c in clusters if _region(*_url_parts(c)) in {None, locale, "EU" if market == "EU" else "US"})
 
 
-def is_authorized_brand_landing_domain(domain: str, brand_id: str, locale: str) -> bool:
+def is_authorized_brand_landing_domain(domain: str, brand_id: str | dict[str, Any], locale: str) -> bool:
     """Allowlist authorization only; callers still need SSRF validation before any fetch."""
     try:
         host, path = _url_parts(domain)
